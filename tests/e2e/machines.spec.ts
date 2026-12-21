@@ -601,6 +601,9 @@ test('stale draft: review, finish and save a draft older than a day with its ori
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Save partial workout' }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
+  // Let the tracker's post-save router.refresh settle before a hard navigation
+  // (WebKit otherwise intermittently reports the refresh as a navigation race).
+  await page.waitForLoadState('networkidle');
 
   const day = new Date(oldAt);
   const monthKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
