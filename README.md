@@ -10,7 +10,7 @@ keeps those answers with the physical machine so you can get on with your next
 set. It is free, self-hosted, local-first, and works without any AI key or paid
 service.
 
-[Self-host guide](docs/repnotch/self-host.md) · [Architecture and sync](docs/repnotch/architecture.md) · [Case study](docs/repnotch/case-study.md) · [Provenance](docs/repnotch/provenance.md) · [Privacy](docs/repnotch/privacy.md) · [Testing](docs/repnotch/testing.md)
+**[Try the interactive walkthrough](https://qadanm.github.io/repnotch/)** — static sample, no account or server needed · [Self-host guide](docs/repnotch/self-host.md) · [Architecture and sync](docs/repnotch/architecture.md) · [Case study](docs/repnotch/case-study.md) · [Provenance](docs/repnotch/provenance.md) · [Privacy](docs/repnotch/privacy.md) · [Testing](docs/repnotch/testing.md)
 
 > **Standalone sample vs. app.** `repnotch/showcase/index.html` is an isolated,
 > synthetic, in-memory walkthrough with no server or saved profile. The
@@ -19,7 +19,7 @@ service.
 
 ## Try the standalone walkthrough (no server)
 
-Run `node repnotch/showcase/build.mjs` and open `repnotch/showcase/index.html`.
+Open the **[live static walkthrough](https://qadanm.github.io/repnotch/)** (published by `.github/workflows/repnotch-pages.yml`), or run `node repnotch/showcase/build.mjs` and open `repnotch/showcase/index.html` locally.
 It uses synthetic sessions only, works without a backend and resets on reload.
 Choose **Swap machine** on the leg press, then **Do later** — the new machine
 has its own history and the original station stays in your plan.

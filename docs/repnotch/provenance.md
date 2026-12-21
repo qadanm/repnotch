@@ -25,6 +25,8 @@ frames in Git objects before removal from the current tree.
 
 ## Clean public export (why history is not transferred)
 
+Public repository: https://github.com/qadanm/repnotch (created after provenance, privacy and release gates passed). The distinct fork https://github.com/qadanm/gymcoach and its PR #1 remain open and unchanged.
+
 The upstream snapshot vendored 164 image frames from `free-exercise-db` under
 `public/exercise-media/free-exercise-db`. The bundled README claims public
 domain (Unlicense), but the source project distinguishes the exercise dataset
