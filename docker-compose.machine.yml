@@ -1,0 +1,26 @@
+# ============================================================
+# GymCoach - Machine Day local-build override
+# ============================================================
+# docker-compose.selfhost.yml runs the prebuilt GHCR image, which does not
+# contain the Machine Day changes. Pass this override next to it so the app
+# service builds from this checkout instead:
+#
+#   docker compose \
+#     -f docker-compose.selfhost.yml \
+#     -f docker-compose.machine.yml \
+#     -p gymcoach-machine \
+#     up -d --build
+#
+# `image` + `pull_policy: never` keep Compose from pulling the upstream image;
+# the database service, volumes and secrets from the base file are unchanged.
+# On Apple Silicon the Dockerfile stages (node:22-alpine) build natively for
+# arm64. Keep GYMCOACH_PORT bound to loopback (for example 127.0.0.1:3000)
+# unless a private authenticated HTTPS proxy sits in front.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gymcoach-machine:local
+    pull_policy: never

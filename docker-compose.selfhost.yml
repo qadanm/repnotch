@@ -1,0 +1,121 @@
+# ============================================================
+# GymCoach - self-host in one command
+# ============================================================
+# Runs the prebuilt image from GHCR (no clone, no build) next to Postgres.
+# The image is linux/amd64 for now (arm64 is tracked in issue #411).
+# Migrations are applied on every start (a no-op when there is nothing new).
+#
+#   mkdir gymcoach && cd gymcoach
+#   curl -fsSLo docker-compose.yml \
+#     https://raw.githubusercontent.com/gymcoach-app/gymcoach/main/docker-compose.selfhost.yml
+#   printf 'JWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' \
+#     "$(openssl rand -base64 48)" "$(openssl rand -hex 16)" > .env
+#   docker compose up -d
+#
+# Run the printf line once: it writes the database password, and rewriting
+# it later locks the app out of the existing database. Keep .env with your
+# backups. Then open http://localhost:3000 and create your account.
+#
+# Optional settings go in the same .env file:
+#   GYMCOACH_PORT=3000              host port
+#   SESSION_COOKIE_SECURE=false     needed to log in over plain HTTP from another
+#                                   machine (e.g. http://192.168.1.10:3000);
+#                                   keep the default behind an HTTPS proxy
+#   MCP_PUBLIC_URL=https://gym.example.com   public URL used in MCP connector links
+#   MCP_ALLOWED_ORIGINS / MCP_ALLOWED_HOSTS  optional MCP hardening (see .env.example)
+#   TRUSTED_PROXY_HOPS=1            reverse proxies in front of the app (rate limits);
+#                                   0 only as a last resort with no proxy: one
+#                                   client can then block every login and signup
+#   Behind a proxy, publish the port on loopback only: GYMCOACH_PORT=127.0.0.1:3000
+#   LLM_PROVIDER=anthropic | openrouter | openai-compatible | demo
+#   ANTHROPIC_API_KEY=...  or  OPENROUTER_API_KEY=... + OPENROUTER_MODEL=...
+#   A local model (Ollama, LM Studio, vLLM): LLM_PROVIDER=openai-compatible,
+#   OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:11434/v1 and
+#   OPENAI_COMPATIBLE_MODEL=<model name>
+# Without an AI key GymCoach is a plain tracker; the coach and chat screens
+# say so.
+#
+# Back up the two named volumes: the database and the uploaded photos.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gymcoach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: gymcoach
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U gymcoach -d gymcoach']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: ghcr.io/gymcoach-app/gymcoach:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://gymcoach:${POSTGRES_PASSWORD}@db:5432/gymcoach
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      OPENROUTER_APP_NAME: GymCoach
+      OPENROUTER_APP_URL: ${OPENROUTER_APP_URL:-https://github.com/gymcoach-app/gymcoach}
+      OPENROUTER_MAX_TOKENS: ${OPENROUTER_MAX_TOKENS:-}
+      # openai-compatible: any Chat Completions server (Ollama, LM Studio,
+      # vLLM, llama.cpp server). A server on the host is reached at
+      # host.docker.internal (see extra_hosts below), not localhost. The key
+      # is optional: most local servers need none. An http:// URL to another
+      # machine sends training data and the key in clear text; use https there.
+      OPENAI_COMPATIBLE_BASE_URL: ${OPENAI_COMPATIBLE_BASE_URL:-}
+      OPENAI_COMPATIBLE_MODEL: ${OPENAI_COMPATIBLE_MODEL:-}
+      OPENAI_COMPATIBLE_API_KEY: ${OPENAI_COMPATIBLE_API_KEY:-}
+      OPENAI_COMPATIBLE_MAX_TOKENS: ${OPENAI_COMPATIBLE_MAX_TOKENS:-}
+      # Milliseconds to wait for a non-streamed answer (default 300000).
+      OPENAI_COMPATIBLE_TIMEOUT_MS: ${OPENAI_COMPATIBLE_TIMEOUT_MS:-}
+      # codex-lb: an OpenAI Responses-compatible endpoint. From inside this container,
+      # a server on the host is reached at host.docker.internal (see
+      # extra_hosts below), not localhost. Empty values use the code defaults.
+      CODEX_LB_BASE_URL: ${CODEX_LB_BASE_URL:-}
+      CODEX_LB_API_KEY: ${CODEX_LB_API_KEY:-}
+      CODEX_LB_MODEL: ${CODEX_LB_MODEL:-}
+      # Milliseconds to wait for a non-streamed answer (default 120000).
+      CODEX_LB_TIMEOUT_MS: ${CODEX_LB_TIMEOUT_MS:-}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+      NODE_ENV: production
+      # Set to true in .env to start without applying the migrations.
+      SKIP_DB_MIGRATE: ${SKIP_DB_MIGRATE:-}
+      UPLOADS_DIR: /app/uploads
+    # Lets the app reach a model server on the host (Ollama, codex-lb) on Linux too.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - '${GYMCOACH_PORT:-3000}:3000'
+    # Same probe as the image's HEALTHCHECK: GET /api/health on loopback, 200
+    # when the database answers. It needs an image that ships the probe (built
+    # from 2026-11-17 on); an older pinned image runs as before but is reported
+    # unhealthy.
+    healthcheck:
+      test: ['CMD', 'node', '/app/healthcheck.cjs']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  postgres-data:
+  uploads:

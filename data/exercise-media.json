@@ -1,0 +1,2711 @@
+{
+  "schema": 2,
+  "reviewedAt": "2026-12-21",
+  "status": "removed",
+  "reason": "Shared frames under public/exercise-media/free-exercise-db have unresolved ownership. The source project distinguishes the dataset (Unlicense) from images whose ownership is unresolved. They are blocked from releases, screenshots, demos and runtime downloads; exercise guidance is rendered as original setup text and a neutral equipment glyph instead.",
+  "source": {
+    "id": "free-exercise-db",
+    "name": "free-exercise-db",
+    "url": "https://github.com/yuhonas/free-exercise-db",
+    "issue": "https://github.com/yuhonas/free-exercise-db/issues/13"
+  },
+  "summary": {
+    "removedImageFrames": 164,
+    "removedOtherFiles": 2,
+    "trackedInGitHistory": true,
+    "newDistributionPolicy": "no upstream exercise frames"
+  },
+  "removedFiles": [
+    {
+      "path": "/exercise-media/free-exercise-db/LICENSE.md",
+      "digest": "sha256:6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+      "bytes": 1211
+    },
+    {
+      "path": "/exercise-media/free-exercise-db/README.md",
+      "digest": "sha256:6b95f64065b6f363adfbb4cf69c5016dd92b25bb5a1e9c9f3a252cd547c60572",
+      "bytes": 206
+    }
+  ],
+  "assets": [
+    {
+      "assetId": "free-exercise-db:Ab_Crunch_Machine:0",
+      "path": "/exercise-media/free-exercise-db/Ab_Crunch_Machine/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5072e495268201939f171a0ea2a038f7bae5f3a75f9972397a99f9c8696c6b84",
+      "bytes": 84612,
+      "mappedNames": [
+        "Machine crunch"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Ab_Crunch_Machine:1",
+      "path": "/exercise-media/free-exercise-db/Ab_Crunch_Machine/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:fb435de8360740438f7097e29afe5329e2f5b2d3a8b73d14cea259583013fd58",
+      "bytes": 82997,
+      "mappedNames": [
+        "Machine crunch"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Alternate_Incline_Dumbbell_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Alternate_Incline_Dumbbell_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1a0e534d6408c13cbc4702c97d83dfa1fb365e14c220063156d65871aeaeeaf0",
+      "bytes": 55564,
+      "mappedNames": [
+        "Incline Twist Curls · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Alternate_Incline_Dumbbell_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Alternate_Incline_Dumbbell_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:a57042c3ed7eaaaa006a7e671f6cfa7474787a5b055b3cdb3b863b8e12d5fa2f",
+      "bytes": 56425,
+      "mappedNames": [
+        "Incline Twist Curls · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Bench_Press_-_Medium_Grip:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Bench_Press_-_Medium_Grip/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:44ba81b3ea124f625c555ae812b37263f82ae460749bbc9ebbeb55a6309f6663",
+      "bytes": 72816,
+      "mappedNames": [
+        "Barbell bench press",
+        "Bench Press · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Bench_Press_-_Medium_Grip:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Bench_Press_-_Medium_Grip/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5056475ae5def865dbe52882d30d2730142de2b03231bda304f82fd0b088f608",
+      "bytes": 72202,
+      "mappedNames": [
+        "Barbell bench press",
+        "Bench Press · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Deadlift:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Deadlift/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f032a7e4566eb3e73258580add64bf2756cb465bfcee22fdfffbed0f43f1eae6",
+      "bytes": 69854,
+      "mappedNames": [
+        "Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Deadlift:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Deadlift/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:cf206d0738830af831872cfb054c7cf91a43b435f4cc20f4fdb00a2664654e90",
+      "bytes": 67563,
+      "mappedNames": [
+        "Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Hip_Thrust:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Hip_Thrust/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b2c82d4647df0621e2b0568f383d14e9577f2baa458668233c86d2f738efd4c1",
+      "bytes": 53764,
+      "mappedNames": [
+        "Barbell hip thrust (or machine)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Hip_Thrust:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Hip_Thrust/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:de1a6390ff4b2720750ed3380c3c9b0c4c1fb5ae811810291b62d8a1fd726ad6",
+      "bytes": 52252,
+      "mappedNames": [
+        "Barbell hip thrust (or machine)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Incline_Bench_Press_-_Medium_Grip:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Incline_Bench_Press_-_Medium_Grip/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4a306bb94d93afc0356252001b24e9f7defc13ab85e3c55fc3dbcb678247ffb9",
+      "bytes": 72311,
+      "mappedNames": [
+        "Incline Bench Press · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Incline_Bench_Press_-_Medium_Grip:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Incline_Bench_Press_-_Medium_Grip/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f803aa1a085cbeea3ab1d11865ab239c243f6f2ccb3e90aad91cce50f349909d",
+      "bytes": 71198,
+      "mappedNames": [
+        "Incline Bench Press · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Shoulder_Press:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Shoulder_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:90dcc91593fe8d97baa0658cb1a51c5899786129411c9338eafa19345e977ca4",
+      "bytes": 70631,
+      "mappedNames": [
+        "Standing Shoulder Press · Barbell",
+        "Standing barbell overhead press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Shoulder_Press:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Shoulder_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:487e9bef066fb6275ebad782e6deca8bbdd90141c7cd0b44857a31f2d7d57c90",
+      "bytes": 69354,
+      "mappedNames": [
+        "Standing Shoulder Press · Barbell",
+        "Standing barbell overhead press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Shrug:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Shrug/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3ab3561fcb372ee7c92be8974c6fc2f9488a15bcfe2b40f261ff4531a9fe4e83",
+      "bytes": 60819,
+      "mappedNames": [
+        "Shrugs · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Shrug:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Shrug/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:0ada57b816f6994399fce6a6b80d194bcafd0976b4006b255383432b99fe7ee7",
+      "bytes": 62383,
+      "mappedNames": [
+        "Shrugs · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Squat:0",
+      "path": "/exercise-media/free-exercise-db/Barbell_Squat/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:469a3c5a6eb35b88c45cda9fa7f9086032976fa3d45f5d844a0cc09a95574db5",
+      "bytes": 72823,
+      "mappedNames": [
+        "Squats · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Barbell_Squat:1",
+      "path": "/exercise-media/free-exercise-db/Barbell_Squat/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:8663a34f2d0a0a33d3d39b505cf3cdd38e282c1c9020d39d5587976e8d8a3020",
+      "bytes": 71334,
+      "mappedNames": [
+        "Squats · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Bent_Over_Barbell_Row:0",
+      "path": "/exercise-media/free-exercise-db/Bent_Over_Barbell_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:09abbeb2fca7006d0e072bdc802158b34acf7923bd3069bb835951e49a95de41",
+      "bytes": 64589,
+      "mappedNames": [
+        "Bent-over barbell row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Bent_Over_Barbell_Row:1",
+      "path": "/exercise-media/free-exercise-db/Bent_Over_Barbell_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3c323601573df29cc9c6343765e0d21e7cd99a2dc830105099ac95ecba2cea72",
+      "bytes": 66556,
+      "mappedNames": [
+        "Bent-over barbell row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Bicycling:0",
+      "path": "/exercise-media/free-exercise-db/Bicycling/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d41a566e5319ab231daa3852444831d895bb3b0f24873c77b86bfae35a7e23df",
+      "bytes": 88348,
+      "mappedNames": [
+        "Cycling"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Bicycling:1",
+      "path": "/exercise-media/free-exercise-db/Bicycling/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:80cb1a392bbaeb555403eb0f275c0c60cd6d9d44cbc58d3a70614eb16e703261",
+      "bytes": 68500,
+      "mappedNames": [
+        "Cycling"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Butterfly:0",
+      "path": "/exercise-media/free-exercise-db/Butterfly/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:8819cc3e699ff1d0b5d18c21a411a0e380fc0f316e83d9dcaa1207617f78ea23",
+      "bytes": 85665,
+      "mappedNames": [
+        "Butterfly with Close Grip · Machine",
+        "Pec deck (or cable fly)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Butterfly:1",
+      "path": "/exercise-media/free-exercise-db/Butterfly/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7f471857324312b07e14f3fe73dd783d2ecd3a3ff15f9f52e9813390cda314db",
+      "bytes": 82097,
+      "mappedNames": [
+        "Butterfly with Close Grip · Machine",
+        "Pec deck (or cable fly)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Crunch:0",
+      "path": "/exercise-media/free-exercise-db/Cable_Crunch/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:196cc4cb510ecafec24c1648c851aa160d4652917d7c0137b4cf7fb1eeb9c668",
+      "bytes": 67271,
+      "mappedNames": [
+        "Cable crunch (kneeling)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Crunch:1",
+      "path": "/exercise-media/free-exercise-db/Cable_Crunch/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:e65fc1effc632eb78d8cda09ef95bf89c4bb235b15757e9a33306ca61a78f606",
+      "bytes": 65445,
+      "mappedNames": [
+        "Cable crunch (kneeling)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Hip_Adduction:0",
+      "path": "/exercise-media/free-exercise-db/Cable_Hip_Adduction/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1c0ac76acc6f65ebf11886dc02f093d128062e354f16d5e2fb83e0b014f7d10e",
+      "bytes": 72125,
+      "mappedNames": [
+        "Hip adduction machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Hip_Adduction:1",
+      "path": "/exercise-media/free-exercise-db/Cable_Hip_Adduction/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:029f13f48b62bc084ea685d3e4958e01d59bc1161e273bdb5eb2ccbedbcd3fbb",
+      "bytes": 72259,
+      "mappedNames": [
+        "Hip adduction machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Rope_Overhead_Triceps_Extension:0",
+      "path": "/exercise-media/free-exercise-db/Cable_Rope_Overhead_Triceps_Extension/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:206683ce757bedf841689cb8382e0576c81934ca736d3866a034155b518f3e9b",
+      "bytes": 88076,
+      "mappedNames": [
+        "Overhead cable triceps extension"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Rope_Overhead_Triceps_Extension:1",
+      "path": "/exercise-media/free-exercise-db/Cable_Rope_Overhead_Triceps_Extension/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7f2b439eff6d30be27e06e87b14733ee345bf1ec33ebf8c316e1552f341a06a1",
+      "bytes": 87578,
+      "mappedNames": [
+        "Overhead cable triceps extension"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Seated_Lateral_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Cable_Seated_Lateral_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:11357e31f4536329cc0c38e77b4360426ce730a659bbf2c81607865701d51be2",
+      "bytes": 64199,
+      "mappedNames": [
+        "Cable lateral raises"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Cable_Seated_Lateral_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Cable_Seated_Lateral_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d162b1f2d78c2613e6f7a129a27e48e0c336132215e8d6776cada54f628dcb8e",
+      "bytes": 65938,
+      "mappedNames": [
+        "Cable lateral raises"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Close-Grip_Barbell_Bench_Press:0",
+      "path": "/exercise-media/free-exercise-db/Close-Grip_Barbell_Bench_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3a428440c0f95ee87234a260ca80cc1dfa205e3db8f8fa6098b7eeb2afb2cde8",
+      "bytes": 74240,
+      "mappedNames": [
+        "Bench Press with Close Grip · Barbell",
+        "Close-grip bench press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Close-Grip_Barbell_Bench_Press:1",
+      "path": "/exercise-media/free-exercise-db/Close-Grip_Barbell_Bench_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:108a66dc2dcb09d184157eb81b7fafba5f898b00654c39cb2f0c7f8bdfec5ceb",
+      "bytes": 76127,
+      "mappedNames": [
+        "Bench Press with Close Grip · Barbell",
+        "Close-grip bench press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Close-Grip_Front_Lat_Pulldown:0",
+      "path": "/exercise-media/free-exercise-db/Close-Grip_Front_Lat_Pulldown/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:fb9296bc0adba543a709d6f85930bcb0735776a3bd19ef4cdc7caf9fe5e9768c",
+      "bytes": 66406,
+      "mappedNames": [
+        "Lat Pulldowns with Close Overhand Grip · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Close-Grip_Front_Lat_Pulldown:1",
+      "path": "/exercise-media/free-exercise-db/Close-Grip_Front_Lat_Pulldown/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9ba65cff05532f616996c077d8936578376ebab3f27fbea5511cec33aa1d6301",
+      "bytes": 66198,
+      "mappedNames": [
+        "Lat Pulldowns with Close Overhand Grip · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Concentration_Curls:0",
+      "path": "/exercise-media/free-exercise-db/Concentration_Curls/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4df9977b0e85a1ecbe07cca6846d3a2049e3e65a3e899eddccfd562f56eceadc",
+      "bytes": 65228,
+      "mappedNames": [
+        "Concentration curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Concentration_Curls:1",
+      "path": "/exercise-media/free-exercise-db/Concentration_Curls/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:6100592cce16715066143efdf0ebaeb93b8a57e0141910700b924d1abde71774",
+      "bytes": 64253,
+      "mappedNames": [
+        "Concentration curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Decline_Crunch:0",
+      "path": "/exercise-media/free-exercise-db/Decline_Crunch/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d3c4eb45a9cdedba91f1566d405df118157a81448fe5c5e7aed1e426e2790056",
+      "bytes": 62845,
+      "mappedNames": [
+        "Decline Sit-Ups · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Decline_Crunch:1",
+      "path": "/exercise-media/free-exercise-db/Decline_Crunch/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9c1563b656936bbaf7a130bd0ce24b294fa645dd302e865b5acd42658bdbc7cc",
+      "bytes": 60558,
+      "mappedNames": [
+        "Decline Sit-Ups · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Decline_EZ_Bar_Triceps_Extension:0",
+      "path": "/exercise-media/free-exercise-db/Decline_EZ_Bar_Triceps_Extension/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9ca7030c4246aa40873b746e63b025b28626f3e36e5a6a6933f3507ac23f16ed",
+      "bytes": 50894,
+      "mappedNames": [
+        "Incline Skull Crushers · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Decline_EZ_Bar_Triceps_Extension:1",
+      "path": "/exercise-media/free-exercise-db/Decline_EZ_Bar_Triceps_Extension/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:799b1c3ccee3a8f0536bdcfc750d222f5a34ae35f420c84d4b02b177c1761b2d",
+      "bytes": 48645,
+      "mappedNames": [
+        "Incline Skull Crushers · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dip_Machine:0",
+      "path": "/exercise-media/free-exercise-db/Dip_Machine/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:99e9aa29576ab01b528bcdfc1f3f2b88937e44f46a3616cc9454b05b6e510e41",
+      "bytes": 79361,
+      "mappedNames": [
+        "Machine dips or parallel bars"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dip_Machine:1",
+      "path": "/exercise-media/free-exercise-db/Dip_Machine/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:07b6b394bcb6e5cdd1f17ff10c4b9a8bc8e4815f54274a9297cad525bd4d3cdf",
+      "bytes": 81821,
+      "mappedNames": [
+        "Machine dips or parallel bars"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Bench_Press:0",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Bench_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:06494fc5d679283ad7de10fd60149e543396bbd9ba65b0821937de317ce9e001",
+      "bytes": 63319,
+      "mappedNames": [
+        "Bench Press · Dumbbells",
+        "Flat dumbbell bench press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Bench_Press:1",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Bench_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:29ce1d1335b10ae5e92b208c512f4f562493379a9c49bafb249f945c5b702299",
+      "bytes": 64120,
+      "mappedNames": [
+        "Bench Press · Dumbbells",
+        "Flat dumbbell bench press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Incline_Row:0",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Incline_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:6bdf4dd4c46fd9d50abe73802d49c87f3714dfd05774595e902a5b1765b45d46",
+      "bytes": 98338,
+      "mappedNames": [
+        "Seal Rows · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Incline_Row:1",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Incline_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:8c0cc8f09e194825429a0e7b6c96d9a2a85a5ac6005cf25d31ab65b04adfe739",
+      "bytes": 99049,
+      "mappedNames": [
+        "Seal Rows · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Lunges:0",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Lunges/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:ab3d56b0b44e82d189dfd88de2838220445cb245fae8a0f1586daa67355604d4",
+      "bytes": 55460,
+      "mappedNames": [
+        "Walking lunges with dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Lunges:1",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Lunges/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:138a08303cb955b1f4867cf6eaeab1664c32079dcbd7fac871eccf7d9597d671",
+      "bytes": 61678,
+      "mappedNames": [
+        "Walking lunges with dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Lying_Rear_Lateral_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Lying_Rear_Lateral_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:09d6633bbd678fe1ec73d140f8b32553286c399af50730c4a05e834e4c26b4eb",
+      "bytes": 58354,
+      "mappedNames": [
+        "Incline Reverse Flys · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Dumbbell_Lying_Rear_Lateral_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Dumbbell_Lying_Rear_Lateral_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5aa12107279064cb70d4f248b9a78fffa784239ff295c5ed0d74ae377b687530",
+      "bytes": 59217,
+      "mappedNames": [
+        "Incline Reverse Flys · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Elevated_Cable_Rows:0",
+      "path": "/exercise-media/free-exercise-db/Elevated_Cable_Rows/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b7fef77477ae88e23f9fbdeb9a4df589a0a122afabf79456d1d31900d2aa30fb",
+      "bytes": 61066,
+      "mappedNames": [
+        "Rows with Wide Grip · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Elevated_Cable_Rows:1",
+      "path": "/exercise-media/free-exercise-db/Elevated_Cable_Rows/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4c696f3cea032e57ccf49acb2a8f02503e6f050b65f2c23fff9a63fb81c7edf0",
+      "bytes": 62650,
+      "mappedNames": [
+        "Rows with Wide Grip · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:EZ-Bar_Curl:0",
+      "path": "/exercise-media/free-exercise-db/EZ-Bar_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b4c9b00a033014b6095bb37047d0c735ad95a8753a2d8df6729bb51a106d57e4",
+      "bytes": 67123,
+      "mappedNames": [
+        "EZ-bar curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:EZ-Bar_Curl:1",
+      "path": "/exercise-media/free-exercise-db/EZ-Bar_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:68010ec67ee0f9f6d2ec6c8ff6ae85790390988629691dd82217c3f42693c1e5",
+      "bytes": 68174,
+      "mappedNames": [
+        "EZ-bar curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:EZ-Bar_Skullcrusher:0",
+      "path": "/exercise-media/free-exercise-db/EZ-Bar_Skullcrusher/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5ea3eb7db1b5f1e2f8af80d6dbfcc68831d4dea78f2ebf62e5950d80a27bcf56",
+      "bytes": 38566,
+      "mappedNames": [
+        "EZ-bar skull crusher",
+        "Skull Crushers · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:EZ-Bar_Skullcrusher:1",
+      "path": "/exercise-media/free-exercise-db/EZ-Bar_Skullcrusher/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:af4a3c804320429b94c646daea6a11c5681674cc553dde3027fd8d6b89595621",
+      "bytes": 37438,
+      "mappedNames": [
+        "EZ-bar skull crusher",
+        "Skull Crushers · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Face_Pull:0",
+      "path": "/exercise-media/free-exercise-db/Face_Pull/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:a184e981e8cc261a5cc1856b92d897894691d83e27929aae7e89bc9d8aa1d444",
+      "bytes": 40188,
+      "mappedNames": [
+        "Face Pulls with Rope · Cable",
+        "Face pull (rope)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Face_Pull:1",
+      "path": "/exercise-media/free-exercise-db/Face_Pull/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1aeee744a027983d58328e68a258ee17ba2db85c1d16ba1bad00b4f2511dde2b",
+      "bytes": 46451,
+      "mappedNames": [
+        "Face Pulls with Rope · Cable",
+        "Face pull (rope)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Flat_Bench_Lying_Leg_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Flat_Bench_Lying_Leg_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:87691104bd0accc790d4928d0cd7e5fb06d131c20918b2dcb7aa0e64244870f0",
+      "bytes": 63658,
+      "mappedNames": [
+        "Leg Raises · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Flat_Bench_Lying_Leg_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Flat_Bench_Lying_Leg_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9bebcd1c5d9095a66b173a135b93bba266f0a18b939b44a30b9fb514ae7c6a29",
+      "bytes": 63835,
+      "mappedNames": [
+        "Leg Raises · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Glute_Kickback:0",
+      "path": "/exercise-media/free-exercise-db/Glute_Kickback/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:e0a72e4dbcc763adba600044ae94060c92798684ac51924ab485398664ce5a1e",
+      "bytes": 67875,
+      "mappedNames": [
+        "Cable glute kickback"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Glute_Kickback:1",
+      "path": "/exercise-media/free-exercise-db/Glute_Kickback/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:daae648a3c6f51d1d1c497694cb7280d6b2b7ed8c1b34287c6663362873659cb",
+      "bytes": 68709,
+      "mappedNames": [
+        "Cable glute kickback"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Goblet_Squat:0",
+      "path": "/exercise-media/free-exercise-db/Goblet_Squat/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:342ea87afb9fa03d9b1ac9c28c269f9ad2536d40b5a73b0bfb1ea25c9d605d02",
+      "bytes": 34299,
+      "mappedNames": [
+        "Goblet squat"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Goblet_Squat:1",
+      "path": "/exercise-media/free-exercise-db/Goblet_Squat/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:49d5facb019c3be9302134edf1e4b786cc88fbe25413ee7ba3e8d278952ded85",
+      "bytes": 34362,
+      "mappedNames": [
+        "Goblet squat"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Good_Morning:0",
+      "path": "/exercise-media/free-exercise-db/Good_Morning/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:e85711c454e0cc433ba1628386e886da621f07e698bd58a421d867e44e3b5807",
+      "bytes": 45191,
+      "mappedNames": [
+        "Barbell good morning"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Good_Morning:1",
+      "path": "/exercise-media/free-exercise-db/Good_Morning/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d58742f191821aa45cc3162a07b449805bc990b6c282c7943aae32ae3bf75bff",
+      "bytes": 45447,
+      "mappedNames": [
+        "Barbell good morning"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hack_Squat:0",
+      "path": "/exercise-media/free-exercise-db/Hack_Squat/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f8721b7d75025f29d6a733a6f5571577f541e38891b2da4f152ac88d3f6e957a",
+      "bytes": 114305,
+      "mappedNames": [
+        "Machine squat (or Hack squat)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hack_Squat:1",
+      "path": "/exercise-media/free-exercise-db/Hack_Squat/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:ecd48b616f38fefe802b7adc12a9f0c5520fe579a59152ebc96c7e39ce4bcd35",
+      "bytes": 106734,
+      "mappedNames": [
+        "Machine squat (or Hack squat)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hammer_Curls:0",
+      "path": "/exercise-media/free-exercise-db/Hammer_Curls/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f3c330d75545bed1cc325a4abf84940109db64fa5ab967b1963ecccccd3b2fe8",
+      "bytes": 51669,
+      "mappedNames": [
+        "Hammer Curls · Dumbbells",
+        "Hammer curl (dumbbell)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hammer_Curls:1",
+      "path": "/exercise-media/free-exercise-db/Hammer_Curls/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:42adf0d1577528fdfab45b360918320394a5017b082d2502ab3a00600622907e",
+      "bytes": 52323,
+      "mappedNames": [
+        "Hammer Curls · Dumbbells",
+        "Hammer curl (dumbbell)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hanging_Leg_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Hanging_Leg_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c166cd61aec9cd4cd3881a17602f7a6afd80df51329ea6a143e6ffcf9bebb2af",
+      "bytes": 51687,
+      "mappedNames": [
+        "Hanging leg raises"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hanging_Leg_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Hanging_Leg_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c623bd4bb6848367407ddbc7c39d1611acf9c5001fe9a61360a580b78d86fa60",
+      "bytes": 56061,
+      "mappedNames": [
+        "Hanging leg raises"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hyperextensions_Back_Extensions:0",
+      "path": "/exercise-media/free-exercise-db/Hyperextensions_Back_Extensions/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:48f077fe32d2b839a2cff82450d36f50141559a8008d562495df2e6a21f8aa37",
+      "bytes": 72031,
+      "mappedNames": [
+        "Back extension (hyperextension)",
+        "Hyperextensions on Roman Chair · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Hyperextensions_Back_Extensions:1",
+      "path": "/exercise-media/free-exercise-db/Hyperextensions_Back_Extensions/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1e1d6c7131444657b0c53ca9ef05449fc7a10600af9b73a18b67d0379d97c867",
+      "bytes": 71234,
+      "mappedNames": [
+        "Back extension (hyperextension)",
+        "Hyperextensions on Roman Chair · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:49f16679de110156cda5caf7b68f277374102100bb9f09341bb8a802cbd6d8f7",
+      "bytes": 53708,
+      "mappedNames": [
+        "Incline dumbbell curl (bench 60 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b4580e1c4716ccf44d20ea183656ce7372d7a07e8aee24666ed63b7f733a9fc2",
+      "bytes": 54063,
+      "mappedNames": [
+        "Incline dumbbell curl (bench 60 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Flyes:0",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Flyes/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4e5380dee95375c4873ae2f50e94633d48c32db4d83a99001a55dd602a1c9b1d",
+      "bytes": 60080,
+      "mappedNames": [
+        "Incline Flys · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Flyes:1",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Flyes/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:2f4d476d9b1d00732eef2c4abc3797bd8da3b47f187a3cc848526e208a4b3259",
+      "bytes": 59395,
+      "mappedNames": [
+        "Incline Flys · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Press:0",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5128af58efedb66e5d3e2454c7a1e3c7f9353b573e97c8430e37cb638da8882e",
+      "bytes": 61978,
+      "mappedNames": [
+        "Incline Bench Press · Dumbbells",
+        "Incline dumbbell press (30 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Incline_Dumbbell_Press:1",
+      "path": "/exercise-media/free-exercise-db/Incline_Dumbbell_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7e4cd389cd0c537911da937657333f33118102e69f050c36906a6d49ae3f921f",
+      "bytes": 61629,
+      "mappedNames": [
+        "Incline Bench Press · Dumbbells",
+        "Incline dumbbell press (30 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leg_Extensions:0",
+      "path": "/exercise-media/free-exercise-db/Leg_Extensions/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:54fd46441d63459e3cdd26f26b826ad049e835fb7f1984b42398fdfbdefb5bfa",
+      "bytes": 81219,
+      "mappedNames": [
+        "Leg Extensions · Machine",
+        "Leg extension"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leg_Extensions:1",
+      "path": "/exercise-media/free-exercise-db/Leg_Extensions/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9e04d0e306d8fee608305766b14a56df1d1312956d374152f58dcbf267d591a9",
+      "bytes": 82758,
+      "mappedNames": [
+        "Leg Extensions · Machine",
+        "Leg extension"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leg_Press:0",
+      "path": "/exercise-media/free-exercise-db/Leg_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:55079d514ae8d4dbc526731bb5120748e74a084ebcd546eaa890fa273427f0dc",
+      "bytes": 84753,
+      "mappedNames": [
+        "Leg Press · Machine",
+        "Leg press (45 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leg_Press:1",
+      "path": "/exercise-media/free-exercise-db/Leg_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f4e08d4ad4e6542f5dd923bbfabe9a28bf6c960bed02b1b9d65f6bafd6ceb051",
+      "bytes": 83900,
+      "mappedNames": [
+        "Leg Press · Machine",
+        "Leg press (45 deg)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leverage_Chest_Press:0",
+      "path": "/exercise-media/free-exercise-db/Leverage_Chest_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:25764ce3cd65e6007b7b8603d658fe7c15f605353b6850aa40e26f078f2d1912",
+      "bytes": 35357,
+      "mappedNames": [
+        "Machine chest press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leverage_Chest_Press:1",
+      "path": "/exercise-media/free-exercise-db/Leverage_Chest_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d28a7c93978b7010859e7e058a3d382cac9570c68fd1140c7c90a24e67df3502",
+      "bytes": 35095,
+      "mappedNames": [
+        "Machine chest press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leverage_Iso_Row:0",
+      "path": "/exercise-media/free-exercise-db/Leverage_Iso_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f68e7169d4d0ffcceb8f2a6f1197411806b1e4de8ba731eac43f04b816f80b6f",
+      "bytes": 57969,
+      "mappedNames": [
+        "Chest-supported machine row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Leverage_Iso_Row:1",
+      "path": "/exercise-media/free-exercise-db/Leverage_Iso_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:60b3b1ec65afade81734113ead86c887948f15ad20ed9bf38aaf61071e4b1a78",
+      "bytes": 61444,
+      "mappedNames": [
+        "Chest-supported machine row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Lying_Face_Down_Plate_Neck_Resistance:0",
+      "path": "/exercise-media/free-exercise-db/Lying_Face_Down_Plate_Neck_Resistance/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:e036c135b849ed28e3a203b090584a5219cd96b583da7988cd431258ce7679b7",
+      "bytes": 64798,
+      "mappedNames": [
+        "Шея зад · Misc"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Lying_Face_Down_Plate_Neck_Resistance:1",
+      "path": "/exercise-media/free-exercise-db/Lying_Face_Down_Plate_Neck_Resistance/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3cd505a8018b9e8abce951904988898a07f16c10dac63ad4072542f43898ef6f",
+      "bytes": 65527,
+      "mappedNames": [
+        "Шея зад · Misc"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Lying_Leg_Curls:0",
+      "path": "/exercise-media/free-exercise-db/Lying_Leg_Curls/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:0875bf50a6615d4dc33df63110d3c6ee55b41606ed79a9fe705e17fcb4626095",
+      "bytes": 77402,
+      "mappedNames": [
+        "Lying Leg Curls · Machine",
+        "Lying leg curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Lying_Leg_Curls:1",
+      "path": "/exercise-media/free-exercise-db/Lying_Leg_Curls/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4ccf6f4a26dc97dcf8241cc55e08e22579b5a02bdebafe56d74f951ceab2bd06",
+      "bytes": 87755,
+      "mappedNames": [
+        "Lying Leg Curls · Machine",
+        "Lying leg curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:One-Arm_Dumbbell_Row:0",
+      "path": "/exercise-media/free-exercise-db/One-Arm_Dumbbell_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:04b2f49e6ba0c2fce5f566fe53d03571715fa58350a2b8558b3dfa9110093a53",
+      "bytes": 70752,
+      "mappedNames": [
+        "One-Arm Rows · Dumbbells",
+        "Single-arm dumbbell row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:One-Arm_Dumbbell_Row:1",
+      "path": "/exercise-media/free-exercise-db/One-Arm_Dumbbell_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:83d5ceaa6d9ec6732f0afedaaa9a842c34cfdedce89e6fed75681c0bf971174a",
+      "bytes": 71407,
+      "mappedNames": [
+        "One-Arm Rows · Dumbbells",
+        "Single-arm dumbbell row"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Palms-Up_Barbell_Wrist_Curl_Over_A_Bench:0",
+      "path": "/exercise-media/free-exercise-db/Palms-Up_Barbell_Wrist_Curl_Over_A_Bench/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:96c17bd05147a27959a5e032b800bcaf64dbd02067a275d281eae8a29e5ff170",
+      "bytes": 66388,
+      "mappedNames": [
+        "Barbell wrist curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Palms-Up_Barbell_Wrist_Curl_Over_A_Bench:1",
+      "path": "/exercise-media/free-exercise-db/Palms-Up_Barbell_Wrist_Curl_Over_A_Bench/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:bb636ce2bbd58642518c238e17338d37e0a9c762e8eb6bedcbe9d80555234bfc",
+      "bytes": 67327,
+      "mappedNames": [
+        "Barbell wrist curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Preacher_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Preacher_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b727674d48727a3bbba6a682fdaa228284ecc1875a2cd8b262bde2ac38cef0f4",
+      "bytes": 59261,
+      "mappedNames": [
+        "Preacher Curls · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Preacher_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Preacher_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:487fa4636df3e55b50161b391cfb683211f3d7a278bfe16d272f395daf2faa37",
+      "bytes": 59522,
+      "mappedNames": [
+        "Preacher Curls · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Push_Up_to_Side_Plank:0",
+      "path": "/exercise-media/free-exercise-db/Push_Up_to_Side_Plank/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1e6ab73e9983ecedbf5a563ede5b41d1ff47b499c081ce3f72c623e48756cd39",
+      "bytes": 40866,
+      "mappedNames": [
+        "Plank + side plank"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Push_Up_to_Side_Plank:1",
+      "path": "/exercise-media/free-exercise-db/Push_Up_to_Side_Plank/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:074c2525f339b03d24c8f0dfc9906a348895ef33d5eceeb42332c4e9ab8f36a7",
+      "bytes": 42449,
+      "mappedNames": [
+        "Plank + side plank"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Barbell_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Reverse_Barbell_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:6ffb82c647f8792d5bf53610c8810018768bf8502a40d0c7f38078e9e10e9423",
+      "bytes": 57755,
+      "mappedNames": [
+        "Reverse Curls · EZ bar",
+        "Reverse EZ-bar curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Barbell_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Reverse_Barbell_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:964522e8c943e0a248afccf9792dc16df581847e82583c5436733effde2e3469",
+      "bytes": 58110,
+      "mappedNames": [
+        "Reverse Curls · EZ bar",
+        "Reverse EZ-bar curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Flyes:0",
+      "path": "/exercise-media/free-exercise-db/Reverse_Flyes/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5d6d690c24bfa66b672152084eb244ab31be6773354812b16f5ef9e31b9845ed",
+      "bytes": 56640,
+      "mappedNames": [
+        "Machine rear delt fly"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Flyes:1",
+      "path": "/exercise-media/free-exercise-db/Reverse_Flyes/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:298365210924b9c519078ee55d06d38167777dbb1483bfc08d4a2eae9e2dd278",
+      "bytes": 58189,
+      "mappedNames": [
+        "Machine rear delt fly"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Grip_Bent-Over_Rows:0",
+      "path": "/exercise-media/free-exercise-db/Reverse_Grip_Bent-Over_Rows/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1884f51bc37f5a8059e70b613a9715faf1cf4ad6b6f4687a8101994da82eba9e",
+      "bytes": 59927,
+      "mappedNames": [
+        "Bent-Over Rows with Reverse Grip · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Reverse_Grip_Bent-Over_Rows:1",
+      "path": "/exercise-media/free-exercise-db/Reverse_Grip_Bent-Over_Rows/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1884f51bc37f5a8059e70b613a9715faf1cf4ad6b6f4687a8101994da82eba9e",
+      "bytes": 59927,
+      "mappedNames": [
+        "Bent-Over Rows with Reverse Grip · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Romanian_Deadlift:0",
+      "path": "/exercise-media/free-exercise-db/Romanian_Deadlift/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:cd62a031d395afa1f63f660370e79d812ca0f9cf52718a33ee24d9fec2a9709f",
+      "bytes": 59859,
+      "mappedNames": [
+        "Romanian Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Romanian_Deadlift:1",
+      "path": "/exercise-media/free-exercise-db/Romanian_Deadlift/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:156406c703e8d4a172034e413b317b93907be82deaad5ea2f3cc0a9f181c7b9b",
+      "bytes": 57367,
+      "mappedNames": [
+        "Romanian Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rope_Jumping:0",
+      "path": "/exercise-media/free-exercise-db/Rope_Jumping/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c6c5e72a8c6ee5e43352194cfb263a3b4b06bacb29d4e0843fb6ed44a7caa109",
+      "bytes": 76449,
+      "mappedNames": [
+        "Jump rope"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rope_Jumping:1",
+      "path": "/exercise-media/free-exercise-db/Rope_Jumping/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3a3295028ca56775ef47faeb4cabf92fd5a2d1b849a81fb462dbd45e833c7ffb",
+      "bytes": 77380,
+      "mappedNames": [
+        "Jump rope"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rope_Straight-Arm_Pulldown:0",
+      "path": "/exercise-media/free-exercise-db/Rope_Straight-Arm_Pulldown/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7abbcd36165ae2c5ac0a769e9281b56f272cfaf564a1bfee890b0608b35df4c6",
+      "bytes": 62718,
+      "mappedNames": [
+        "Pullovers with Rope · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rope_Straight-Arm_Pulldown:1",
+      "path": "/exercise-media/free-exercise-db/Rope_Straight-Arm_Pulldown/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:efba563fe22f7ec20cc184c9fa17b56b5ee6d72fda781cb950cc6df251a8052e",
+      "bytes": 62384,
+      "mappedNames": [
+        "Pullovers with Rope · Cable"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rowing_Stationary:0",
+      "path": "/exercise-media/free-exercise-db/Rowing_Stationary/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:fa14f0afb16b2c2dcc0054ac6b28446f3b228d966c3a1e42dee531e7e8994333",
+      "bytes": 63420,
+      "mappedNames": [
+        "Rowing machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Rowing_Stationary:1",
+      "path": "/exercise-media/free-exercise-db/Rowing_Stationary/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4a3bf232deab27c85bea616b249643a580b142a21e262bf6c12260ca7c01aeda",
+      "bytes": 61810,
+      "mappedNames": [
+        "Rowing machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Running_Treadmill:0",
+      "path": "/exercise-media/free-exercise-db/Running_Treadmill/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:78ed92c9f2eea25c1675288343d1a1ba145f447b02e5d5c1dfc80ab052419fc1",
+      "bytes": 79903,
+      "mappedNames": [
+        "Running"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Running_Treadmill:1",
+      "path": "/exercise-media/free-exercise-db/Running_Treadmill/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:483ff85287fa9b591a5367b1bc1067ff8563105be88bd5a23bb0b4ed9d5de832",
+      "bytes": 61731,
+      "mappedNames": [
+        "Running"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Cable_Rows:0",
+      "path": "/exercise-media/free-exercise-db/Seated_Cable_Rows/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f5a4adf972f93a6c7b09e003f23005a1163653a7e36b71f1e374acab0243ddf7",
+      "bytes": 65319,
+      "mappedNames": [
+        "Rows with Close Grip · Cable",
+        "Rows with Reverse Grip · Cable",
+        "Rows with Wide Neutral Grip · Cable",
+        "Seated cable row (close handles)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Cable_Rows:1",
+      "path": "/exercise-media/free-exercise-db/Seated_Cable_Rows/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:0b8e1a0b0fff86cafff45d851ea631a20d469713e9fd735031d3fffb0299fde6",
+      "bytes": 65659,
+      "mappedNames": [
+        "Rows with Close Grip · Cable",
+        "Rows with Reverse Grip · Cable",
+        "Rows with Wide Neutral Grip · Cable",
+        "Seated cable row (close handles)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Calf_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Seated_Calf_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:6f1e5d06681b9d7050531622e065391fd3adb8d18e41a23fb80c62cf99c88d63",
+      "bytes": 60369,
+      "mappedNames": [
+        "Seated Calf Raises · Machine",
+        "Seated calf raise machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Calf_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Seated_Calf_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c397665d9d93377db1a579a6c7a3ab4b2b92428706df545fffcc7cb35e7ec738",
+      "bytes": 61832,
+      "mappedNames": [
+        "Seated Calf Raises · Machine",
+        "Seated calf raise machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Dumbbell_Press:0",
+      "path": "/exercise-media/free-exercise-db/Seated_Dumbbell_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:bbcfab72d376f973932e7c46a87cc2022865a4641c0798b2d724ce6aea266deb",
+      "bytes": 60972,
+      "mappedNames": [
+        "Seated Shoulder Press with Close Grip · Dumbbells",
+        "Seated Shoulder Press · Dumbbells",
+        "Seated dumbbell overhead press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Dumbbell_Press:1",
+      "path": "/exercise-media/free-exercise-db/Seated_Dumbbell_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c61aba91d6ecb5c34bdec0086123c11a7b987a40314727a1fefe3e365210cb23",
+      "bytes": 61379,
+      "mappedNames": [
+        "Seated Shoulder Press with Close Grip · Dumbbells",
+        "Seated Shoulder Press · Dumbbells",
+        "Seated dumbbell overhead press"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Leg_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Seated_Leg_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c84ece2e8b52314c8605e9fc3ef1930a59fec475ff1b5a7f98687a4b8fc580a7",
+      "bytes": 91213,
+      "mappedNames": [
+        "Leg Curls on Leg Extension Machine · Machine",
+        "Seated leg curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Seated_Leg_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Seated_Leg_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:2cbd4aa6c22162a209a7ced5d1a68274d44e88780c8c3936c7fab57d6e9918fd",
+      "bytes": 91286,
+      "mappedNames": [
+        "Leg Curls on Leg Extension Machine · Machine",
+        "Seated leg curl"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Side_Lateral_Raise:0",
+      "path": "/exercise-media/free-exercise-db/Side_Lateral_Raise/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:aa1982c367ea9151ee7769ac1f9f8795209db94a6eb85f7d51a7033886fb7ebc",
+      "bytes": 57101,
+      "mappedNames": [
+        "Dumbbell lateral raise",
+        "Lateral Raises · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Side_Lateral_Raise:1",
+      "path": "/exercise-media/free-exercise-db/Side_Lateral_Raise/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9210e0fb0202c306026d45a55703aaec89b3bef7aafeb7791aa1d06adcf58ab3",
+      "bytes": 56355,
+      "mappedNames": [
+        "Dumbbell lateral raise",
+        "Lateral Raises · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Bench_Press:0",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Bench_Press/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:8353678dd9478d1ae716a47cfcb765b8de6d7f3706ed87151c9ada7d2903e253",
+      "bytes": 74906,
+      "mappedNames": [
+        "Bench Press · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Bench_Press:1",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Bench_Press/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:47eaab8799aa613c10067c29cf7be5f57f6fe9b8ee5ea9a3f4d55b19a427085f",
+      "bytes": 74652,
+      "mappedNames": [
+        "Bench Press · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Squat:0",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Squat/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7afbe478c1715744a7790708d7291a5375ec038e39e5d3cc349b0bd8edfb529d",
+      "bytes": 82170,
+      "mappedNames": [
+        "Squats with Feet Forward · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Squat:1",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Squat/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d910313e6348559bc07814978c4088a956b980c7e9bc8bffb884c89807d6a7fb",
+      "bytes": 85252,
+      "mappedNames": [
+        "Squats with Feet Forward · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Stiff-Legged_Deadlift:0",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Stiff-Legged_Deadlift/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:9108afb527c5969b99778c22573031faa54c823495ee3449b5f509dc302753b1",
+      "bytes": 90220,
+      "mappedNames": [
+        "Romanian Deadlifts · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Smith_Machine_Stiff-Legged_Deadlift:1",
+      "path": "/exercise-media/free-exercise-db/Smith_Machine_Stiff-Legged_Deadlift/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3c356e5620d247f00b60d4f6ac3019b378f9d9e71ef35596f8c1b598db2bbb83",
+      "bytes": 90247,
+      "mappedNames": [
+        "Romanian Deadlifts · Smith machine"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Split_Squat_with_Dumbbells:0",
+      "path": "/exercise-media/free-exercise-db/Split_Squat_with_Dumbbells/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:3c5813f67aed71721eda63b2c102bd4d3e841bf6a7357c07967470bdda2d8fc8",
+      "bytes": 136429,
+      "mappedNames": [
+        "Bulgarian Split Squats · Dumbbells",
+        "Bulgarian split squat"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Split_Squat_with_Dumbbells:1",
+      "path": "/exercise-media/free-exercise-db/Split_Squat_with_Dumbbells/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:376ed996e650ce4d796ca75a4c0de1ec2133ecc9a3e9b7a285bdd718309e4c08",
+      "bytes": 143547,
+      "mappedNames": [
+        "Bulgarian Split Squats · Dumbbells",
+        "Bulgarian split squat"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Biceps_Cable_Curl:0",
+      "path": "/exercise-media/free-exercise-db/Standing_Biceps_Cable_Curl/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:ccfe9ea6c72996c905bc82c032facf110246442ef6ccf28babee775277f0bc29",
+      "bytes": 66211,
+      "mappedNames": [
+        "Behind-the-Back Curls · Cable",
+        "Standing cable curl (straight bar)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Biceps_Cable_Curl:1",
+      "path": "/exercise-media/free-exercise-db/Standing_Biceps_Cable_Curl/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5aa3493077fbf138f40bd71a476880395275599ff72ca30f04ce0a15313c201b",
+      "bytes": 65593,
+      "mappedNames": [
+        "Behind-the-Back Curls · Cable",
+        "Standing cable curl (straight bar)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Calf_Raises:0",
+      "path": "/exercise-media/free-exercise-db/Standing_Calf_Raises/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:44922f411d204bb00dc86015981413e0ca503f0b9ba2346af25f345a91cf4848",
+      "bytes": 60966,
+      "mappedNames": [
+        "Standing calf raise (or machine)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Calf_Raises:1",
+      "path": "/exercise-media/free-exercise-db/Standing_Calf_Raises/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f0990fed5d984fdf31c7b6a8420adb59ed6a3f286af6f228d53b68445caa1c51",
+      "bytes": 59984,
+      "mappedNames": [
+        "Standing calf raise (or machine)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Dumbbell_Upright_Row:0",
+      "path": "/exercise-media/free-exercise-db/Standing_Dumbbell_Upright_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:d236b7eb88d46f826fdd480c8ac671d2d600516e7127e459880cf9d9e006e7fc",
+      "bytes": 49104,
+      "mappedNames": [
+        "Upright Rows · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Dumbbell_Upright_Row:1",
+      "path": "/exercise-media/free-exercise-db/Standing_Dumbbell_Upright_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7a329816fdbe96c8d208747cab069a55217980247728096cce380aeedb1c5335",
+      "bytes": 45823,
+      "mappedNames": [
+        "Upright Rows · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Overhead_Barbell_Triceps_Extension:0",
+      "path": "/exercise-media/free-exercise-db/Standing_Overhead_Barbell_Triceps_Extension/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:b79a7ef7c40ce842e700ba0433ec9d068531ee36fcb8bb2603c980947082a173",
+      "bytes": 54213,
+      "mappedNames": [
+        "Overhead Triceps Extensions · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Standing_Overhead_Barbell_Triceps_Extension:1",
+      "path": "/exercise-media/free-exercise-db/Standing_Overhead_Barbell_Triceps_Extension/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:a3c2c7182bb59ae1908bbc49d51157693353d410926da3d6f401994729253193",
+      "bytes": 55085,
+      "mappedNames": [
+        "Overhead Triceps Extensions · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Stiff-Legged_Dumbbell_Deadlift:0",
+      "path": "/exercise-media/free-exercise-db/Stiff-Legged_Dumbbell_Deadlift/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:02659ec9c245a9b44be7da73d19b9ea6bfc819fcdf4de3ec6fab705e45abb7ca",
+      "bytes": 68302,
+      "mappedNames": [
+        "Dumbbell Romanian Deadlift"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Stiff-Legged_Dumbbell_Deadlift:1",
+      "path": "/exercise-media/free-exercise-db/Stiff-Legged_Dumbbell_Deadlift/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4d56648788e857b4675ef398907a12a4d99c1a43240acac1d8fda1554cf119dc",
+      "bytes": 70407,
+      "mappedNames": [
+        "Dumbbell Romanian Deadlift"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Straight-Arm_Dumbbell_Pullover:0",
+      "path": "/exercise-media/free-exercise-db/Straight-Arm_Dumbbell_Pullover/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:dc47dbb75ee344369b90d81dd3b9db164f48603746141743550430a51ce15df3",
+      "bytes": 67971,
+      "mappedNames": [
+        "Pullovers on Bench · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Straight-Arm_Dumbbell_Pullover:1",
+      "path": "/exercise-media/free-exercise-db/Straight-Arm_Dumbbell_Pullover/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:36c717ae69a47a96b042c890bdd2fd8c32c5bea68a5988d109ac7ba5d7a51566",
+      "bytes": 66808,
+      "mappedNames": [
+        "Pullovers on Bench · Dumbbells"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Straight-Arm_Pulldown:0",
+      "path": "/exercise-media/free-exercise-db/Straight-Arm_Pulldown/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:be0021aa99d1a00fa4536b027f9ade42f08acd3b59b384acab270bfbe6e9c294",
+      "bytes": 66022,
+      "mappedNames": [
+        "Straight-arm cable pulldown"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Straight-Arm_Pulldown:1",
+      "path": "/exercise-media/free-exercise-db/Straight-Arm_Pulldown/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:4ef6a19848a25f91f2089d168057e4c84b285d48d14758d16b3d8e131fbbc88c",
+      "bytes": 67261,
+      "mappedNames": [
+        "Straight-arm cable pulldown"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Sumo_Deadlift:0",
+      "path": "/exercise-media/free-exercise-db/Sumo_Deadlift/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:40350f7e6ab32f208c04e84e175989a9fe9c33ce41057bf1585a67b1402f3baa",
+      "bytes": 44437,
+      "mappedNames": [
+        "Sumo Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Sumo_Deadlift:1",
+      "path": "/exercise-media/free-exercise-db/Sumo_Deadlift/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:ece39dbd0f736ffd2071a252b8f6a9cad6341c629257509aa44c0a425a47a432",
+      "bytes": 40578,
+      "mappedNames": [
+        "Sumo Deadlifts · Barbell"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Triceps_Pushdown_-_Rope_Attachment:0",
+      "path": "/exercise-media/free-exercise-db/Triceps_Pushdown_-_Rope_Attachment/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5761442a548a2dba5fbfa1290cab7e9c58f31439b883c94627cf66d309ed2b4b",
+      "bytes": 88082,
+      "mappedNames": [
+        "Triceps Pushdowns with Rope · Cable",
+        "Triceps pushdown (rope)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Triceps_Pushdown_-_Rope_Attachment:1",
+      "path": "/exercise-media/free-exercise-db/Triceps_Pushdown_-_Rope_Attachment/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:5f40623d6913781d34216ee9d0625a6808a21c0de8cbe25de0928c84a2699ece",
+      "bytes": 86992,
+      "mappedNames": [
+        "Triceps Pushdowns with Rope · Cable",
+        "Triceps pushdown (rope)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Upright_Barbell_Row:0",
+      "path": "/exercise-media/free-exercise-db/Upright_Barbell_Row/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:7fcef07cc8cc51e8788a26b69e8ad9c17524c0149207485d664116034710751b",
+      "bytes": 55002,
+      "mappedNames": [
+        "Upright Rows · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Upright_Barbell_Row:1",
+      "path": "/exercise-media/free-exercise-db/Upright_Barbell_Row/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:357c45246057e372b55a381b5e2ddc882df53aa1d3215c479362e8ac6903ccad",
+      "bytes": 54626,
+      "mappedNames": [
+        "Upright Rows · EZ bar"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:V-Bar_Pulldown:0",
+      "path": "/exercise-media/free-exercise-db/V-Bar_Pulldown/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:34ca5813b3eefa0dad24c9c62c8bb2e384c11a186958ff31041ef5691a6d8d7a",
+      "bytes": 65637,
+      "mappedNames": [
+        "Lat Pulldowns with Close Neutral Grip · Cable",
+        "Neutral-grip lat pulldown"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:V-Bar_Pulldown:1",
+      "path": "/exercise-media/free-exercise-db/V-Bar_Pulldown/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:c6884f3595ec437ff2331d8c42886f4e2f1cbd004a4c1ae35f2e58b94b343b8b",
+      "bytes": 66946,
+      "mappedNames": [
+        "Lat Pulldowns with Close Neutral Grip · Cable",
+        "Neutral-grip lat pulldown"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Weighted_Pull_Ups:0",
+      "path": "/exercise-media/free-exercise-db/Weighted_Pull_Ups/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:066e6552683526c9fefa1ca8a5dd73f7428a3e32a8f65a4ee4ccdca2bf6dd7ce",
+      "bytes": 100524,
+      "mappedNames": [
+        "Pronated pull-ups (weighted if possible)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Weighted_Pull_Ups:1",
+      "path": "/exercise-media/free-exercise-db/Weighted_Pull_Ups/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:1c9ca5cf666a656d690f2e9793f5e4a6b87b913fe31bb48a8d8ccf6bbcf7bd83",
+      "bytes": 102293,
+      "mappedNames": [
+        "Pronated pull-ups (weighted if possible)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Wide-Grip_Lat_Pulldown:0",
+      "path": "/exercise-media/free-exercise-db/Wide-Grip_Lat_Pulldown/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:929bc29751c35d0a624840b24501e74dc59438d351e66cc017e7ee8682fb3346",
+      "bytes": 71951,
+      "mappedNames": [
+        "Lat pulldown (wide grip)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Wide-Grip_Lat_Pulldown:1",
+      "path": "/exercise-media/free-exercise-db/Wide-Grip_Lat_Pulldown/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:781952e629e8a4cff549df94ee6b1da7e32c7cd507382d47e8566718c07807dd",
+      "bytes": 71400,
+      "mappedNames": [
+        "Lat pulldown (wide grip)"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Wide-Grip_Rear_Pull-Up:0",
+      "path": "/exercise-media/free-exercise-db/Wide-Grip_Rear_Pull-Up/0.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:f28ed6362fc45a1dcc52ca218723cce9222a8d19651a72c285161e05b68a46d3",
+      "bytes": 41825,
+      "mappedNames": [
+        "Pull-Ups with Wide Overhand Grip · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    },
+    {
+      "assetId": "free-exercise-db:Wide-Grip_Rear_Pull-Up:1",
+      "path": "/exercise-media/free-exercise-db/Wide-Grip_Rear_Pull-Up/1.jpg",
+      "source": "https://github.com/yuhonas/free-exercise-db",
+      "owner": "unresolved",
+      "license": "unresolved",
+      "claimedLicense": "Unlicense (claimed by vendored README; source project distinguishes the dataset from images with unresolved ownership)",
+      "scope": "removed from this distribution",
+      "evidence": "https://github.com/yuhonas/free-exercise-db/issues/13",
+      "digest": "sha256:79e8f744ed0424a1506355d5060eae1de831a17db6f09400ad0a6c85dc473d9c",
+      "bytes": 39273,
+      "mappedNames": [
+        "Pull-Ups with Wide Overhand Grip · Bodyweight"
+      ],
+      "reviewedAt": "2026-12-21"
+    }
+  ],
+  "groups": []
+}

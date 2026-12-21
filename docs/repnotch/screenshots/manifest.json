@@ -1,0 +1,70 @@
+{
+  "buildSha": "2db3c28a301f5b656384bbcc51f32f313e8cb8f6",
+  "capturedAt": "2026-12-21T21:36:47.389Z",
+  "appUrl": "http://localhost:3032",
+  "engine": "Chromium 148.0.7778.96 (Playwright)",
+  "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; no real person, gym, photo or health data.",
+  "notes": "Production build screenshots of the signed-in app. These are not the standalone walkthrough. WebKit emulation and physical iPhone testing are tracked separately.",
+  "shots": [
+    {
+      "file": "today-390.png",
+      "viewport": "390x844",
+      "surface": "Today",
+      "theme": "light"
+    },
+    {
+      "file": "first-set-setup-390.png",
+      "viewport": "390x844",
+      "surface": "Station setup",
+      "theme": "light"
+    },
+    {
+      "file": "station-dark-390.png",
+      "viewport": "390x844",
+      "surface": "Station",
+      "theme": "dark"
+    },
+    {
+      "file": "pin-suggestion-390.png",
+      "viewport": "390x844",
+      "surface": "Next pin suggestion",
+      "theme": "light"
+    },
+    {
+      "file": "deferred-390.png",
+      "viewport": "390x844",
+      "surface": "Deferred station",
+      "theme": "light"
+    },
+    {
+      "file": "pending-sync-390.png",
+      "viewport": "390x844",
+      "surface": "Pending sync",
+      "theme": "light"
+    },
+    {
+      "file": "recovery-390.png",
+      "viewport": "390x844",
+      "surface": "Retry recovery",
+      "theme": "light"
+    },
+    {
+      "file": "rest-390.png",
+      "viewport": "390x844",
+      "surface": "Rest timer",
+      "theme": "light"
+    },
+    {
+      "file": "progress-390.png",
+      "viewport": "390x844",
+      "surface": "Weekly progress and machine loads",
+      "theme": "light"
+    },
+    {
+      "file": "today-1440.png",
+      "viewport": "1440x900",
+      "surface": "Today",
+      "theme": "light"
+    }
+  ]
+}

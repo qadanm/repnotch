@@ -1,0 +1,262 @@
+# Self-hosting Repnotch
+
+Repnotch is free, self-hosted and works without any AI key or paid service.
+It runs as one Next.js standalone container next to PostgreSQL 16. The
+instructions below use the checked-in `docker-compose.selfhost.yml` **with**
+`compose.repnotch.yml`, which builds your local source instead of pulling the
+upstream GymCoach image and binds the app to loopback only.
+
+> Compose requirement: `compose.repnotch.yml` uses `!override`, so use Docker
+> Compose 2.24.4 or newer. Never expose the database port or run with real
+> personal data on a public test instance.
+
+## 1. Run with Docker Compose (recommended)
+
+Create a dedicated directory with an ignored `.env` file containing fresh
+secrets (never commit `.env`):
+
+```bash
+git clone https://github.com/qadanm/repnotch.git repnotch
+cd repnotch
+printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nLLM_PROVIDER=demo\n' \
+  "$(openssl rand -hex 24)" "$(openssl rand -base64 48)" > .env
+chmod 600 .env
+
+docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+  -p repnotch up -d --build
+```
+
+Why `LLM_PROVIDER=demo` in the example? It gives the optional Coach/Chat
+screens canned offline answers on a no-key install. Omit it (or set
+`LLM_PROVIDER=anthropic` / `openrouter` / `openai-compatible` and the matching
+key/base URL) only if you want to send data to an AI provider. The training log
+itself never needs an AI key.
+
+Check the app and health endpoint:
+
+```bash
+curl -fsS http://127.0.0.1:3000/api/health   # {"status":"ok"}
+```
+
+Open `http://127.0.0.1:3000`, create an account, and use **Start with
+machines** on Today. No body metrics, photo or gym membership is required, and
+History/Progress/Programs/Settings remain available under **Other training**.
+
+To inspect the merged images without a daemon:
+
+```bash
+POSTGRES_PASSWORD=x JWT_SECRET=0123456789abcdef0123456789abcdef01234567 \
+docker compose -p repnotchqa -f docker-compose.selfhost.yml \
+  -f compose.repnotch.yml config --images
+# repnotch:local
+# postgres:16-alpine
+```
+
+The override sets `ports: !override` to `127.0.0.1:${GYMCOACH_PORT:-3000}:3000`
+so the app is not reachable from the LAN by default. The `db` service has no
+published port; it is only on the Compose network.
+
+### Private HTTPS for an iPhone
+
+A phone needs HTTPS for installable PWA/service-worker offline use and reliable
+cookies. Keep the app on loopback and put a private TLS tunnel in front of it;
+do not port-forward it to the public internet.
+
+- **Tailscale Serve** (private tailnet-only HTTPS):
+  `tailscale serve --bg http://127.0.0.1:3000` then open the printed
+  `https://<machine>.<tailnet>.ts.net` URL on the phone. Keep
+  `SESSION_COOKIE_SECURE` unset (default secure cookie) and
+  `TRUSTED_PROXY_HOPS=1` if your proxy adds one hop.
+- Or a local reverse proxy (Caddy/nginx) with a private CA, trusting the CA on
+  the phone.
+- `SESSION_COOKIE_SECURE=false` is only for plain-HTTP localhost development;
+  never use it for a LAN or public deployment.
+
+Manual iPhone check script (physical device not available in the build
+environment; these steps are untested on hardware):
+
+1. Open the HTTPS URL in Safari, sign in, open `/machines`.
+2. Share → Add to Home Screen, launch from the icon, log a set, rotate to
+   landscape and back.
+3. Enable Airplane Mode, reopen the installed app while the page is cached,
+   log a set, finish a partial workout; disable Airplane Mode and confirm it
+   syncs once to History.
+4. Settings → Accessibility → Larger Text (and 200% zoom): confirm no
+   horizontal scrolling, controls stay reachable and the Log set button is
+   visible above the keyboard.
+5. In machine photo setup, confirm camera capture and the file picker fallback
+   both work; photos must not appear in the server backup.
+6. Run VoiceOver over Today, a Station and the rest timer; check labels, focus
+   order, live readiness announcement and the Exit link.
+7. Use Apple Health → profile → Export All Health Data → save `export.zip` →
+   Machine Day → Daily walk → Apple Health → choose the file. Preview first,
+   confirm the overlapping-walk choice, then import.
+
+## 2. Local development
+
+Requires Node 22 (CI's pinned runtime; newer Node also works) and PostgreSQL 16
+on `localhost:5434` (or any `DATABASE_URL` you own).
+
+```bash
+npm ci
+npm run db:generate
+# Create/migrate a disposable local database and set:
+export DATABASE_URL='postgresql://repnotch:repnotch@localhost:5432/repnotch'
+export JWT_SECRET="$(openssl rand -hex 32)"
+npm run db:migrate:deploy
+npm run dev            # http://localhost:3030
+```
+
+Useful checks:
+
+```bash
+npm run typecheck
+npm run lint
+TMPDIR=/private/var/folders/... npm test    # unit/component tests (Vitest)
+npm run test:integration                     # needs disposable test DB on :5434
+npm run build
+npm run checks:repnotch                      # decisions, showcase, walkthrough, axe
+npx playwright test --config playwright.machines.config.ts
+npx playwright test --config playwright.repnotch.config.ts
+```
+
+See [testing.md](testing.md) for exact tested commands, counts and environment
+notes.
+
+## 3. Data locations
+
+| Data                                                                                              | Where it lives                                                                                      |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Accounts, exercises, workouts, history, machine setups, measurements, goals, Apple Health imports | PostgreSQL volume `postgres-data` (Compose project prefix, e.g. `repnotch_postgres-data`)           |
+| Optional gym-equipment uploaded images (Settings/MCP)                                             | Container `/app/uploads` → volume `uploads` (shared with DB-backed metadata)                        |
+| Machine Day draft, outbox (pending sync), device-local machine photos                             | Browser IndexedDB database `GymCoachDB` on that phone; **not** on the server and **not** in backups |
+| PWA/offline caches                                                                                | Browser CacheStorage on that phone                                                                  |
+| `.env` secrets                                                                                    | Your ignored local `.env` (keep with backups; never commit)                                         |
+
+The internal PostgreSQL user/database name `gymcoach` and the Compose variable
+`GYMCOACH_PORT` were kept from the inherited self-host file for compatibility;
+they are not visible in the UI.
+
+## 4. Backup and restore
+
+**In-app JSON backup (recommended for moving accounts):** Settings → Export
+data downloads a JSON file; Import validates and restores it transactionally.
+Backup version 19 includes Repnotch physical-machine fields (`machineKey`,
+`seatPosition`, `setupNotes`, `stepKg`, `weightOptions`) and exercise variant
+keys; older backups (v1–v18) still import. The JSON backup does **not** contain
+device-local drafts, outbox rows or IndexedDB photos.
+
+**Database dump (complete server backup):**
+
+```bash
+# Stop writes or accept a hot dump; run from the repo directory.
+docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+  -p repnotch exec -T db pg_dump -U gymcoach -d gymcoach > repnotch-backup.sql
+
+# Restore into an isolated/empty project (fresh volumes) for verification:
+docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+  -p repnotch-restore up -d db
+docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+  -p repnotch-restore exec -T db psql -U gymcoach -d gymcoach < repnotch-backup.sql
+docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+  -p repnotch-restore up -d
+```
+
+The `pg_dump`/`psql` commands are documented but were not executed in the
+author's build environment (those binaries were not installed locally); the
+equivalent JSON export/restore round trip, including machine fields, is
+covered by integration tests. Test any restore on a disposable project before
+trusting it.
+
+If you keep volumes, back up both `postgres-data` and `uploads` consistently.
+Never copy a live PostgreSQL data directory with `cp`; use `pg_dump` or stop
+the container.
+
+## 5. Upgrade and rollback
+
+**Upgrade:**
+
+1. Take a backup (in-app export and/or `pg_dump`).
+2. `git fetch` and check out the desired reviewed commit/tag.
+3. `docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml -p repnotch up -d --build`.
+4. The image entrypoint runs `prisma migrate deploy` before starting the app.
+   The Machine Day migration (`20261220120000_add_machine_day`) is additive
+   nullable columns on existing tables; existing data is kept.
+5. Verify `/api/health`, sign in, open `/machines`, confirm History and
+   Settings load, and check that any pending offline items on a device sync.
+
+**Rollback:**
+
+- Application rollback: check out the previous reviewed tag/commit and run
+  `up -d --build` again. The schema change is additive, so older application
+  code can read the previous columns; keep the new columns in place.
+- If you must restore data, restore the pre-upgrade SQL dump into a fresh
+  database/project, verify it, and only then switch the app to it. Never run
+  `prisma migrate reset` against real data.
+- Device-local IndexedDB data is versioned separately. Repnotch did not rename
+  the database or bump the Dexie schema from Phase 1; the stored native IDB
+  version is 20 (Dexie schema 2). If you roll back to a build with the same
+  database name/version, drafts/outbox/photos remain readable. Clearing site
+  data is irreversible for unsynced items.
+
+**Changing hostname/origin:** IndexedDB and service-worker caches are scoped to
+the origin. Before moving from `http://host-a:3000` to `https://host-b`, open
+`/machines` on the old origin, reconnect to sync every queued item, and save
+any machine photos you need outside the app (photos are only visible in the
+browser; there is no bulk photo export). On the new origin sign in, finish or
+recreate remaining drafts, and re-add photos. The server history, setups and
+measurements move normally with the database/backup.
+
+## 6. Apple Health import
+
+- On iPhone: **Health** app → profile picture → **Export All Health Data** →
+  save/unzip `export.zip`.
+- In Repnotch: **Machines → Daily walk → Apple Health → Choose file** (`.zip`
+  or `export.xml`). Parsing happens in the browser; only the preview summaries
+  needed for import are sent to your server.
+- The preview is a dry run: it reports workouts to import by type, duplicates,
+  conflicts and body-mass entries. Confirm to import in batches. Distances are
+  stored in metres and weights in kilograms; the UI shows miles/pounds.
+- **Overlap review:** if an imported walking workout overlaps a walk already in
+  your log, the preview explains it and offers **Keep existing and skip those
+  overlapping walks** (checked by default) or unchecking the box to add the
+  imported walk separately. Avoiding double counting keeps weekly walking goals
+  honest.
+- Walking workouts without distance are reported and not counted toward the
+  mile goal. Apple Health import has no background sync.
+
+## 7. Media removal and service-worker upgrade
+
+Earlier GymCoach builds shipped shared exercise frames under
+`/exercise-media/free-exercise-db`. Repnotch ships none; the exercise viewer
+shows original setup notes and a neutral equipment glyph. On first load after
+upgrading, the app purges any old `exercise-media` CacheStorage cache and its
+Workbox expiration rows, without clearing drafts, outbox items or photos.
+Requests to old `/exercise-media/...` URLs return 404. To block such frames at
+your proxy too, return 404 for `/exercise-media/*`; make sure you do not cache
+the app's `/machines` HTML or API responses in a shared CDN.
+
+## 8. Optional services
+
+- **AI (optional):** set `LLM_PROVIDER` plus the provider key/base URL/model in
+  `.env` if you want a real coach; otherwise leave it on `demo`/unset. No key is
+  required for lifting, walking, history, progress, imports or MCP-free use.
+  The AI receives the context the upstream coach feature sends to that
+  provider; see [privacy.md](privacy.md).
+- **MCP (optional):** connect from Settings; tokens are scoped and revocable.
+  Inherited route names are unchanged.
+- **Outbound requests:** none for analytics/fonts/ads; only your configured AI
+  provider, or a Wikimedia Commons link you click.
+
+## 9. Accessibility and device limitations
+
+- UI tokens and accessibility checks are described in
+  [accessibility.md](accessibility.md).
+- Tested with Playwright Chromium and WebKit (desktop WebKit emulation, not
+  iOS Safari on hardware) at phone/tablet widths and 200% text; see
+  [testing.md](testing.md).
+- Not verified on a physical iPhone, with VoiceOver/TalkBack hardware, or with
+  the Apple Health app export on hardware. Follow the manual script above.
+- Local Docker build/run was not verified on the build machine because no
+  Docker daemon was available locally; merged Compose config was verified and
+  the CI Docker smoke job builds and probes the image on GitHub Actions.

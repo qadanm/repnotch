@@ -1,0 +1,31 @@
+name: Repnotch walkthrough
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  walkthrough:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test repnotch/engineering/decisions.test.mjs
+      - run: node repnotch/showcase/build.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node repnotch/checks/walkthrough.mjs
+      - run: node repnotch/checks/a11y.mjs
+      - run: node repnotch/checks/inventory.mjs > "$RUNNER_TEMP/inventory.json"
+      - name: Prevent unverified upstream frames in the distribution
+        run: node -e "if(require(process.env.RUNNER_TEMP+'/inventory.json').frames)throw Error('Unresolved upstream frames')"

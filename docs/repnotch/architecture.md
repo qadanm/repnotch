@@ -1,0 +1,277 @@
+# Repnotch architecture
+
+Repnotch is a self-hosted, local-first machine training log built on the
+GymCoach codebase (Next.js App Router, TypeScript, Prisma, PostgreSQL,
+next-intl and IndexedDB). It keeps the existing account system, history,
+programs, coach/chat, exercises, progress and settings pages, and adds a
+machine-focused Today screen and Machine Day circuit on top of the same
+database and browser stores.
+
+This document describes the inherited decisions and what Repnotch adds or
+changes. Internal identifiers that predate Repnotch (database name
+`GymCoachDB`, session cookies, service-worker cache names, `machines:` session
+`importKey`, backup versions and routes such as `/api/import/gymcoach`) were
+kept so existing installations, drafts, outboxes and backups keep working.
+
+## Runtime shape
+
+```text
+Browser (iPhone-first PWA)                     Node.js (Next.js standalone)
+┌───────────────────────────────────────┐      ┌──────────────────────────────┐
+│ App Router pages + client components  │      │ Route handlers (/api/*)      │
+│  / (Today)          /machines         │─────▶│  /api/auth/*  /api/backup    │
+│  /history /progress /programs ...     │ HTTPS│  /api/machines               │
+│ next-themes, next-intl, sonner        │      │  /api/machines/setup         │
+│                                       │      │  /api/bodyweight, /measure.. │
+│ IndexedDB "GymCoachDB" (Dexie v2)     │      │  /api/import/* (Apple Health)│
+│  machineDrafts  machineOutbox         │      │  optional AI / MCP routes    │
+│  machinePhotos  sync outbox (upstream)│      └──────────────┬───────────────┘
+│ CacheStorage (Workbox) + sw.js        │                     │ Prisma 7 + pg
+└───────────────────────────────────────┘                     ▼
+                                                    PostgreSQL 16
+                                                    (users, exercises, gyms,
+                                                     gymEquipment, sessions,
+                                                     sets, measurements, ...)
+```
+
+- **Server rendering** (`app/(app)/page.tsx`, `app/(app)/machines/page.tsx`):
+  requires the existing session, reads a bounded snapshot through
+  `lib/machines-server.ts`, and hands it to small client controllers.
+- **Machine Day client** (`app/(app)/machines/tracker.tsx`): owns the active
+  draft, rest timer, outbox flush, photo blob URLs, setup form and weekly
+  progress. Pure transitions live in `lib/machines-state.ts`, persistence in
+  `lib/machines-store.ts`, outbox HTTP classification in `lib/machines-sync.ts`.
+- **Domain rules** (`lib/machines.ts`): eight stations with standard and
+  alternative variants, two sets each (16 total), validation, unit conversion,
+  local Monday–Sunday week summary, walk timestamp resolution and canonical
+  payload/fingerprint helpers.
+- **Shared selector rules** (`lib/machines-decisions.mjs`): one dependency-free
+  implementation of `nextPin`, `defer`, `isComplete` and `restLeft`, used by
+  the standalone walkthrough and imported by `lib/machines-proposal.ts`, the
+  typed production adapter. `repnotch/engineering/decisions.mjs` re-exports the
+  same module so the walkthrough's Node tests exercise the production rule.
+- **Exercise viewer** (`components/exercises/exercise-media-dialog.tsx`):
+  renders a neutral equipment glyph and original setup notes. No shared
+  upstream exercise photos are distributed (see below).
+- **Brand shell** (`components/shared/app-header.tsx`,
+  `components/shared/nav-links.tsx`, `components/shared/repnotch-logo.tsx`,
+  `components/shared/today-machine-actions.tsx`): Repnotch wordmark, calm
+  navigation, a quieter circuit header with an Exit link, and the Today primary
+  action. The palette lives in `app/globals.css` as HSL tokens; Space Grotesk
+  Bold is bundled locally through `next/font/local`.
+
+## Machine identity and setup
+
+- **Exercise variants** carry `Exercise.machineKey = '<station>:<variant>'`.
+  A legacy exercise named by the starter prototype is adopted only when the
+  station/variant identity is missing, never by a translated display name alone.
+- **Physical machines** are `GymEquipment` rows with
+  `machineKey = '<station>:<variant>:<machineNumber>'`, unique per gym, plus
+  `machineStation`, `machineVariant`, `machineNumber`, `seatPosition`,
+  `setupNotes`, `stepKg` and `weightOptions` (canonical kilograms). An empty
+  machine number is one stable unassigned slot per gym/account; numbering
+  ("1", "2", ...) selects a second physical unit independently, with its own
+  setup and history. Display-name matches are never adopted automatically.
+- **Server writes** happen inside one transaction with a per-account advisory
+  lock (`lockMachineUser`) and idempotent `Session.importKey =
+'machines:<uuid>'` plus `importFingerprint` (SHA-256 of the canonical
+  payload). Identical retries return the original session id; the same key with
+  different content returns HTTP 409.
+- **Pins**: the setup form accepts an optional list of actual stack pins in
+  pounds. Non-finite, non-positive, out-of-range and duplicate pins are
+  rejected by both client and server; valid pins are stored once in canonical
+  kilograms and shown again in pounds. Entries are rejected, not silently
+  deduplicated. Only the eight stack/cable machine stations use the ascending
+  stack rule; assisted, band, counterweight, plate-loaded and bodyweight modes
+  are intentionally outside it.
+- **No invented stacks**: with no previous session on the exact physical
+  machine the weight input is blank. With history but no configured pins, the
+  prior load is shown and the input is editable; an explicitly configured
+  manual "smallest increase" may be offered, but it is labelled as a manual
+  step, never as a pin. With real pins, if the previous load is no longer on
+  the stack the input is blank and the reason says the stack changed. Saving new
+  pins recomputes the current suggestion immediately, so a weight that is no
+  longer on the stack is never left prefilled.
+
+## The selector heuristic
+
+`nextPin(machine, stack, previous)` in `lib/machines-decisions.mjs`:
+
+1. Ignore invalid/duplicate pin values and sort them. No previous comparable
+   sets for this machine → `{ load: null, reason: 'new-machine' }`.
+2. If the previous load is not a real pin → `{ load: null, reason:
+'check-stack' }`.
+3. Only exactly two work sets at the same load qualify. Every set must have an
+   integer rep count of 12 or more and an explicit "at least 2 reps left"
+   confirmation (`reserve === true`). Otherwise repeat the load (`repeat`).
+4. The next higher real pin is offered only when it is at most 10% heavier.
+   Otherwise repeat (`gap`); at the top pin repeat (`top`).
+5. The suggestion is always editable through the stepper or direct numeric
+   entry. Set two repeats set one's load and reps; it is never silently raised.
+
+Warmups, drop sets, abandoned attempts and unrelated sessions are not part of
+the `previous` history. The snapshot takes only the newest finished session per
+physical machine and station, and a partial session (one set) is kept only so
+the next visit repeats that load instead of inventing an increase. The manual
+step fallback uses the same two-set/12-rep/effort rule and 10% cap.
+
+## Interruptible circuit model
+
+- One active draft per account (`machineDrafts`, keyed by `userId`) with a
+  revision for optimistic concurrency and a short tab lease. Opening
+  `/machines` resumes an unfinished draft; Today offers **Resume unfinished
+  circuit** before any new start.
+- Each station slot has a variant and machine number; logged sets record the
+  station, variant, machine number, load, reps, effort flag and client
+  timestamp. The plan order is data (`draft.order`), so deferring a station
+  never rewrites history.
+- **Do later** rotates the current incomplete station behind the remaining
+  work, preserves its logged set and setup, and offers an inline **Undo**
+  (restores order, current station and typed entry without touching sets or the
+  rest deadline). A completed station is never rotated and the action is hidden
+  when no other unfinished station can come forward.
+- **Swap machine** (before set one only) switches variant and reloads only that
+  variant's setup/history. After a set is logged, the reducer refuses to switch
+  variant or machine number until the station's sets are undone.
+- **Rest** is derived from an absolute deadline (`restEndsAt`) so suspending or
+  backgrounding cannot drift a counting interval. The panel shows the upcoming
+  station/set/setup, +30s, Skip and Return to set. At zero it announces
+  readiness once in a live region and leaves Return/Undo/Log accessible; it
+  never auto-logs a set.
+- **Finish** freezes the finished draft's lift payload into one immutable
+  outbox row and clears the draft. An early finish asks for confirmation and
+  stores a partial session that stays out of the full-workout day count.
+
+## Local persistence, sync and recovery
+
+**Storage** (same IndexedDB database and schema as the completed Phase 1
+implementation — Dexie database `GymCoachDB`, schema version 2, native IDB
+version 20; no migration was needed for Repnotch):
+
+| Store           | Key        | Contents                                  |
+| --------------- | ---------- | ----------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
+| `machineDrafts` | `userId`   | active draft, revision, lease owner/until |
+| `machineOutbox` | `${userId} | ${opId}`                                  | immutable serialized operation body, status, attempts, nextAttemptAt, claim lease, server id |
+| `machinePhotos` | `${userId} | ${station}                                | ${variant}                                                                                   | ${machineNumber}` | JPEG bytes as `ArrayBuffer` + MIME type, device-local only |
+
+A legacy localStorage draft from the starter prototype is migrated once into
+the draft store and removed only after the IndexedDB transaction commits.
+Photos are resized/re-encoded with metadata removed on a canvas, blob URLs are
+revoked on cleanup, and an account switch never reads or sends another
+account's records (`lib/signed-in-account` + account guard on every request).
+
+**Normal sync**
+
+```mermaid
+sequenceDiagram
+    participant U as Phone (IndexedDB)
+    participant A as POST /api/machines
+    participant D as PostgreSQL
+    U->>U: Finish tap → freeze operation UUID + canonical body in machineOutbox
+    U->>A: POST body (same UUID, client timestamps) + x-account header
+    A->>A: Session cookie is the authority; x-account must match
+    A->>D: transaction: lock user, insert Session/Sets/Equipment by machineKey
+    D-->>A: committed session id
+    A-->>U: 200 { id }
+    U->>U: mark outbox row saved (or action-required); refresh snapshot
+```
+
+**Retry after a lost response or offline use**
+
+```mermaid
+sequenceDiagram
+    participant U as Phone (IndexedDB)
+    participant A as POST /api/machines
+    participant D as PostgreSQL
+    U->>A: POST frozen body (attempt 1)
+    A->>D: transaction commits session
+    D-->>A: session id
+    A--xU: response lost / 503 / connection reset
+    U->>U: keep row queued, attempts+1, exponential backoff
+    Note over U: reload / reconnect / retry timer (same opId + byte-identical body)
+    U->>A: POST same frozen body (attempt 2)
+    A->>A: compute fingerprint; find existing importKey
+    A-->>U: 200 original { id } — one database record
+```
+
+- **Classification** (`lib/machines-sync.ts`): 2xx saved; 401 / 4xx
+  (except 408/429) action-required with Retry save + Discard; 408/429/5xx and
+  network errors retry with bounded attempts and backoff; 403 keeps the row
+  queued for the original account because the browser session switched.
+- **Idempotency**: server compares SHA-256 canonical fingerprints. A changed
+  payload on the same `machines:<uuid>` key is a visible 409, never an
+  overwrite.
+- **Two tabs**: every draft mutation checks the revision and tab lease; a
+  stale tab gets a visible conflict banner with Reload latest instead of
+  overwriting. Outbox claims use a per-tab id plus a per-page-instance id so a
+  reloaded tab can recover its own abandoned in-flight claim immediately.
+- **Setup edits** sync through the same outbox (`kind: 'setup'`); because setup
+  operations are flushed before lifts and overlaid on the server snapshot, an
+  offline setup change still applies its pins to the next workout.
+- **Weekly summary**: local calendar dates Monday–Sunday, local-day bucketing
+  from session timestamps, full days and partial days counted separately,
+  walking goals via total distance with a 1 m tolerance (Apple Health rounds
+  distances to whole metres), never rounding 0.99 mi up.
+- **Walks**: distance, minutes and an editable local event date (`at` = now for
+  today, local noon for a past day, future dates refused). Partial walks add up
+  on the same day and delayed uploads keep their original timestamp.
+- **Apple Health**: file import runs on device, preview is a dry run with
+  record units and counts, confirmation imports in batches and deduplicates
+  across imports, overlapping walking sessions are flagged and can be kept
+  existing (skipped) or added separately; the tracker refreshes its snapshot
+  after import. No HealthKit API or background sync is claimed.
+
+## Media removal and distribution hygiene
+
+The upstream snapshot vendored 164 frames from `free-exercise-db` under
+`public/exercise-media/free-exercise-db`. The bundled README called them public
+domain, but the source project distinguishes the exercise dataset from images
+whose ownership is unresolved (issue #13). Repnotch blocks those frames:
+
+- the files and the `scripts/sync-exercise-media.mjs` vendoring script are
+  removed from this tree;
+- `data/exercise-media.json` is a removal manifest with assetId, path, source,
+  owner/license status, scope, evidence, SHA-256 digest, byte size, mapped
+  names and review date for all 164 frames plus the two removed text files;
+- `lib/exercise-media.ts` resolves no media; the viewer, catalog cards and
+  session strip render original setup notes and a neutral equipment glyph,
+  never an unrelated or broken image; the Wikimedia Commons search link opens
+  only when the user clicks it;
+- the service worker no longer precaches or runtime-caches `/exercise-media/`;
+  `purgeRetiredExerciseMediaCache()` removes leftover `exercise-media` caches
+  and Workbox expiration rows on the next page load without touching pending
+  drafts or outbox items;
+- CI and the checks inventory fail if any `public/exercise-media/free-exercise-db`
+  frame reappears.
+
+The removed blobs still exist in inherited Git history (upstream commit
+`5e96fd3`). They were never rewritten or deleted from the existing fork. The
+independent public repository is a clean reviewed export with fresh history;
+see [provenance.md](provenance.md) for the commit mapping and tradeoff.
+
+## Optional integrations and network boundaries
+
+- **No tracking or analytics**, no remote fonts, no CDN dependency. Fonts and
+  illustrations are served from the app itself.
+- **AI coach/chat** is optional. Without an API key the self-host stack runs as
+  a plain tracker; `LLM_PROVIDER=demo` returns canned responses for tests and
+  demos. When configured, only the existing upstream AI provider receives the
+  request data (Anthropic, OpenRouter, OpenAI-compatible or Codex-LB).
+- **MCP** is optional and disabled unless a user creates a token; inherited
+  MCP route names, scopes and token prefixes were kept for compatibility.
+- **Apple Health** import is a user-initiated local file picker; no HealthKit
+  or background access exists in a web app.
+- **Private photos** never leave the device; the only server-side images are
+  upstream's optional gym-equipment image upload (Settings/MCP), unchanged.
+
+## Configuration identifiers kept for compatibility
+
+| Identifier                | Value / path                                                           | Why it is unchanged                                 |
+| ------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
+| IndexedDB database        | `GymCoachDB` (Dexie v2)                                                | existing drafts/outbox/photos upgrade in place      |
+| Service-worker caches     | `pages`, `api-get`, `static-assets`, `start-url`, `workbox-expiration` | old installs update without losing offline data     |
+| Session import key prefix | `machines:<uuid>`                                                      | idempotent server replay across upgrades            |
+| Backup file version       | now 19 (was 18)                                                        | v19 adds machine fields; older backups still import |
+| Auth cookie / auth routes | existing GymCoach paths                                                | existing sessions and bookmarks                     |
+| Import routes             | `/api/import/gymcoach` etc.                                            | historical format names and links kept              |
+| localStorage/session keys | `gymcoach.*`, `gymcoach-machine-tab`                                   | tab leases and PWA reload guard survive             |

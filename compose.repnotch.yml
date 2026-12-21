@@ -1,0 +1,15 @@
+# Repnotch self-host override, used beside docker-compose.selfhost.yml:
+#   docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml -p repnotch up -d --build
+# Requires Compose supporting !override (2.24.4+). Builds local code instead of
+# pulling an upstream image and publishes the app on loopback only.
+services:
+  app:
+    image: repnotch:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      OPENROUTER_APP_NAME: Repnotch
+    ports: !override
+      - '127.0.0.1:${GYMCOACH_PORT:-3000}:3000'

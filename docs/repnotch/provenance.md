@@ -1,0 +1,99 @@
+# Provenance and attribution
+
+Repnotch is an independent, self-hosted machine training log built on the
+open-source [GymCoach](https://github.com/gymcoach-app/gymcoach) project. It has
+no official affiliation with, endorsement from, or sponsorship by the upstream
+project. Repnotch is not a fork of the upstream repository on GitHub; the
+development fork `qadanm/gymcoach` and its history were kept intact.
+
+## Base and lineage
+
+| Step                            | Reference                                                          | Notes                                                                                                                                                                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upstream reference snapshot     | `gymcoach-app/gymcoach` `b88d46055df16e87cc40b94d2726ea4db47ef59c` | Used for the generated inventory snapshot in the product kit; not the Repnotch starting point.                                                                                                                                                                                         |
+| Phase 1 starter import          | `00bbd6a` (on `feature/machine-day`)                               | Starter Machine Day prototype and tests from the Phase 1 handoff.                                                                                                                                                                                                                      |
+| Phase 1 completion (final base) | `b34eb4f0330c4604c0e737ada590316cd77f7a6f`                         | Complete Machine Day feature: additive Prisma migration, server APIs, IndexedDB draft/outbox/photos, tracker, weekly progress, measurements, Apple Health overlap review, docs. Draft PR: https://github.com/qadanm/gymcoach/pull/1 (kept open and draft; never merged into upstream). |
+| Repnotch kit import             | `8ce376a`                                                          | Brand assets, shared decision rules, isolated walkthrough, checks and delivery files from the Repnotch Phase 2 kit.                                                                                                                                                                    |
+| Repnotch shell and UX           | `06bb7eb`                                                          | Repnotch design tokens, bundled font, header/nav, Today, Station selector UI, shared `nextPin` integration, walk date, weekly loads.                                                                                                                                                   |
+| Media removal and identity copy | `28a5646`                                                          | Removed unresolved upstream exercise frames and vendoring script; neutral viewer; PWA cache purge; v19 backup fields and strict machine-key identity in the following commit.                                                                                                          |
+| Repnotch completion             | `2db3c28`                                                          | Pin-aware entry refresh, backup v19 machine fields, browser/integration tests, etc. Later documentation/CI/release commits are listed by `git log` in the published repository.                                                                                                        |
+
+The full development branch (`phase2/repnotch-b34eb4f03`, with rollback ref
+`backup/pre-repnotch-b34eb4f03`) contains complete upstream and Phase 1 Git
+ancestry. Its working tree also contained the disputed historical exercise
+frames in Git objects before removal from the current tree.
+
+## Clean public export (why history is not transferred)
+
+The upstream snapshot vendored 164 image frames from `free-exercise-db` under
+`public/exercise-media/free-exercise-db`. The bundled README claims public
+domain (Unlicense), but the source project distinguishes the exercise dataset
+from images whose ownership is unresolved
+(https://github.com/yuhonas/free-exercise-db/issues/13). The Repnotch rights
+gate is to block those frames from releases, screenshots, demos and runtime
+downloads.
+
+Removing files from a tree does not remove blobs from reachable Git history
+(the frames were introduced in upstream commit `5e96fd3`). Rewriting the fork
+was forbidden and would silently discard attribution. Therefore:
+
+- `qadanm/gymcoach` and all development refs stay intact with full history.
+- `qadanm/repnotch` is a **clean source export** of the reviewed Repnotch tree
+  in a fresh Git repository (new root commit; no disputed historical blobs).
+  This is a tradeoff: upstream/Phase 1 commit ancestry is **not** an ancestor
+  of the public repository.
+- Provenance is recorded instead in this table, the preserved upstream MIT
+  notice (`LICENSE`, `LICENSES/GymCoach-LICENSE.txt`), the Repnotch MIT notice
+  (`LICENSE-REPNOTCH`), the removal manifest (`data/exercise-media.json`,
+  with per-file SHA-256 digests of the removed frames and their source paths)
+  and the upstream links below.
+
+Public export mapping (tree-to-tree, not commit ancestry):
+
+| Public export state      | Source tree                                       | Included / excluded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Initial public commit(s) | Tip of `phase2/repnotch-b34eb4f03` at export time | Included: Repnotch application source, tests, migration, docs, brand kit, walkthrough source/build script, removal manifest, licenses, SBOM/notices. Excluded: `.git` history, `.env*` values, private progress notes, handoff/kit ZIPs, screenshots and promo videos of the old GymCoach identity, `public/exercise-media` frames, upstream maintainer automation/evals and internal loop policy (`automation/`, `evals/`, `docs/loops/`, `.claude/`, `CLAUDE.md`, `.coderabbit.yaml`), old changelog fragments, investigation logs and test artifacts. |
+| Any later public commit  | Same repository `main`                            | Normal reviewed changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+## Inherited features and new work
+
+| Area                                                                                                                                                                                                                                                                                                                                                                 | Origin                                                    | Notes                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Accounts/auth, programs, sessions, history, progress, coach/chat, exercise catalog, settings, imports, MCP, optional AI, self-host Docker/Compose                                                                                                                                                                                                                    | GymCoach contributors (MIT)                               | Preserved and regression-tested.                                                          |
+| Phase 1 Machine Day: schema fields, APIs, IndexedDB draft/outbox/photos, 8 stations × 2 sets, walk logging, measurements, Apple Health overlap review                                                                                                                                                                                                                | Phase 1 work (MIT, in `qadanm/gymcoach` PR #1)            | Preserved and extended; original migration `20261220120000_add_machine_day` kept.         |
+| Repnotch brand system, bundled Space Grotesk Bold, app shell, Today screen, circuit header, retuned palette/typography, Station selector UI, rest readiness, Do later/Undo, walk event date, weekly machine loads table, pin-aware entry refresh, neutral exercise viewer, PWA cache purge, backup v19 machine fields, clean export tooling, tests and documentation | Repnotch contributions (MIT, `LICENSE-REPNOTCH`)          | New in Phase 2.                                                                           |
+| Shared decision rules (`lib/machines-decisions.mjs`) and parity fixtures                                                                                                                                                                                                                                                                                             | Supplied product kit (`engineering/decisions.mjs`, tests) | Moved to the common module and wired into the production adapter and walkthrough builder. |
+
+## Third-party assets and licenses
+
+| Asset                                                                             | Owner / source                                                       | License / status                                                                                                                                                                       | Location                                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| GymCoach code and documentation                                                   | GymCoach contributors                                                | MIT — `LICENSE`, `LICENSES/GymCoach-LICENSE.txt`                                                                                                                                       | inherited                                                       |
+| Repnotch original code, docs, brand mark "R" and wordmark                         | Repnotch contributors                                                | MIT — `LICENSE-REPNOTCH`                                                                                                                                                               | repository                                                      |
+| Space Grotesk Bold font                                                           | The Space Grotesk Project Authors (Florian Karsten)                  | SIL Open Font License 1.1 — `app/fonts/OFL.txt`, `LICENSES/SpaceGrotesk-OFL.txt`, also embedded in walkthrough HTML                                                                    | `app/fonts/SpaceGrotesk-Bold.ttf`, `repnotch/brand/`, `public/` |
+| Repnotch brand assets (SVG marks, launcher icons, social covers, identity sheets) | Supplied with the Repnotch Phase 2 kit (original to the kit)         | Distributed with the project under the Repnotch MIT notice; font notice retained                                                                                                       | `repnotch/brand/`, `public/brand/`, `public/icons/`             |
+| Selector editorial illustration (`selector.png` / `selector.jpg`)                 | Generated editorial artwork supplied with the Repnotch kit           | Not a photo of a real gym or person; no endorsement implied; no third-party stock license recorded by the kit                                                                          | `repnotch/brand/selector.png`, `public/brand/selector.jpg`      |
+| `free-exercise-db` image frames (164 JPEGs) and vendoring script                  | Originally vendored from https://github.com/yuhonas/free-exercise-db | **Unresolved ownership** (dataset is Unlicense; images disputed — issue #13). Removed from the distribution; digests in `data/exercise-media.json`. Not included in the public export. | removed                                                         |
+| npm dependencies                                                                  | respective package authors                                           | See `LICENSES/Third-Party-Notices.txt`, `LICENSES/Repnotch-SBOM.cdx.json`, `docs/repnotch/licenses.md`                                                                                 | `package-lock.json`, production `node_modules`                  |
+| PostgreSQL container image                                                        | PostgreSQL project                                                   | PostgreSQL License                                                                                                                                                                     | `docker-compose.selfhost.yml`                                   |
+
+The Repnotch name is a creative product name and has not received formal
+trademark clearance. No upstream badges, sponsor links, donation links or
+endorsements are copied into the Repnotch identity.
+
+## Product-kit inputs
+
+The Phase 2 kit supplied the Repnotch visual system, standalone walkthrough,
+checks (inventory/walkthrough/a11y/artwork), shared decision rules and delivery
+templates. They were integrated additively into this repository; the private
+kit folder and its ZIP are not committed.
+
+## References
+
+- https://github.com/gymcoach-app/gymcoach
+- https://github.com/gymcoach-app/gymcoach/blob/b88d46055df16e87cc40b94d2726ea4db47ef59c/LICENSE
+- https://github.com/qadanm/gymcoach/pull/1
+- https://github.com/yuhonas/free-exercise-db
+- https://github.com/yuhonas/free-exercise-db/issues/13
+- https://opensource.org/license/mit
+- https://github.com/floriankarsten/space-grotesk

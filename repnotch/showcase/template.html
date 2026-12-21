@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Repnotch · Machine workout demo</title>
+<style>
+/*TOKENS*/
+@font-face{font-family:'Space Grotesk';font-weight:700;src:url(FONTURL)}
+*{box-sizing:border-box}body{margin:0;background:var(--rn-surface);color:var(--rn-text);font:16px/1.4 var(--rn-body);font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button{min-height:46px;background:none;border:0;font-weight:650;cursor:pointer;border-radius:8px;padding:0 9px}button:hover{background:#80808022}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,h1:focus-visible{outline:3px solid var(--rn-focus);outline-offset:3px}h1:focus{outline:none}
+.layout{display:grid;grid-template-columns:1fr 1fr;min-height:100svh}
+.poster{position:sticky;top:0;height:100svh;background:#090a09 url(HEROURL) center 38% / cover;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(32px,4vw,80px);color:#fff;isolation:isolate}
+.poster:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0007,transparent 36%,#0001 61%,#000d);z-index:-1}
+.poster img{width:clamp(190px,19vw,345px)}
+.poster strong{display:block;font:700 clamp(44px,5vw,100px)/.98 var(--rn-display);letter-spacing:-.06em;margin:18px 0 0}
+.label,small{font:700 12px/1.4 var(--rn-mono);letter-spacing:.045em;text-transform:uppercase;color:var(--rn-quiet)}
+.poster small{color:#fff}.poster small:before,.dot{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rn-signal);margin-right:8px}
+main{width:min(100%,504px);min-width:0;margin:auto;padding:24px 24px max(22px,env(safe-area-inset-bottom))}
+header,.row,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px}header{border-bottom:1px solid var(--rn-rule);padding-bottom:12px;margin-bottom:24px}header img{width:128px}header button{font-size:14px}h1,h2,p{margin:0}h1{font:700 clamp(34px,4vw,48px)/1.08 var(--rn-display);letter-spacing:-.055em;margin:10px 0 12px;overflow-wrap:anywhere}h2{font:700 21px/1.18 var(--rn-display);letter-spacing:-.03em}p{color:var(--rn-quiet);font-size:15px}
+.rail{display:flex;gap:4px;margin:12px 0 20px}.rail i{height:6px;flex:1;background:var(--rn-rule);border-radius:2px}.rail .on{background:var(--rn-text)}.rail .next{background:var(--rn-signal)}
+.setup{display:grid;grid-template-columns:1fr 1.4fr;background:var(--rn-panel);border:1px solid var(--rn-rule);padding:16px;border-radius:12px;margin:16px 0;gap:10px}
+.setup div+div{border-left:1px solid var(--rn-rule);padding-left:16px}
+.setup b{display:block;font:700 22px var(--rn-display);letter-spacing:-.04em}
+.reason{margin:12px 0 18px;color:var(--rn-text);min-height:42px;font-size:15px}
+.reason b{color:var(--rn-oxide)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.step{display:flex;align-items:center;border:1px solid var(--rn-rule);border-radius:10px;margin-top:6px;background:var(--rn-panel)}
+.step button{font-size:22px;min-width:44px;min-height:60px;padding:0}
+output{flex:1;text-align:center;font:700 28px var(--rn-display);letter-spacing:-.06em}
+.primary{width:100%;min-height:56px;background:var(--rn-signal);color:var(--rn-ink);font:700 18px var(--rn-display);letter-spacing:-.02em;border-radius:10px}
+.primary:hover{background:#ff714d}label{display:flex;gap:10px;align-items:center;font-size:15px;min-height:56px}
+input{accent-color:var(--rn-ink);width:20px;height:20px;margin:0}.actions button{font-size:14px}
+nav{border-top:1px solid var(--rn-rule);margin-top:14px;padding-top:10px;font-size:14px}nav [aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--rn-signal);text-decoration-thickness:3px}footer{font-size:12px;color:var(--rn-quiet);margin-top:12px;text-align:center}
+.list{margin:18px 0}.line{padding:13px 0;border-bottom:1px solid var(--rn-rule);gap:10px;display:flex;justify-content:space-between;align-items:center}.line div{flex:1}.line em{font:600 13px var(--rn-mono);color:var(--rn-quiet);font-style:normal}
+.clock{background:var(--rn-ink);color:var(--rn-paper);padding:22px;border-radius:14px;margin:18px 0}.clock strong{display:block;font:700 70px/1.2 var(--rn-display);letter-spacing:-.05em}.clock small{color:#ddd}.clock button{border:1px solid #888;min-width:80px}.notice{padding:12px 0;font-weight:600;color:var(--rn-oxide)}
+@media(max-width:850px){.layout{display:block}.poster{display:none}main{padding:12px 18px 22px}header{margin-bottom:18px;padding-bottom:6px}}
+@media(max-width:365px){.step button{min-width:40px}main{padding-inline:12px}output{font-size:23px}.setup{padding:12px}.setup b{font-size:19px}.actions button,nav button{padding-inline:4px}header img{width:112px}}
+</style></head><body><div class="layout"><aside class="poster"><img src="PAPERLOGO" alt="Repnotch"><div><small>Machine training log</small><strong>Remember<br>your settings.</strong></div></aside>
+<main><header><img id="brand" src="INKLOGO" alt="Repnotch"><button id="theme">Dark</button><button id="reset">Reset</button></header>
+<div id="screen"></div><nav aria-label="Sections"></nav><footer>Interactive demo · Sample data · Resets on reload</footer></main></div>
+<script>
+/*CORE*/
+const inventory=[
+ ['Leg press','Horizontal leg press',140,90,'Seat 4','Feet mid-plate'],
+ ['Chest press','Converging press',60,40,'Seat 6','Handles at chest'],
+ ['Lat pulldown','Neutral pulldown',80,65,'Pad 3','Neutral grip'],
+ ['Seated row','Supported row',70,55,'Seat 3','Pad 5'],
+ ['Leg curl','Lying leg curl',65,45,'Back 4','Roller 2'],
+ ['Shoulder press','Neutral press',40,30,'Seat 5','Grip 2'],
+ ['Biceps curl','Cable curl',35,20,'Seat 2','Pad 3'],
+ ['Triceps extension','Cable pushdown',45,25,'Seat 3','Grip 1']
+]
+const $=s=>document.querySelector(s), root=$('#screen'),num=n=>String(n).padStart(2,'0')
+let q,history,end,tab,miles,notice,finished
+const plan=inventory.map((_,i)=>String(i))
+function init(){q=plan.map(id=>({id,alt:false,sets:[],rep:12,load:null,reserve:false}));history=[];end=0;tab='Lift';miles=.5;notice='';finished=false;render()}
+function button(text,action,cl=''){return '<button class="'+cl+'" data-do="'+action+'">'+text+'</button>'}
+function field(label,val,key){return '<div><small>'+label+'</small><div class="step"><button aria-label="Decrease '+label+'" data-do="'+key+'-">−</button><output>'+val+'</output><button aria-label="Increase '+label+'" data-do="'+key+'+">+</button></div></div>'}
+const active=()=>q.find(r=>r.sets.length<2)
+const station=r=>inventory[+r.id][+r.alt]
+function profile(r){
+const d=inventory[+r.id],machine=r.id+':'+r.alt,prev=d[r.alt?3:2],inc=prev>=100?10:5
+const stack=Array.from({length:36},(_,i)=>(i+1)*inc)
+const s={machine,load:prev,reps:12,reserve:!r.alt&&+r.id%2===0}
+return {machine,prev,stack,settings:r.alt?['Unit B','Guide 2']:[d[4],d[5]],choice:nextPin(machine,stack,[s,s])}}
+function render(focus=false){
+const r=active(),n=history.length,left=restLeft(end,Date.now())
+let html=''
+if(tab==='Plan'||!r&&tab==='Lift'){
+ html='<small>Full body · '+n+' / 16 sets</small><h1>'+(finished?'Workout complete':r?'Workout order':'Review your sets')+'</h1><p>'+(r?'Two sets per machine. Deferred stations stay in the queue.':'All eight stations logged in this demo.')+'</p><div class="list">'+q.map((a,i)=>'<div class="line"><em>'+num(i+1)+'</em><div><b>'+station(a)+'</b><p>'+a.sets.map(s=>s.load+' lb × '+s.reps).join(' · ')+'</p></div><b>'+a.sets.length+'/2</b></div>').join('')+'</div>'+ (finished?button('Start demo again','reset','primary'):r?button('Return to '+station(r),'Lift','primary'):button('Finish workout','finish','primary'))
+}else if(tab==='Walk'){
+html='<small>Daily walk</small><h1>'+miles.toFixed(2)+' / 1 mile</h1><div class="rail">'+Array.from({length:4},(_,i)=>'<i class="'+(i<miles*4?'on':'')+'"></i>').join('')+'</div><p>'+(miles>=1?'You reached today’s mile.':'Two short walks can count toward the same goal.')+'</p><div class="list">'+Array.from({length:miles*4},(_,i)=>'<div class="line"><b>Walk '+(i+1)+'</b>0.25 mi</div>').join('')+'</div>'+button('Add a quarter mile','walk','primary')+button('Undo walk','unwalk')
+}else if(left){
+html='<small>Set saved · '+n+' / 16</small><h1>Rest</h1><div class="clock"><small>Time remaining</small><strong id="timer">'+num(Math.floor(left/60))+':'+num(left%60)+'</strong><div class="row">'+button('+30 sec','extend')+button('Skip rest','skip')+'</div></div><small>Up next</small><h2>'+station(r)+' · Set '+(r.sets.length+1)+'</h2><p class="reason">'+profile(r).settings.join(' · ')+'</p>'+button('Undo last set','undo')
+}else{
+const {choice,settings,prev}=profile(r);r.load??=choice.load
+html='<div class="row"><small><i class="dot"></i>Full body · Demo</small><small>'+num(n)+' / 16 sets</small></div><div class="rail">'+Array.from({length:16},(_,i)=>'<i class="'+(i<n?'on':i===n?'next':'')+'"></i>').join('')+'</div><h1>'+station(r)+'</h1><p>Set '+(r.sets.length+1)+' of 2 &nbsp;·&nbsp; Aim for 10–12 reps</p><div class="setup"><div><small>Setup</small><b>'+settings[0]+'</b></div><div><small>Last time</small><b>'+prev+' lb × 12, 12</b></div></div><p class="reason">'+(r.sets.length?'<b>First set</b> &nbsp;'+r.sets[0].load+' lb × '+r.sets[0].reps+'. '+settings[1]+'.':choice.reason==='one-notch'?'<b>Try '+choice.load+' lb.</b> You had two reps left on both sets. This is the next pin.':'<b>Repeat '+prev+' lb.</b> '+settings[1]+'. Keep this machine’s settings separate.')+'</p><div class="fields">'+field('Weight (lb)',r.load,'load')+field('Reps',r.rep,'rep')+'</div><label><input type="checkbox" '+(r.reserve?'checked':'')+'>I had at least 2 reps left</label>'+button('Log set '+(r.sets.length+1)+' of 2','log','primary')+'<div class="actions">'+(!r.sets.length?button('Swap machine','swap'):'')+(q.filter(a=>a.sets.length<2).length>1?button('Do later','later'):'')+'</div>'
+}
+if(n&&!finished&&tab!=='Walk'&&!(left&&tab==='Lift'&&r))html+=button('Undo last set','undo')
+root.innerHTML=html+'<div role="status" class="'+(notice?'notice':'')+'">'+notice+'</div>'
+$('nav').innerHTML=['Lift','Plan','Walk'].map(t=>'<button data-do="'+t+'" '+(t===tab?'aria-current="page"':'')+'>'+t+'</button>').join('')
+if(focus){$('h1').tabIndex=-1;$('h1').focus({preventScroll:true});window.scrollTo(0,0)}
+}
+document.onchange=e=>{if(e.target.type==='checkbox')active().reserve=e.target.checked}
+document.onclick=e=>{
+const a=e.target.dataset.do||e.target.id
+if(a==='theme'){const dark=document.body.dataset.theme!=='dark';document.body.dataset.theme=dark?'dark':'light';$('#theme').textContent=dark?'Light':'Dark';$('#brand').src=dark?'PAPERLOGO':'INKLOGO';return}
+if(a==='reset')return init()
+if(!e.target.dataset.do)return
+const r=active();notice=''
+if(['Lift','Plan','Walk'].includes(a))tab=a
+else if(a==='walk')miles+=.25
+else if(a==='unwalk')miles=Math.max(0,miles-.25)
+else if(a==='undo'){q=history.pop();end=0;tab='Lift';notice='Last set removed.'}
+else if(a==='finish'&&isComplete(q,plan)){finished=true;tab='Plan'}
+else if(a==='extend')end+=30000
+else if(a==='skip')end=0
+else if(r){
+const p=profile(r)
+if(a==='swap'&&!r.sets.length){r.alt=!r.alt;r.load=null;r.rep=12;r.reserve=false}
+else if(a==='later'){q=defer(q,r.id);notice=station(r)+' moved to the end.'}
+else if(a==='log'&&!restLeft(end,Date.now())){history.push(structuredClone(q));r.sets.push({machine:p.machine,load:r.load,reps:r.rep,reserve:r.reserve});r.reserve=false;end=active()?Date.now()+90000:0}
+else if(a.startsWith('rep'))r.rep=Math.max(1,Math.min(100,r.rep+(a.endsWith('+')?1:-1)))
+else if(a.startsWith('load'))r.load=p.stack[p.stack.indexOf(r.load)+(a.endsWith('+')?1:-1)]??r.load
+}
+const step=/^(rep|load)[+-]$/.test(a)
+render(!step)
+if(step)document.querySelector('[data-do="'+a+'"]').focus({preventScroll:true})
+}
+setInterval(()=>{if(!$('#timer'))return;const s=restLeft(end,Date.now());if(!s)render(true);else $('#timer').textContent=num(Math.floor(s/60))+':'+num(s%60)},500)
+init()
+</script></body></html>
