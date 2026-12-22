@@ -1,7 +1,7 @@
 # Production screenshots
 
 These PNGs were captured from the signed-in **Phase 4** production web build
-(commit `979ac2b1b13ae9fa1d98a192ed344d5852a3ab88`, captured `2026-12-22T09:30:05.435Z`) with
+(commit `efcf77f18df2c163528f640019ac654b8fae4c23`, captured `2026-12-22T10:03:02.011Z`) with
 `repnotch/checks/capture-app.mjs` against a disposable PostgreSQL database and
 fresh synthetic accounts. They are **not** screenshots of the standalone
 walkthrough or of the kit reference. The capture script also copies the chosen

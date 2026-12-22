@@ -210,9 +210,9 @@ Phase 4 started from the Phase 3 audit and focused on what the gym floor exposes
 | Machine setup/identity edge cases                        | Combined label + setup save fixed; label/variant switch loads the target unit's setup; unknown legacy rows separated from exact-machine progress; exact chart uses points with reps and no misleading line.                                                                                                                             |
 | Blank/zoom/unit clipping and hidden actions              | W1/W5 baseline reproduced then fixed and recaptured; 24.95 kg load unclipped; Plan houses Finish/Undo during rest; sticky Apply bar visible above tab bar.                                                                                                                                                                              |
 | Native server/Swift integrity gaps                       | Protocol v2 bindings/instance identity, lock-ordered ingest, durable actionable reviews with revision/idempotency guards, legacy honest rows, partitioned checksummed Swift store, bounded HealthKit pages, exact-receipt guard, live Simulator synthetic test; physical/Watch runtime gates remain open and are labelled experimental. |
-| Public evidence                                          | Demo parity rebuild, landing rewrite, 30 measured production captures + Simulator connected capture, 44.56s H.264 walkthrough with title/end cards and captions, manifest build SHA, explicit cost/native/Watch/field limits.                                                                                                           |
+| Public evidence                                          | Demo parity rebuild, landing rewrite, 30 measured production captures + Simulator connected capture, 44.60s H.264 walkthrough with title/end cards and captions, manifest build SHA, explicit cost/native/Watch/field limits.                                                                                                           |
 
-### Measured taps (Phase 4 production build `979ac2b1`, 390×844)
+### Measured taps (Phase 4 production build `efcf77f1`, 390×844)
 
 `repnotch/checks/measure-flows.mjs` clicks real controls in Chromium against the disposable production stack on a deterministic Monday:
 

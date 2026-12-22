@@ -14,7 +14,7 @@
   <img src="docs/repnotch/screenshots/rest-390.png" alt="Repnotch focused rest: 1:30 remaining, +30s, Ready early, Up next Chest press set 2 of 2" width="260">
 </p>
 
-_Actual **Phase 4** production captures from the signed-in web app with synthetic accounts and a disposable database (Chromium, 390×844 CSS viewport). The [screenshot manifest](docs/repnotch/screenshots/manifest.json) records the web build commit `979ac2b1b13ae9fa1d98a192ed344d5852a3ab88`, capture time, engine, viewport, surface, theme and synthetic fixture for every file. The [standalone demo](https://qadanm.github.io/repnotch/) is a separate synthetic walkthrough, not the signed-in app._
+_Actual **Phase 4** production captures from the signed-in web app with synthetic accounts and a disposable database (Chromium, 390×844 CSS viewport). The [screenshot manifest](docs/repnotch/screenshots/manifest.json) records the web build commit `efcf77f18df2c163528f640019ac654b8fae4c23`, capture time, engine, viewport, surface, theme and synthetic fixture for every file. The [standalone demo](https://qadanm.github.io/repnotch/) is a separate synthetic walkthrough, not the signed-in app._
 
 ## What it solves
 
@@ -101,7 +101,7 @@ Phase 4 evidence is recorded in [docs/repnotch/testing.md](docs/repnotch/testing
 - Browser matrices (Chromium + WebKit, production build + PostgreSQL): Repnotch **42/42** (21 flows per engine, including native pairing UI, watch mirror opt-in/clear, durable review resolution, lost-response pending finish, two-tab guard and upstream media removal) and Machine Day **33 passed / 1 expected WebKit skip** (the inherited offline-reload skip). Upstream Playwright suite: **83/83 under UTC** and **83/83 under America/Los_Angeles**.
 - Native: iOS simulator build succeeded; Swift contract/store **8/8**; gated live Simulator-to-local-server synthetic protocol v2 test **PASS** (`LIVE_SIM_PAIR_INGEST_PASS`); connected Simulator state captured (`docs/repnotch/screenshots/native-ios-connected-simulator.png`). Watch target compiled against the watchOS Simulator SDK; no runtime test or hardware.
 - Docker (local arm64): isolated build from the Phase 4 production code, health 200, synthetic preferences + completed lift + walk, backup v20 restored into a separate isolated project with exact equality of prefs/session/walk values, v19 backup restored with defaults, v21 refused 400, restart persistence verified (4 sessions / 2 prefs / 0 native samples before and after), both projects removed with volumes. CI `linux/amd64` Docker smoke is required before merge.
-- Public: 30 production web screenshots + one native simulator capture, recorded [Phase 4 walkthrough](repnotch/media/repnotch-phase4-walkthrough.mp4) (44.6s, 390×844 H.264, synthetic production build `979ac2b1`), refreshed landing and preserved demo root.
+- Public: 30 production web screenshots + one native simulator capture, recorded [Phase 4 walkthrough](repnotch/media/repnotch-phase4-walkthrough.mp4) (44.6s, 390×844 H.264, synthetic production build `efcf77f1`), refreshed landing and preserved demo root.
 
 ### Reproduce locally
 
