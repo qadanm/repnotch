@@ -60,6 +60,41 @@ export async function PATCH(req: Request, props: Params) {
         throw new ApiError(409, 'This session is still in progress.');
       }
 
+      // Optional expected-value token (Phase 3): refuse a stale edit under
+      // the same row locks instead of overwriting another tab's change.
+      if (data.expected) {
+        if ('weight' in data) {
+          const expected = data.expected;
+          if (
+            Math.abs(set.weight - expected.weight) > 1e-9 ||
+            set.reps !== expected.reps ||
+            set.rir !== expected.rir
+          ) {
+            throw new ApiError(
+              409,
+              'This set changed in another tab. Reload the editor and try again.',
+            );
+          }
+        } else {
+          const expected = data.expected;
+          const changed =
+            set.durationSec !== expected.durationSec ||
+            set.distanceM !== expected.distanceM ||
+            set.avgHr !== expected.avgHr ||
+            set.maxHr !== expected.maxHr ||
+            (expected.speedKmh !== undefined && set.speedKmh !== expected.speedKmh) ||
+            (expected.inclinePct !== undefined && set.inclinePct !== expected.inclinePct) ||
+            (expected.resistanceLevel !== undefined &&
+              set.resistanceLevel !== expected.resistanceLevel);
+          if (changed) {
+            throw new ApiError(
+              409,
+              'This set changed in another tab. Reload the editor and try again.',
+            );
+          }
+        }
+      }
+
       const isCardio = set.exercise.category === 'CARDIO';
       if ('weight' in data) {
         if (isCardio) {

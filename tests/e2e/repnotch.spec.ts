@@ -451,6 +451,81 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   );
 });
 
+test.describe('ambiguous finish without a service worker', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('receipt: an ambiguous finish is reconciled and corrected through history without duplicates', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await signup(page);
+    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await expect(page.locator('#station-heading')).toHaveText('Leg press');
+    await logSet(page, 50, 10, true);
+    await skipRest(page);
+    await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
+
+    let commits = 0;
+    let abortedOnce = false;
+    await page.route('**/api/machines', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (!abortedOnce) {
+        abortedOnce = true;
+        commits += 1;
+        // The server commits, then the response is lost to the client.
+        await route.fetch();
+        await route.abort('failed');
+        return;
+      }
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Synthetic temporary outage' }),
+      });
+    });
+
+    await page.getByRole('button', { name: 'Finish early' }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Save partial workout' }).click();
+    const status = page.getByTestId('sync-status');
+    await expect(status).toBeVisible({ timeout: 15_000 });
+    await expect(status).toContainText(/waiting to sync/);
+    await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
+    expect(commits).toBe(1);
+
+    await page.getByRole('button', { name: 'Open sync details' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Check save status' })).toBeVisible();
+    // The immutable operation body is visible nowhere as an editable payload;
+    // the only route to correction is the owned receipt -> history editor.
+    await expect(
+      sheet.getByRole('button', { name: 'Review or correct saved session' }),
+    ).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Check save status' }).click();
+    // Receipt confirmation settles the immutable outbox row immediately.
+    await expect(sheet.getByText('Everything is saved on the server.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(sheet.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
+    await sheet.locator('details summary').click();
+    const editLink = sheet.getByRole('link', { name: 'Review or correct saved session' });
+    await expect(editLink).toHaveAttribute('href', /^\/history\/[^/]+\/edit$/);
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    // Exactly one durable session exists; the receipt did not create another.
+    const backup = (await (await page.request.get('/api/backup')).json()) as {
+      sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+    };
+    const lifts = backup.sessions.filter((session) =>
+      session.sets.some((set) => set.exerciseName !== 'Walking'),
+    );
+    expect(lifts).toHaveLength(1);
+    await page.reload();
+    await page.goto('/history');
+    await expect(page.locator('a[href^="/history/"]')).toHaveCount(1);
+  });
+});
+
 test.describe('upgrade with a synthetic outage', () => {
   // No service worker in this flow so Playwright can intercept the walk POST
   // consistently in Chromium and WebKit; offline/PWA recovery itself is
@@ -603,4 +678,170 @@ test.describe('upgrade with a synthetic outage', () => {
     await page.goto('/history');
     await expect(page.locator('a[href^="/history/"]')).toHaveCount(2);
   });
+});
+
+test('correction: edit an unsubmitted set offline without changing current inputs, order or rest; reload keeps it', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await logSet(page, 50, 10, true);
+  await skipRest(page);
+  await logSet(page, 50, 10, false);
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await expect(page.getByText('Chest press · Set 1 of 2')).toBeVisible();
+
+  const original = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('GymCoachDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise<{
+      draft: {
+        sets: Array<{ localId: string; at: number; station: string }>;
+        order: string[];
+        current: string;
+        restEndsAt: number | null;
+      };
+    }>((resolve, reject) => {
+      const tx = db.transaction('machineDrafts', 'readonly');
+      const request = tx.objectStore('machineDrafts').getAll();
+      request.onsuccess = () => resolve(request.result[0]);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return record.draft;
+  });
+
+  // Offline edit of the first (non-latest) set while rest is pending.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: /Recorded sets \(2\)/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  const editButtons = sheet.getByRole('button', { name: /^Edit / });
+  await expect(editButtons).toHaveCount(2);
+  await editButtons.first().click();
+  await expect(sheet.getByRole('heading', { name: 'Edit set 1' })).toBeVisible();
+  await sheet.getByLabel('Load (lb)').fill('45');
+  await sheet.getByLabel('Reps', { exact: true }).fill('11');
+  await sheet.getByLabel('Effort (optional)').selectOption('hard');
+  await sheet.getByRole('button', { name: 'Save set' }).click();
+  await expect(sheet.getByText('Set corrected on this device.')).toBeVisible();
+  await expect(sheet.getByText('45 lb × 11')).toBeVisible();
+  await expect(sheet.getByText(/Fewer than 2 reps left/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await expect(page.getByRole('timer')).toBeVisible();
+  // The edit did not move the absolute rest deadline or the current station.
+  const duringRest = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('GymCoachDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise<{ draft: { restEndsAt: number | null; current: string } }>(
+      (resolve, reject) => {
+        const tx = db.transaction('machineDrafts', 'readonly');
+        const request = tx.objectStore('machineDrafts').getAll();
+        request.onsuccess = () => resolve(request.result[0]);
+        request.onerror = () => reject(request.error);
+      },
+    );
+    db.close();
+    return record.draft;
+  });
+  expect(duringRest.restEndsAt).toBe(original.restEndsAt);
+  expect(duringRest.current).toBe('chest-press');
+  await skipRest(page);
+  await expect(page.locator('#station-heading')).toHaveText('Chest press');
+
+  // Type current inputs without logging, then edit the other Leg press set.
+  const loadInput = page.getByLabel('Load (lb)', { exact: true });
+  const repsInput = page.getByLabel('Reps', { exact: true });
+  await loadInput.fill('40');
+  await repsInput.fill('11');
+  await page.getByRole('button', { name: /Recorded sets \(2\)/ }).click();
+  await sheet
+    .getByRole('button', { name: /^Edit / })
+    .nth(1)
+    .click();
+  await sheet.getByLabel('Load (lb)').fill('55');
+  await sheet.getByLabel('Reps', { exact: true }).fill('8');
+  await sheet.getByLabel('Effort (optional)').selectOption('unknown');
+  await sheet.getByRole('button', { name: 'Save set' }).click();
+  await expect(sheet.getByText('Set corrected on this device.')).toBeVisible();
+  await expect(sheet.getByText('55 lb × 8')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Current manually typed entry and current station were not overwritten.
+  await expect(loadInput).toHaveValue('40');
+  await expect(repsInput).toHaveValue('11');
+  await expect(page.locator('#station-heading')).toHaveText('Chest press');
+
+  const corrected = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('GymCoachDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise<{
+      revision: number;
+      draft: {
+        sets: Array<{
+          localId: string;
+          at: number;
+          station: string;
+          lb: number;
+          reps: number;
+          easy: boolean | null;
+          effort?: boolean | null;
+        }>;
+        order: string[];
+        current: string;
+        restEndsAt: number | null;
+      };
+    }>((resolve, reject) => {
+      const tx = db.transaction('machineDrafts', 'readonly');
+      const request = tx.objectStore('machineDrafts').getAll();
+      request.onsuccess = () => resolve(request.result[0]);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return record;
+  });
+  expect(corrected.draft.sets[0]).toMatchObject({
+    lb: 45,
+    reps: 11,
+    easy: false,
+    effort: false,
+  });
+  expect(corrected.draft.sets[1]).toMatchObject({
+    lb: 55,
+    reps: 8,
+    easy: false,
+    effort: null,
+  });
+  // Stable local IDs, timestamps, order, current station and rest deadline.
+  expect(corrected.draft.sets.map((set) => set.localId)).toEqual(
+    original.sets.map((set) => set.localId),
+  );
+  expect(corrected.draft.sets.map((set) => set.at)).toEqual(original.sets.map((set) => set.at));
+  expect(corrected.draft.order).toEqual(original.order);
+  expect(corrected.draft.current).toBe('chest-press');
+  expect(corrected.draft.restEndsAt).toBeNull();
+
+  // Reconnect: the PWA update/reconnect path reloads the page; corrections
+  // survive and no duplicate sets are created.
+  await context.setOffline(false);
+  await page.waitForLoadState('domcontentloaded');
+  await expect(page.locator('#station-heading')).toHaveText('Chest press', { timeout: 15_000 });
+  await expect(page.getByText('2 / 16 sets')).toBeVisible();
+  await page.getByRole('button', { name: /Recorded sets \(2\)/ }).click();
+  const reloadedSheet = page.getByRole('dialog');
+  await expect(reloadedSheet.getByText('45 lb × 11')).toBeVisible();
+  await expect(reloadedSheet.getByText('55 lb × 8')).toBeVisible();
+  await expect(reloadedSheet.getByRole('button', { name: /^Edit / })).toHaveCount(2);
 });

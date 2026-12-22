@@ -96,7 +96,12 @@ import { StationCard } from './components/station-card';
 import { WalkCard } from './components/walk-card';
 import { WeeklyMachineLoads } from './components/weekly-loads';
 import { MachineDetailsSheet } from './components/machine-details';
-import { PlanSheet, RecordedSetsSheet } from './components/session-sheets';
+import {
+  PlanSheet,
+  RecordedSetsSheet,
+  type SetCorrectionInput,
+  type SetCorrectionResult,
+} from './components/session-sheets';
 import { SyncSheet, SyncStatusBar, type ReceiptResult } from './components/sync-status';
 import type { PhotoActionResult, SetupFormValues } from './components/machine-details';
 import { freshMachineDraft } from '@/lib/machines-start';
@@ -802,6 +807,67 @@ export default function Tracker({ userId, snapshot }: Props) {
     } finally {
       loggingRef.current = false;
       if (mountedRef.current) setLogging(false);
+    }
+  }
+
+  // Revision- and lease-safe correction of one unsubmitted set. The original
+  // displayed values guard against a stale row; the reducer changes only
+  // lb/reps/effort and preserves order, current station, typed entry and the
+  // absolute rest deadline. Conflicts never overwrite: the sheet tells the
+  // user to reload the latest and retry.
+  async function editSet(input: SetCorrectionInput): Promise<SetCorrectionResult> {
+    if (!record) return 'error';
+    if (!ensureCanWrite()) return 'error';
+    const current = record.draft.sets.find((set) => set.localId === input.localId);
+    if (!current) return 'stale';
+    const currentEffort =
+      current.effort !== undefined ? current.effort : current.easy === true ? true : null;
+    if (
+      current.lb !== input.original.lb ||
+      current.reps !== input.original.reps ||
+      currentEffort !== input.original.effort
+    ) {
+      return 'stale';
+    }
+    if (current.lb === input.lb && current.reps === input.reps && currentEffort === input.effort) {
+      return 'noop';
+    }
+    try {
+      const nextRecord = await mutateDraft(
+        userId,
+        getTabId(),
+        record.revision,
+        (draft) =>
+          machineReducer(draft, {
+            type: 'EDIT_SET',
+            localId: input.localId,
+            lb: input.lb,
+            reps: input.reps,
+            easy: input.effort === true,
+            effort: input.effort,
+          }),
+        Date.now(),
+      );
+      if (nextRecord === record) {
+        return nextRecord.draft.sets.some((set) => set.localId === input.localId)
+          ? 'noop'
+          : 'stale';
+      }
+      setRecord(nextRecord);
+      setConflict(false);
+      setFormError(null);
+      return 'ok';
+    } catch (err) {
+      if (err instanceof MachineStorageError && err.code === 'conflict') {
+        setConflict(true);
+        return 'conflict';
+      }
+      if (err instanceof MachineStorageError && err.code === 'lease') {
+        setConflict(true);
+        return 'conflict';
+      }
+      handleStoreError(err);
+      return 'error';
     }
   }
 
@@ -1755,6 +1821,7 @@ export default function Tracker({ userId, snapshot }: Props) {
             onOpenChange={setRecordedOpen}
             draft={activeDraft}
             disabled={busy}
+            onEditSet={editSet}
           />
           <MachineDetailsSheet
             open={detailsOpen}

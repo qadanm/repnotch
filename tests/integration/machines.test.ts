@@ -626,3 +626,95 @@ it('returns a receipt only for an owned operation and never reveals a foreign on
   expect((await request('not-a-uuid', owner)).status).toBe(400);
   expect((await request(id, other)).status).toBe(403);
 });
+
+it('amends a finished set with a stale-edit guard and keeps the creation fingerprint idempotent', async () => {
+  const { PATCH } = await import('@/app/api/sets/[id]/route');
+  const { lbToKg, kgToLb } = await import('@/lib/machines');
+  const owner = await account('amend-owner@example.invalid');
+  const other = await account('amend-other@example.invalid');
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const opId = crypto.randomUUID();
+  const at = Date.now() - 5000;
+  const originalBody = {
+    kind: 'lift',
+    id: opId,
+    sets: [
+      liftSet('leg-press', { lb: 50, reps: 10, easy: null, effort: null, at }),
+      liftSet('leg-press', { lb: 50, reps: 10, easy: null, effort: null, at: at + 1 }),
+    ],
+  };
+  const created = await post(owner, originalBody);
+  expect(created.status).toBe(200);
+  const { id: sessionId } = (await created.json()) as { id: string };
+  const before = await db.session.findUniqueOrThrow({ where: { id: sessionId } });
+  const sets = await db.set.findMany({
+    where: { sessionId },
+    orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+  });
+  const target = sets[0]!;
+  const patch = (body: unknown, userId = owner) => {
+    vi.mocked(getCurrentUserId).mockResolvedValue(userId);
+    return PATCH(
+      new Request(`http://localhost/api/sets/${target.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: target.id }) },
+    );
+  };
+  const expected = { weight: target.weight, reps: target.reps, rir: target.rir };
+
+  // Matching expected values amend successfully.
+  const amended = await patch({
+    weight: lbToKg(55),
+    reps: 12,
+    rir: 2,
+    amend: true,
+    expected,
+  });
+  expect(amended.status).toBe(200);
+  // The same stale token can no longer overwrite the row.
+  const stale = await patch({
+    weight: lbToKg(45),
+    reps: 9,
+    rir: 1,
+    amend: true,
+    expected,
+  });
+  expect(stale.status).toBe(409);
+  let stored = await db.set.findUniqueOrThrow({ where: { id: target.id } });
+  expect(kgToLb(stored.weight)).toBeCloseTo(55, 4);
+  expect(stored.reps).toBe(12);
+  expect(stored.rir).toBe(2);
+
+  // Legacy callers without an expected token still work.
+  const legacy = await patch({ weight: lbToKg(56), reps: 11, rir: 1, amend: true });
+  expect(legacy.status).toBe(200);
+
+  // Another account can never amend the set.
+  const foreign = await patch(
+    {
+      weight: lbToKg(40),
+      reps: 8,
+      rir: 0,
+      amend: true,
+      expected: { weight: lbToKg(56), reps: 11, rir: 1 },
+    },
+    other,
+  );
+  expect(foreign.status).toBe(404);
+
+  // Retrying the original finish returns the same session and never reverts
+  // the accepted amendment; the immutable creation fingerprint is unchanged.
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const replay = await post(owner, originalBody);
+  expect(replay.status).toBe(200);
+  await expect(replay.json()).resolves.toEqual({ id: sessionId });
+  const after = await db.session.findUniqueOrThrow({ where: { id: sessionId } });
+  expect(after.importFingerprint).toBe(before.importFingerprint);
+  stored = await db.set.findUniqueOrThrow({ where: { id: target.id } });
+  expect(kgToLb(stored.weight)).toBeCloseTo(56, 4);
+  expect(stored.reps).toBe(11);
+  expect(stored.rir).toBe(1);
+});

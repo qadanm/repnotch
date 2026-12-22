@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   chosenMachineNumber,
@@ -110,11 +111,21 @@ function effortLabel(
   return effort === true ? labels.easy : effort === false ? labels.hard : labels.unknown;
 }
 
+export interface SetCorrectionInput {
+  localId: string;
+  lb: number;
+  reps: number;
+  effort: boolean | null;
+  original: { lb: number; reps: number; effort: boolean | null };
+}
+
+export type SetCorrectionResult = 'ok' | 'noop' | 'stale' | 'conflict' | 'error';
+
 interface RecordedProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: MachineDraft;
-  onEdit?: (set: DraftSet) => void;
+  onEditSet?: (input: SetCorrectionInput) => Promise<SetCorrectionResult>;
   disabled?: boolean;
 }
 
@@ -122,11 +133,34 @@ interface RecordedProps {
 // the per-row Edit action, keyed by the stable localId, without closing this
 // sheet's contract: the draft's current inputs and rest deadline are not part
 // of the list.
+function displayEffort(set: DraftSet): boolean | null {
+  return set.effort !== undefined ? set.effort : set.easy === true ? true : null;
+}
+
+function effortValue(effort: boolean | null): 'unknown' | 'easy' | 'hard' {
+  return effort === true ? 'easy' : effort === false ? 'hard' : 'unknown';
+}
+
+function parseCorrection(lbText: string, repsText: string): { lb: number; reps: number } | null {
+  const lbTrim = lbText.trim();
+  const repsTrim = repsText.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(lbTrim) || !/^\d+$/.test(repsTrim)) return null;
+  const lb = Math.round(Number(lbTrim) * 100) / 100;
+  const reps = Number(repsTrim);
+  if (!Number.isFinite(lb) || lb <= 0 || lb > 1102) return null;
+  if (!Number.isInteger(reps) || reps < 1 || reps > 100) return null;
+  return { lb, reps };
+}
+
+// Read-only summary of every unsubmitted set in durable order, with an inline
+// correction form keyed by the stable localId. Saving never closes the sheet's
+// contract: the draft's current inputs, order, variant, machine and rest
+// deadline are not fields of this form and are preserved by the reducer.
 export function RecordedSetsSheet({
   open,
   onOpenChange,
   draft,
-  onEdit,
+  onEditSet,
   disabled = false,
 }: RecordedProps) {
   const s = useTranslations('machines.session');
@@ -136,60 +170,292 @@ export function RecordedSetsSheet({
     easy: s('effortEasy'),
     hard: s('effortHard'),
   };
-  const seenPerStation = new Map<string, number>();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLb, setEditLb] = useState('');
+  const [editReps, setEditReps] = useState('');
+  const [editEffort, setEditEffort] = useState<'unknown' | 'easy' | 'hard'>('unknown');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
+  const [currentInputNotice, setCurrentInputNotice] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setEditingId(null);
+      setEditError(null);
+      setFeedback(null);
+      setCurrentInputNotice(false);
+      setSaving(false);
+    }
+  }, [open]);
+
+  // If the set being edited disappears (another tab reloaded), leave edit mode.
+  useEffect(() => {
+    if (editingId && !draft.sets.some((set) => set.localId === editingId)) {
+      setEditingId(null);
+    }
+  }, [draft.sets, editingId]);
+
+  const seenBefore = new Map<string, number>();
+  const setNumbers = new Map<string, number>();
+  for (const set of draft.sets) {
+    const n = (seenBefore.get(set.station) ?? 0) + 1;
+    seenBefore.set(set.station, n);
+    setNumbers.set(set.localId, n);
+  }
+  const currentStationSetIds = draft.sets
+    .filter((set) => set.station === draft.current)
+    .map((set) => set.localId);
+  const latestCurrentSetId = currentStationSetIds.at(-1) ?? null;
+  const editingSet = editingId
+    ? (draft.sets.find((set) => set.localId === editingId) ?? null)
+    : null;
+
+  function beginEdit(set: DraftSet) {
+    setEditingId(set.localId);
+    setEditLb(formatEntryNumber(set.lb));
+    setEditReps(String(set.reps));
+    setEditEffort(effortValue(displayEffort(set)));
+    setEditError(null);
+    setFeedback(null);
+    setCurrentInputNotice(false);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditError(null);
+  }
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSet || !onEditSet || saving) return;
+    setEditError(null);
+    const parsed = parseCorrection(editLb, editReps);
+    if (!parsed) {
+      setEditError(s('editStale'));
+      return;
+    }
+    const effort = editEffort === 'easy' ? true : editEffort === 'hard' ? false : null;
+    const original = {
+      lb: editingSet.lb,
+      reps: editingSet.reps,
+      effort: displayEffort(editingSet),
+    };
+    if (original.lb === parsed.lb && original.reps === parsed.reps && original.effort === effort) {
+      setEditingId(null);
+      setFeedback({ text: s('editNoChange'), error: false });
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await onEditSet({
+        localId: editingSet.localId,
+        lb: parsed.lb,
+        reps: parsed.reps,
+        effort,
+        original,
+      });
+      if (result === 'ok') {
+        const wasLatestCurrent = editingSet.localId === latestCurrentSetId;
+        setEditingId(null);
+        setFeedback({ text: s('editSaved'), error: false });
+        setCurrentInputNotice(wasLatestCurrent);
+      } else if (result === 'noop') {
+        setEditingId(null);
+        setFeedback({ text: s('editNoChange'), error: false });
+      } else if (result === 'stale') {
+        setEditingId(null);
+        setFeedback({ text: s('editStale'), error: true });
+      } else if (result === 'conflict') {
+        setEditingId(null);
+        setFeedback({ text: s('editConflict'), error: true });
+      } else {
+        setEditError(s('editError'));
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const editingName = editingSet
+    ? `${variantName(editingSet.station, editingSet.variant)}${editingSet.machineNumber ? ` #${editingSet.machineNumber}` : ''}`
+    : '';
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (saving) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent
         closeLabel={s('close')}
         className="max-h-[88vh] overflow-y-auto rounded-2xl sm:max-w-lg"
       >
-        <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-bold tracking-tight">
-            {s('recordedSetsTitle')}
-          </DialogTitle>
-          <DialogDescription>{s('recordedSetsIntro')}</DialogDescription>
-        </DialogHeader>
-        {draft.sets.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{s('recordedSetsEmpty')}</p>
-        ) : (
-          <ul className="grid gap-2">
-            {draft.sets.map((set) => {
-              const number = (seenPerStation.get(set.station) ?? 0) + 1;
-              seenPerStation.set(set.station, number);
-              const name = `${variantName(set.station, set.variant)}${set.machineNumber ? ` #${set.machineNumber}` : ''}`;
-              return (
-                <li
-                  key={set.localId}
-                  data-testid={`recorded-set-${set.localId}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3"
+        {editingSet ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="pr-10 font-display text-2xl font-bold tracking-tight">
+                {s('editSetTitle', { number: setNumbers.get(editingSet.localId) ?? 1 })}
+              </DialogTitle>
+              <DialogDescription>
+                {s('editSetFor', {
+                  machine: editingName,
+                  lb: formatEntryNumber(editingSet.lb),
+                  unit: w('lbUnit'),
+                  reps: editingSet.reps,
+                })}
+              </DialogDescription>
+            </DialogHeader>
+            <form className="grid gap-4" onSubmit={(e) => void saveEdit(e)} noValidate>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {s('loadLabel', { unit: w('lbUnit') })}
+                  </span>
+                  <input
+                    name="editLb"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0.01"
+                    max="1102"
+                    required
+                    className="min-h-12 w-full rounded-xl border border-border bg-background px-3 font-display text-xl font-bold"
+                    value={editLb}
+                    onChange={(e) => setEditLb(e.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {s('repsLabel')}
+                  </span>
+                  <input
+                    name="editReps"
+                    type="number"
+                    inputMode="numeric"
+                    step="1"
+                    min="1"
+                    max="100"
+                    required
+                    className="min-h-12 w-full rounded-xl border border-border bg-background px-3 font-display text-xl font-bold"
+                    value={editReps}
+                    onChange={(e) => setEditReps(e.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+              </div>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {s('effortLabel')}
+                </span>
+                <select
+                  name="editEffort"
+                  className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+                  value={editEffort}
+                  onChange={(e) => setEditEffort(e.target.value as 'unknown' | 'easy' | 'hard')}
+                  disabled={saving}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {s('setNumber', { number })} · {name}
-                    </p>
-                    <p className="font-display text-lg font-bold tracking-tight">
-                      {formatEntryNumber(set.lb)} {w('lbUnit')} × {set.reps}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {s('effortLabel')}: {effortLabel(set, labels)}
-                    </p>
-                  </div>
-                  {onEdit && (
-                    <button
-                      type="button"
-                      className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-                      onClick={() => onEdit(set)}
-                      disabled={disabled}
+                  <option value="unknown">{s('effortUnknown')}</option>
+                  <option value="easy">{s('effortEasy')}</option>
+                  <option value="hard">{s('effortHard')}</option>
+                </select>
+              </label>
+              {editError && (
+                <p role="alert" className="text-sm font-semibold text-[hsl(var(--accent-text))]">
+                  {editError}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">{s('recordedSetsIntro')}</p>
+              <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+                <button
+                  type="button"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                  onClick={cancelEdit}
+                  disabled={saving}
+                >
+                  {s('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  disabled={saving || disabled}
+                >
+                  {saving ? s('savingEdit') : s('saveEdit')}
+                </button>
+              </div>
+            </form>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="pr-10 font-display text-2xl font-bold tracking-tight">
+                {s('recordedSetsTitle')}
+              </DialogTitle>
+              <DialogDescription>{s('recordedSetsIntro')}</DialogDescription>
+            </DialogHeader>
+            {feedback && (
+              <p
+                role={feedback.error ? 'alert' : 'status'}
+                className={
+                  feedback.error
+                    ? 'rounded-xl border border-[hsl(var(--accent-text))] bg-card p-3 text-sm font-semibold text-foreground'
+                    : 'rounded-xl border border-border bg-secondary/50 p-3 text-sm font-semibold'
+                }
+              >
+                {feedback.text}
+              </p>
+            )}
+            {currentInputNotice && (
+              <p className="rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
+                {s('editCurrentChanged')}
+              </p>
+            )}
+            {draft.sets.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{s('recordedSetsEmpty')}</p>
+            ) : (
+              <ul className="grid gap-2">
+                {draft.sets.map((set) => {
+                  const number = setNumbers.get(set.localId) ?? 1;
+                  const name = `${variantName(set.station, set.variant)}${set.machineNumber ? ` #${set.machineNumber}` : ''}`;
+                  return (
+                    <li
+                      key={set.localId}
+                      data-testid={`recorded-set-${set.localId}`}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3"
                     >
-                      {s('edit')}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {s('setNumber', { number })} · {name}
+                        </p>
+                        <p className="font-display text-lg font-bold tracking-tight">
+                          {formatEntryNumber(set.lb)} {w('lbUnit')} × {set.reps}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {s('effortLabel')}: {effortLabel(set, labels)}
+                        </p>
+                      </div>
+                      {onEditSet && (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                          onClick={() => beginEdit(set)}
+                          disabled={disabled}
+                          aria-label={`${s('edit')} ${s('setNumber', { number })} ${name}`}
+                        >
+                          {s('edit')}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">{s('editUndoHint')}</p>
+          </>
         )}
-        <p className="text-xs text-muted-foreground">{s('editUndoHint')}</p>
       </DialogContent>
     </Dialog>
   );

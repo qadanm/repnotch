@@ -285,7 +285,7 @@ export function SessionEditor({
       }).catch(() => null),
     );
     if (!res?.ok) {
-      toast.error(t('setError'));
+      toast.error(res?.status === 409 ? t('staleSet') : t('setError'));
       return null;
     }
     toast.success(t('setSaved'));
@@ -306,7 +306,26 @@ export function SessionEditor({
   }
 
   async function updateSet(id: string, values: Record<string, unknown>): Promise<boolean> {
-    const updated = await writeSet(`/api/sets/${encodeURIComponent(id)}`, 'PATCH', values);
+    const existing = sets.find((set) => set.id === id);
+    // Capture the values this editor last showed; the server refuses the
+    // PATCH with 409 when another tab changed the row in the meantime.
+    const expected = existing
+      ? 'weight' in values
+        ? { weight: existing.weight, reps: existing.reps, rir: existing.rir }
+        : {
+            durationSec: existing.durationSec,
+            distanceM: existing.distanceM,
+            avgHr: existing.avgHr,
+            maxHr: existing.maxHr,
+            speedKmh: existing.speedKmh,
+            inclinePct: existing.inclinePct,
+            resistanceLevel: existing.resistanceLevel,
+          }
+      : undefined;
+    const updated = await writeSet(`/api/sets/${encodeURIComponent(id)}`, 'PATCH', {
+      ...values,
+      ...(expected ? { expected } : {}),
+    });
     if (!updated) return false;
     setSets((current) => current.map((set) => (set.id === id ? updated : set)));
     return true;

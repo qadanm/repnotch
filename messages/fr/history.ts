@@ -137,6 +137,7 @@ export const history = {
     setSaved: 'Série enregistrée.',
     setDeleted: 'Série supprimée.',
     setError: 'Impossible d’enregistrer la série.',
+    staleSet: 'Un autre onglet a modifié cette série. Rechargez l’éditeur puis réessayez.',
     deleteError: 'Impossible de supprimer la série.',
     addExercise: 'Ajouter un exercice',
     empty: 'Aucun exercice pour l’instant. Ajoutez-en un pour saisir ses séries.',

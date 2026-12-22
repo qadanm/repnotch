@@ -334,6 +334,7 @@ export const machines = {
     editNoChange: 'Nothing changed.',
     editConflict:
       'Another tab changed this workout. Reload the latest, then try the correction again.',
+    editError: 'Could not save this correction on this device. Try again.',
     editStale: 'That set changed or no longer exists. Your correction was not applied.',
     editCurrentChanged: 'A set linked to the current input changed. Your typed entry was kept.',
     editUndoHint: 'Undo last set still uses the workout’s latest set order.',

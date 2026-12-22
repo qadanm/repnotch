@@ -134,6 +134,7 @@ export const history = {
     setSaved: '训练组已保存。',
     setDeleted: '训练组已删除。',
     setError: '保存训练组失败。',
+    staleSet: '另一个标签页更改了这组训练。请重新加载编辑器后再试。',
     deleteError: '删除训练组失败。',
     addExercise: '添加动作',
     empty: '还没有动作。添加一个动作后即可录入训练组。',

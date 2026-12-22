@@ -136,6 +136,7 @@ export const history = {
     setSaved: 'Set kaydedildi.',
     setDeleted: 'Set silindi.',
     setError: 'Set kaydedilemedi.',
+    staleSet: 'Bu seti başka bir sekme değiştirdi. Düzenleyiciyi yenileyip tekrar deneyin.',
     deleteError: 'Set silinemedi.',
     addExercise: 'Egzersiz ekle',
     empty: 'Henüz egzersiz yok. Setlerini girmek için bir egzersiz ekle.',

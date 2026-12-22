@@ -136,6 +136,7 @@ export const history = {
     setSaved: 'Serie salvata.',
     setDeleted: 'Serie eliminata.',
     setError: 'Impossibile salvare la serie.',
+    staleSet: 'Un’altra scheda ha modificato questa serie. Ricarica l’editor e riprova.',
     deleteError: 'Impossibile eliminare la serie.',
     addExercise: 'Aggiungi un esercizio',
     empty: 'Ancora nessun esercizio. Aggiungine uno per inserire le sue serie.',

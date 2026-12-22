@@ -137,6 +137,7 @@ export const history = {
     setSaved: 'Serie guardada.',
     setDeleted: 'Serie eliminada.',
     setError: 'No se pudo guardar la serie.',
+    staleSet: 'Otra pestaña cambió esta serie. Recarga el editor e inténtalo de nuevo.',
     deleteError: 'No se pudo eliminar la serie.',
     addExercise: 'Añadir un ejercicio',
     empty: 'Todavía no hay ejercicios. Añade uno para introducir sus series.',

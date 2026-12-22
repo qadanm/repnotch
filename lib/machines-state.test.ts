@@ -27,6 +27,7 @@ function log(
     lb: number;
     reps: number;
     easy: boolean;
+    effort?: boolean | null;
     variant: 'standard' | 'alternative';
     machineNumber: string;
   }> = {},
@@ -41,6 +42,7 @@ function log(
     lb: patch.lb ?? 50,
     reps: patch.reps ?? 10,
     easy: patch.easy ?? false,
+    ...(patch.effort !== undefined ? { effort: patch.effort } : {}),
     at,
     localId: `set-${station}-${at}`,
     nextEntry: null,
@@ -287,5 +289,102 @@ describe('correct any unsubmitted set by its durable local ID', () => {
     }
     const once = machineReducer(full, edit);
     expect(machineReducer(once, edit)).toBe(once);
+  });
+});
+
+describe('Phase 3 explicit effort and protected fields on EDIT_SET', () => {
+  it('records optional effort explicitly and editing it keeps every other draft field', () => {
+    let draft = newDraft('fixture-effort', NOW);
+    draft = machineReducer(draft, {
+      type: 'SET_ENTRY',
+      field: 'effort',
+      value: false,
+    });
+    expect(draft.entry).toMatchObject({ effort: false, easy: false });
+    draft = log(draft, 'leg-press', NOW, {
+      lb: 50,
+      reps: 12,
+      easy: true,
+      effort: true,
+    });
+    draft = log(draft, 'leg-press', NOW + REST_MS, {
+      lb: 50,
+      reps: 12,
+      easy: false,
+      effort: false,
+    });
+    draft = machineReducer(draft, {
+      type: 'SELECT_STATION',
+      station: 'chest-press',
+      entry: { lb: '', reps: '10', easy: false },
+    });
+    const before = draft;
+    const target = draft.sets[1]!;
+    const next = machineReducer(draft, {
+      type: 'EDIT_SET',
+      localId: target.localId,
+      lb: 52.5,
+      reps: 11,
+      easy: false,
+      effort: false,
+    });
+    expect(next.sets[1]).toEqual({
+      ...target,
+      lb: 52.5,
+      reps: 11,
+      easy: false,
+      effort: false,
+    });
+    expect(next.sets[1]?.localId).toBe(target.localId);
+    expect(next.sets[1]?.at).toBe(target.at);
+    expect(next.sets[1]?.station).toBe('leg-press');
+    expect(next.sets[0]).toEqual(before.sets[0]);
+    expect(next.order).toEqual(before.order);
+    expect(next.current).toBe('chest-press');
+    expect(next.entry).toEqual(before.entry);
+    expect(next.restEndsAt).toBe(before.restEndsAt);
+    // The same edit again is a no-op and returns the identical object.
+    expect(
+      machineReducer(next, {
+        type: 'EDIT_SET',
+        localId: target.localId,
+        lb: 52.5,
+        reps: 11,
+        easy: false,
+        effort: false,
+      }),
+    ).toBe(next);
+    // Changing only the effort flag is accepted and does not touch load/reps.
+    const markedEasy = machineReducer(next, {
+      type: 'EDIT_SET',
+      localId: target.localId,
+      lb: 52.5,
+      reps: 11,
+      easy: true,
+      effort: true,
+    });
+    expect(markedEasy.sets[1]).toMatchObject({ lb: 52.5, reps: 11, easy: true, effort: true });
+  });
+
+  it('keeps invalid corrections and out-of-range effort on the original draft', () => {
+    const draft = log(newDraft('fixture-invalid', NOW), 'leg-press', NOW, {
+      lb: 50,
+      reps: 12,
+      easy: false,
+      effort: false,
+    });
+    for (const patch of [{ lb: 0 }, { lb: 2000 }, { reps: 101 }, { effort: 'easy' }]) {
+      expect(
+        machineReducer(draft, {
+          type: 'EDIT_SET',
+          localId: draft.sets[0]!.localId,
+          lb: 55,
+          reps: 10,
+          easy: false,
+          effort: false,
+          ...(patch as object),
+        }),
+      ).toBe(draft);
+    }
   });
 });
