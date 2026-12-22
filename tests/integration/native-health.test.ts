@@ -1056,6 +1056,42 @@ describe('native Health companion v2 integrity', () => {
     const grant = await pairV2(userId);
     const sourceId = grant.sourceId;
 
+    // Deterministic directional overlap: an already-imported walk that STARTS
+    // later and ENDS later than an incoming walk must still be found (the
+    // completedAt upper bound cannot stop at the incoming end). This caught a
+    // real Postgres 16 race where the later-ending walk committed first.
+    const laterWalk = walkV2(sourceId, {
+      sample: 'bounds-later',
+      eventAt: '2026-11-30T10:15:00.000Z',
+      endAt: '2026-11-30T10:45:00.000Z',
+      distanceM: 1600,
+    });
+    const importedLater = await postEvent(grant.token, laterWalk);
+    expect(importedLater.status).toBe(200);
+    const importedLaterJson = (await importedLater.json()) as {
+      receipt: { status: string; sessionId?: string };
+    };
+    expect(importedLaterJson.receipt.status).toBe('imported');
+    const earlierWalk = walkV2(sourceId, {
+      sample: 'bounds-earlier',
+      eventAt: '2026-11-30T10:00:00.000Z',
+      endAt: '2026-11-30T10:30:00.000Z',
+      distanceM: 1500,
+    });
+    const reviewedEarlier = await postEvent(grant.token, earlierWalk);
+    expect(reviewedEarlier.status).toBe(200);
+    const reviewedEarlierJson = (await reviewedEarlier.json()) as {
+      receipt: { status: string; reason?: string; reviewId?: string };
+      reviewDurablyStored?: boolean;
+      review?: { payload?: { existingSessionId?: string } };
+    };
+    expect(reviewedEarlierJson.receipt.status).toBe('review-required');
+    expect(reviewedEarlierJson.receipt.reason).toBe('overlap-review');
+    expect(reviewedEarlierJson.reviewDurablyStored).toBe(true);
+    expect(reviewedEarlierJson.review?.payload?.existingSessionId).toBe(
+      importedLaterJson.receipt.sessionId,
+    );
+
     // Two different samples overlapping the same interval arrive together:
     // exactly one imports, the other becomes an overlap review.
     const a = walkV2(sourceId, {
@@ -1082,8 +1118,19 @@ describe('native Health companion v2 integrity', () => {
     expect(bodies.find((body) => body.receipt.status === 'review-required')!.receipt.reason).toBe(
       'overlap-review',
     );
+    const decOneSessions = await db.session.findMany({
+      where: {
+        userId,
+        importKey: { startsWith: 'native' },
+        startedAt: { gte: new Date('2026-12-01T00:00:00Z') },
+      },
+      select: { id: true, startedAt: true },
+    });
+    // One imported walk from the concurrent pair (plus the deterministic
+    // bounds check on Nov 30), never two overlapping Dec 1 imports.
+    expect(decOneSessions).toHaveLength(1);
     expect(await db.session.count({ where: { userId, importKey: { startsWith: 'native' } } })).toBe(
-      1,
+      2,
     );
 
     // Native concurrent with a manual machine walk on the same account: the

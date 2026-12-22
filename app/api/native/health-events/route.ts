@@ -123,9 +123,13 @@ async function findWalkOverlap(
     where: {
       session: { userId, finishedAt: { not: null } },
       exercise: { name: 'Walking', category: 'CARDIO' },
+      // A walk overlapping [startMs, endMs] can end up to 24h after our end
+      // (if it started just before our end) or as early as 24h before our
+      // start; bound both directions so a later-committed, later-ending walk
+      // is never missed when the lock acquisition order varies.
       completedAt: {
         gte: new Date(startMs - MAX_WALK_DURATION_MS - OVERLAP_WINDOW_MS),
-        lte: new Date(endMs + OVERLAP_WINDOW_MS),
+        lte: new Date(endMs + MAX_WALK_DURATION_MS + OVERLAP_WINDOW_MS),
       },
     },
     orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
