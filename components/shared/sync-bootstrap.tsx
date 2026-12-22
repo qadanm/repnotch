@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
-import { recordSignedInAccount } from '@/lib/signed-in-account';
+import {
+  isSignedInAccount,
+  recordSignedInAccount,
+  subscribeSignedInAccount,
+} from '@/lib/signed-in-account';
 import { bindAutoSync, pruneSyncedSets } from '@/lib/sync';
 
 // Invisible component that starts automatic sync on mount.
@@ -15,9 +19,23 @@ import { bindAutoSync, pruneSyncedSets } from '@/lib/sync';
 export function SyncBootstrap({ userId }: { userId: string | null }) {
   useEffect(() => {
     if (userId) recordSignedInAccount(userId);
+    const unsubscribe = userId
+      ? subscribeSignedInAccount(() => {
+          if (!isSignedInAccount(userId)) {
+            // Another tab signed out or switched accounts. Fail closed before
+            // any further action: a full navigation lets the server decide the
+            // current owner (or the offline shell when disconnected), never
+            // this stale tab's cached DOM/identity.
+            window.location.replace('/');
+          }
+        })
+      : () => {};
     const cleanup = bindAutoSync(userId);
     void pruneSyncedSets();
-    return cleanup;
+    return () => {
+      unsubscribe();
+      cleanup();
+    };
   }, [userId]);
   return null;
 }

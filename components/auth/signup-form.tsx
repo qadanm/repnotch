@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -10,14 +9,9 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { purgeUserCaches } from '@/lib/pwa-cache';
+import { clearLogoutPendingCookie } from '@/lib/logout-cookie';
 import { scrubCredentialsFromAddressBar } from '@/lib/credential-url';
 
 type FormValues = { displayName: string; email: string; password: string };
@@ -25,7 +19,6 @@ type FormValues = { displayName: string; email: string; password: string };
 export function SignupForm() {
   const t = useTranslations('auth');
   const common = useTranslations('common');
-  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   // An old copy of this page could submit as a GET and land here with the
   // form fields in the URL: take them out of the address bar (#593).
@@ -65,9 +58,11 @@ export function SignupForm() {
     if (res.ok) {
       // A session that expired without a logout leaves the previous user's
       // responses in the service-worker caches (#357).
+      clearLogoutPendingCookie();
       await purgeUserCaches();
-      router.replace('/');
-      router.refresh();
+      // Full navigation clears the client router cache and re-reads the
+      // no-store server identity for the newly signed-in account.
+      window.location.replace('/');
       return;
     }
 
@@ -84,12 +79,7 @@ export function SignupForm() {
         {/* method="post": a submit that fires before hydration is a native one,
             and the default GET would put the password in the URL, the browser
             history and the server access log (#593). */}
-        <form
-          method="post"
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
-          noValidate
-        >
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="displayName">{common('fields.name')}</Label>
             <Input
@@ -115,9 +105,7 @@ export function SignupForm() {
               aria-invalid={errors.email ? 'true' : 'false'}
               {...register('email')}
             />
-            {errors.email && (
-              <p className="text-sm text-destructive">{errors.email.message}</p>
-            )}
+            {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
           </div>
 
           <div className="space-y-2">
@@ -140,11 +128,7 @@ export function SignupForm() {
             </p>
           )}
 
-          <Button
-            type="submit"
-            className="min-h-tap w-full text-base"
-            disabled={isSubmitting}
-          >
+          <Button type="submit" className="min-h-tap w-full text-base" disabled={isSubmitting}>
             {isSubmitting ? t('signup.submitting') : t('signup.submit')}
           </Button>
 

@@ -20,6 +20,7 @@ import { projectOutbox, projectWeekSession } from '@/lib/machines-day';
 import { TodayWeek } from '@/components/shared/today-week';
 import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { LogWalkDialog } from '@/components/machines/log-walk-dialog';
+import { consumeMachineJustSaved } from '@/lib/machines-notice';
 import {
   SyncSheet,
   SyncStatusBar,
@@ -71,6 +72,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const headerT = useTranslations('machines.header');
   const draftT = useTranslations('machines.draft');
   const walkT = useTranslations('machines.walk');
+  const statusT = useTranslations('machines.status');
+  const setupT = useTranslations('machines.setup');
   const common = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
@@ -111,6 +114,17 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    // Consume the one-time handoff from the tracker only when this navigation
+    // actually saved. Nothing is recovered from time windows or on hard reload,
+    // so a stale saved toast never reappears in a later session.
+    const kind = consumeMachineJustSaved();
+    if (!kind) return;
+    setNotice(
+      kind === 'walk' ? walkT('saved') : kind === 'setup' ? setupT('saved') : statusT('saved'),
+    );
+  }, [walkT, statusT, setupT]);
+
   const flushNow = useCallback(async () => {
     if (flushingRef.current) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -130,7 +144,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
       }
       if (result.savedOps.length > 0) {
         const savedWalk = result.savedOps.some((saved) => saved.op.kind === 'walk');
-        setNotice(savedWalk ? walkT('saved') : t('savedToAccount'));
+        const savedLift = result.savedOps.some((saved) => saved.op.kind === 'lift');
+        setNotice(savedWalk ? walkT('saved') : savedLift ? statusT('saved') : setupT('saved'));
         router.refresh();
       }
     } catch {
@@ -138,7 +153,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     } finally {
       flushingRef.current = false;
     }
-  }, [userId, router, t, walkT]);
+  }, [userId, router, t, walkT, statusT, setupT]);
 
   useEffect(() => {
     setAccountOk(isSignedInAccount(userId));

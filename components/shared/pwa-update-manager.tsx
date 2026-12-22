@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { purgeAuthPageCacheEntries, purgeRetiredExerciseMediaCache } from '@/lib/pwa-cache';
+import {
+  purgeAuthPageCacheEntries,
+  purgeRetiredExerciseMediaCache,
+  purgeUserCaches,
+} from '@/lib/pwa-cache';
 
 interface Props {
   // Test seam only: production renders the manager with no props and reloads
@@ -63,8 +67,16 @@ export function PwaUpdateManager({ reloadPage = reloadCurrentPage }: Props = {})
   // Once per page load: drop what an earlier service worker cached for the
   // login and signup pages (#593) and retired upstream exercise frames.
   useEffect(() => {
-    void purgeAuthPageCacheEntries();
-    void purgeRetiredExerciseMediaCache();
+    // Phase 5: delete any legacy per-user caches (including old `pages`,
+    // `api-get` and `start-url`) on every boot. Nothing private is cached by
+    // the new worker, so this only removes stale releases' data. Run them in
+    // sequence: purgeAuthPageCacheEntries opens every remaining cache and
+    // must not race the per-user deletion by reopening a just-deleted cache.
+    void (async () => {
+      await purgeUserCaches();
+      await purgeAuthPageCacheEntries();
+      await purgeRetiredExerciseMediaCache();
+    })();
   }, []);
 
   useEffect(() => {

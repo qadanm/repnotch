@@ -142,7 +142,9 @@ async function skipRest(page: Page) {
 }
 
 async function openDetails(page: Page) {
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const choose = page.getByRole('button', { name: 'Choose machine', exact: true });
+  if ((await choose.count()) > 0) await choose.first().click();
+  else await page.getByRole('button', { name: 'Details', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -351,13 +353,15 @@ test('main path: completes 16 sets, finishes, reloads and shows one history entr
   await expect(review.getByText('Machine complete')).toHaveCount(8);
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
+  // Finishing returns to Today. Reloading confirms the server-backed summary;
+  // Train still offers the next full-body session when opened explicitly.
+  await expect(page).toHaveURL('/');
+  await page.reload();
+  await expect(page.getByTestId('today-week-summary')).toContainText('1 of 3 workouts');
+  await page.goto('/machines');
   await expect(page.getByRole('button', { name: /Start another full body/ })).toBeVisible();
-
   await page.reload();
   await expect(page.getByRole('button', { name: /Start another full body/ })).toBeVisible();
-
-  await page.goto('/');
-  await expect(page.getByTestId('today-week-summary')).toContainText('1 of 3 workouts');
 
   await gotoHistory(page, 1);
   const sessionLinks = page.locator('a[href^="/history/"]');
@@ -396,7 +400,7 @@ test('occupied: seat, variant and photos stay separate per variant and survive r
   // Swap to the alternative variant: its own blank setup and no photo.
   await page.getByRole('button', { name: 'Swap to Horizontal leg press' }).click();
   await expect(page.locator('#station-heading')).toHaveText('Horizontal leg press');
-  await expect(page.getByText('No saved settings')).toBeVisible();
+  await expect(page.getByText('Unidentified machine — blank load')).toBeVisible();
   await expect(page.getByAltText('Horizontal leg press setup photo')).toHaveCount(0);
 
   await saveDetails(page, { seat: '7' });
@@ -564,7 +568,7 @@ test('timer: background 30 seconds, extend, reload, skip, undo and restore value
   await expect(page.getByText('0 / 16 sets')).toBeVisible();
 });
 
-test('recovery: disconnect after set one, reload offline, finish offline, reconnect and sync', async ({
+test('recovery: disconnect after set one, finish offline without cached HTML, reconnect and sync', async ({
   page,
   context,
   browserName,
@@ -576,7 +580,7 @@ test('recovery: disconnect after set one, reload offline, finish offline, reconn
   test.setTimeout(120_000);
   await signup(page);
   await openMachines(page);
-  // Ensure the service worker controls and cached this page for an offline reload.
+  // Ensure the service worker controls and precached the public offline shell.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {
@@ -594,9 +598,10 @@ test('recovery: disconnect after set one, reload offline, finish offline, reconn
   await logSet(page, 50, 10);
   await expect(page.getByTestId('rest-panel')).toBeVisible();
 
+  // Stay in the already-loaded app while offline: local work is durable and
+  // finishing keeps the local queued shell visible instead of requiring RSC.
   await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => navigator.onLine)).toBe(false);
   await skipRest(page);
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
@@ -604,14 +609,18 @@ test('recovery: disconnect after set one, reload offline, finish offline, reconn
   await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
   await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
 
-  // The queued item survives an offline reload.
-  await page.reload();
-  await expect(page.locator('#plan-heading')).toBeVisible();
-  await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
+  // A cold offline reload fails closed to the public generic shell instead of
+  // cached authenticated HTML; the queued local draft/outbox stays in IndexedDB.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: /You’re offline/ })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Leg press');
+  await expect(page.locator('body')).not.toContainText('Set 1');
 
+  // Reconnect: opening the app flushes the durable queue and shows history.
   await context.setOffline(false);
+  await page.goto('/');
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 20_000 });
-  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Partial workout recorded' })).toBeVisible();
   await gotoHistory(page, 1);
 });
 

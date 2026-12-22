@@ -91,6 +91,7 @@ import {
 } from '@/lib/machines-sync';
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
+import { markMachineJustSaved } from '@/lib/machines-notice';
 import { useWatchMirror } from '@/components/machines/use-watch-mirror';
 import { RestTimer } from './components/rest-timer';
 import { ReviewCard } from './components/review-card';
@@ -233,8 +234,14 @@ export default function Tracker({
   }, [getTabId]);
 
   useEffect(() => {
+    // A frozen v2 draft belongs to the gym captured at Start. A background
+    // refresh after the user chose a different gym for the NEXT workout must
+    // never swap this draft's equipment/history context.
+    const frozenGymId =
+      record?.draft?.version === 2 && record.draft.gymId ? record.draft.gymId : null;
+    if (frozenGymId && snapshot.gym?.id && snapshot.gym.id !== frozenGymId) return;
     setSnap(snapshot);
-  }, [snapshot]);
+  }, [snapshot, record?.draft.gymId, record?.draft.version]);
 
   const refreshOutbox = useCallback(async () => {
     const rows = await listOutbox(userId);
@@ -340,6 +347,10 @@ export default function Tracker({
         userId,
         tabId: getClaimId(),
         onSaved: (op) => {
+          // If the tracker is still mounted when a save lands (e.g. online
+          // flush races finish navigation), hand the confirmation to Today for
+          // one session-scoped display. No stale toast survives a reload.
+          if (op.kind === 'lift') markMachineJustSaved('lift');
           if (!mountedRef.current) return;
           if (op.kind === 'lift') setNotice(t('status.saved'));
           else if (op.kind === 'walk') setNotice(t('walk.saved'));
@@ -422,6 +433,31 @@ export default function Tracker({
       } catch {
         // Best effort; pruning never blocks the tracker.
       }
+      let resolvedSnapshot = snapshot;
+      if (
+        loaded?.draft.version === 2 &&
+        loaded.draft.gymId &&
+        loaded.draft.gymId !== snapshot.gym?.id
+      ) {
+        // The user switched the active gym for the NEXT workout while this
+        // draft stayed frozen at its original gym. Fetch that gym's snapshot.
+        try {
+          const res = await fetch(
+            `/api/machines/snapshot?gymId=${encodeURIComponent(loaded.draft.gymId)}`,
+            { headers: { 'x-account': userId }, cache: 'no-store' },
+          );
+          if (res.ok) {
+            const frozen = (await res.json()) as MachineSnapshot;
+            if (frozen.gym?.id === loaded.draft.gymId) {
+              resolvedSnapshot = frozen;
+              if (!cancelled) setSnap(frozen);
+            }
+          }
+        } catch {
+          // Offline/error: keep the draft durable and fall back to its own
+          // frozen set identities rather than using another gym's equipment.
+        }
+      }
       if (cancelled) return;
       setStorageIssue(issue);
       setRecord(loaded);
@@ -432,11 +468,17 @@ export default function Tracker({
         } else {
           const variant = chosenVariant(draft, draft.current);
           const number = chosenMachineNumber(draft, draft.current, variant);
-          const setup = machineSetupFor(snapshot.setups, draft.current, variant, number);
+          const usableSnapshot =
+            draft.version !== 2 || !draft.gymId || resolvedSnapshot.gym?.id === draft.gymId;
+          const setup = usableSnapshot
+            ? machineSetupFor(resolvedSnapshot.setups, draft.current, variant, number)
+            : null;
           setEntry(
             prefillEntry(draft, draft.current, variant, {
               setup,
-              previous: previousFor(snapshot.previous, draft.current, variant, number),
+              previous: usableSnapshot
+                ? previousFor(resolvedSnapshot.previous, draft.current, variant, number)
+                : null,
             }),
           );
         }
@@ -549,9 +591,37 @@ export default function Tracker({
 
   // Effective setups: server snapshot overlaid with not-yet-saved setup
   // operations for this account (including legacy migration and offline edits).
+  const activeDraftGymId =
+    record?.draft.version === 2 && record.draft.gymId ? record.draft.gymId : null;
+  const snapshotMatchesDraft =
+    !activeDraftGymId || !snap.gym?.id || snap.gym.id === activeDraftGymId;
   const effectiveSetups = useMemo(() => {
     const byKey = new Map<string, MachineSetupRecord>();
-    for (const setup of snap.setups) byKey.set(setup.key, setup);
+    if (snapshotMatchesDraft) {
+      for (const setup of snap.setups) byKey.set(setup.key, setup);
+    } else if (record?.draft) {
+      // Fallback when the frozen-gym snapshot is unavailable offline: only
+      // identities already captured on this draft's own sets are usable.
+      for (const set of record.draft.sets) {
+        const key = machineKey(set.station, set.variant, set.machineNumber);
+        if (byKey.has(key) || !set.equipmentId) continue;
+        byKey.set(key, {
+          key,
+          equipmentId: set.equipmentId,
+          alias: set.equipmentLabel ?? null,
+          station: set.station,
+          variant: set.variant,
+          machineNumber: set.machineNumber,
+          name:
+            set.equipmentLabel ??
+            `${variantName(set.station, set.variant)}${set.machineNumber ? ` #${set.machineNumber}` : ''}`,
+          seat: '',
+          adjustments: '',
+          stepLb: null,
+          stackPinsLb: [],
+        });
+      }
+    }
     const setupOps = outbox
       .filter((op) => op.kind === 'setup' && op.status !== 'saved')
       .sort((a, b) => a.createdAt - b.createdAt);
@@ -569,7 +639,7 @@ export default function Tracker({
       });
     }
     return [...byKey.values()];
-  }, [snap.setups, outbox]);
+  }, [snap.setups, outbox, snapshotMatchesDraft, record?.draft]);
 
   const displayNow = useMemo(() => new Date(nowMs || snap.now), [nowMs, snap.now]);
   const summary = useMemo(
@@ -1445,12 +1515,19 @@ export default function Tracker({
       setConflict(false);
       setNowMs(Date.now());
       await refreshOutbox();
-      if (op.status === 'saved') setNotice(t('status.saved'));
-      else {
+      if (op.status === 'saved') {
+        markMachineJustSaved('lift');
+        setNotice(t('status.saved'));
+      } else {
         // The queued/syncing banner above shows the distinct outbox state.
         setNotice(null);
         void runFlush();
       }
+      // Phase 5 consolidation: finishing online returns to the single Today
+      // agenda (which shows confirmed vs pending finish and receipt recovery).
+      // When offline, keep the already-loaded local shell so the queued copy
+      // stays visible; the generic offline page is not loaded over a live draft.
+      if (typeof navigator === 'undefined' || navigator.onLine) router.replace('/');
     } catch (err) {
       handleStoreError(err);
     } finally {
@@ -1584,9 +1661,10 @@ export default function Tracker({
   const currentEquipmentLabel = currentIdentityUnknown
     ? null
     : (currentSetup?.alias ?? currentSetup?.name ?? null);
-  const currentPrevious = activeDraft
-    ? previousFor(snap.previous, currentStation, currentVariant, currentMachineNumber)
-    : null;
+  const currentPrevious =
+    activeDraft && snapshotMatchesDraft
+      ? previousFor(snap.previous, currentStation, currentVariant, currentMachineNumber)
+      : null;
   const currentPhotoUrl = activeDraft
     ? (photoUrls[photoKey(userId, currentStation, currentVariant, currentMachineNumber)] ?? null)
     : null;

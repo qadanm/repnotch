@@ -92,7 +92,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
     ? selectedKey
     : (groups[0]?.key ?? '');
   const chosen = groups.find((group) => group.key === chosenKey) ?? null;
-  const points = chosen?.points ?? [];
+  const points = useMemo(() => chosen?.points ?? [], [chosen]);
   const pointsNewest = useMemo(() => [...points].sort((a, b) => b.at - a.at), [points]);
 
   const dateShort = useMemo(

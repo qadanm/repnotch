@@ -242,7 +242,7 @@ export function StationCard({
           </div>
           <button
             type="button"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            className="inline-flex min-h-11 max-w-full shrink-0 items-center justify-center whitespace-normal break-words rounded-xl border border-border px-4 text-center text-sm font-semibold hover:bg-secondary disabled:opacity-50"
             onClick={onOpenDetails}
             disabled={disabled}
           >
@@ -252,7 +252,7 @@ export function StationCard({
         {stationSets.length === 0 && onUseUnknown && !unknown ? (
           <button
             type="button"
-            className="justify-self-start text-xs font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+            className="max-w-full justify-self-start whitespace-normal break-words text-left text-xs font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
             onClick={onUseUnknown}
             disabled={disabled}
           >
