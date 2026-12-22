@@ -1,42 +1,44 @@
 // PWA via @ducanh2912/next-pwa (the maintained successor to next-pwa, which
-// did not support Next 15). Same NetworkFirst/CacheFirst strategy as before;
-// the workbox-level options (runtimeCaching, buildExcludes, skipWaiting) now
-// live under workboxOptions.
-const { isCacheablePage, PUBLIC_PRECACHE_EXCLUDES } = require('./lib/pwa-runtime-caching.cjs');
+// did not support Next 15). Phase 5 privacy policy: authenticated HTML, RSC
+// and API responses are never stored in CacheStorage. Only public static
+// assets are runtime-cached; generic offline navigation fallback is provided
+// by worker/index.js using the public /offline.html shell.
+const {
+  isApiRequest,
+  isStaticPublicAsset,
+  PUBLIC_PRECACHE_EXCLUDES,
+} = require('./lib/pwa-runtime-caching.cjs');
 const withPWA = require('@ducanh2912/next-pwa').default({
   dest: 'public',
   register: true,
   // Disabled in dev to avoid aggressive caching during hot-reload.
   disable: process.env.NODE_ENV === 'development',
+  // Do not precache the authenticated start URL, swap its HTML dynamically or
+  // cache any front-end navigation. Those were the Phase 4 shared HTML leak
+  // surfaces.
+  cacheStartUrl: false,
+  dynamicStartUrl: false,
+  cacheOnFrontEndNav: false,
+  aggressiveFrontEndNavCaching: false,
+  reloadOnOnline: false,
   // Retired upstream exercise frames (public/exercise-media) are never
   // precached or runtime-cached; the app renders setup notes instead.
   publicExcludes: PUBLIC_PRECACHE_EXCLUDES,
   workboxOptions: {
     skipWaiting: true,
     clientsClaim: true,
+    cleanupOutdatedCaches: true,
     // Do not pre-cache API routes: too volatile and auth-dependent.
     exclude: [/middleware-manifest\.json$/, /app-build-manifest\.json$/],
     runtimeCaching: [
+      // Authenticated API/RSC and private downloads are network-only.
       {
-        // App pages: NetworkFirst, fall back to cache when offline.
-        // Not the login and signup pages (lib/pwa-runtime-caching.cjs).
-        urlPattern: isCacheablePage,
-        handler: 'NetworkFirst',
-        options: {
-          cacheName: 'pages',
-          networkTimeoutSeconds: 4,
-          expiration: { maxEntries: 50, maxAgeSeconds: 7 * 24 * 60 * 60 },
-        },
+        urlPattern: isApiRequest,
+        handler: 'NetworkOnly',
       },
-      // Phase 4: /api/* is network-only. Authenticated API responses (native
-      // pairing/receipts/recovery, machines snapshots, history) must never sit
-      // in CacheStorage where another account on the same origin could read
-      // them. Offline shell continuity comes from the page cache + IndexedDB.
+      // Public versioned static assets only: CacheFirst (long-lived).
       {
-        // Static assets: CacheFirst (long-lived).
-        urlPattern: ({ url }) =>
-          url.pathname.startsWith('/_next/static/') ||
-          /\.(?:png|svg|webp|ico|woff2?)$/.test(url.pathname),
+        urlPattern: isStaticPublicAsset,
         handler: 'CacheFirst',
         options: {
           cacheName: 'static-assets',

@@ -86,7 +86,13 @@ export async function loadMachineProgress(
   const [sets, walkSets] = await Promise.all([
     db.set.findMany({
       where: {
-        session: { userId, finishedAt: { not: null } },
+        session: {
+          userId,
+          finishedAt: { not: null },
+          // Progress is scoped to the selected gym's verified sessions. Sets
+          // from another gym are never relabeled as unknown here.
+          ...(activeGym ? { gymId: activeGym.id } : { id: { in: [] } }),
+        },
         exercise: { category: { not: 'CARDIO' } },
       },
       orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],

@@ -54,11 +54,19 @@ struct MoreView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        if let summary = model.inactiveSummary, model.credential == nil {
+                            Text("Inactive local queue: \(model.queue.count) event(s) · \(summary)")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Text("Inactive data stays bound to its original verified origin/account and is never uploaded to another pairing. Clear it explicitly from Connection; prepare a private export first if recovery may matter.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                         Button("Prepare raw local export") {
                             exportURL = model.exportCurrentPartition()
                         }
                         .buttonStyle(.bordered)
-                        .disabled(model.credential == nil)
+                        .disabled(!model.canExportLocalData)
                         if let exportURL {
                             ShareLink(item: exportURL) {
                                 Label("Share private export", systemImage: "square.and.arrow.up")
@@ -111,16 +119,27 @@ struct MoreView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         if let snapshot = watchBridge.activeSnapshot {
-                            Text("Active projection: \(snapshot.station) · \(snapshot.done)/\(snapshot.total)")
+                            let nowMs = Date().timeIntervalSince1970 * 1000
+                            let expired = snapshot.expiresAt <= nowMs
+                            Text(expired
+                                 ? "Expired projection: \(snapshot.station) · \(snapshot.done)/\(snapshot.total) — open Repnotch on your phone"
+                                 : "Active projection: \(snapshot.station) · \(snapshot.done)/\(snapshot.total)")
                                 .font(.footnote.monospacedDigit())
+                            Text("Lease generation \(snapshot.generation) · seq \(snapshot.seq) · last updated \(Date(timeIntervalSince1970: snapshot.sentAt / 1000).formatted(date: .omitted, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else if let fence = watchBridge.lastKnownFence, fence.generation >= 1 {
+                            Text("Lease generation \(fence.generation) · \(fence.reason ?? (fence.active ? "active" : "inactive"))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        if watchBridge.activeSnapshot != nil {
+                        if watchBridge.activeSnapshot != nil || (watchBridge.lastKnownFence?.active ?? false) {
                             Button("Stop mirroring", role: .destructive) {
                                 Task { await watchBridge.stopMirroring() }
                             }
                             .buttonStyle(.bordered)
                         }
-                        Text("Read-only mirror of the active web opt-in session. The Watch never holds the bearer token and has no logging button. Foreground polling only; no background or always-live guarantee.")
+                        Text("Read-only mirror of the active web opt-in session. The Watch never holds the bearer token and has no logging button. Foreground polling only; no background or always-live guarantee. A stopped or expired lease requires an explicit new start on the phone; the Watch keeps a generation-fenced clear tombstone across restarts.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -129,7 +148,7 @@ struct MoreView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Privacy and data")
                             .font(.headline)
-                        Text("• The credential (token plus origin, server instance, account binding, device ID and epoch) is stored in Keychain (when unlocked, this device only) and never logged or included in Repnotch backups.\n• Each verified binding has its own checksummed, file-protected manifest excluded from device backups. A corrupt or unsupported file is never treated as empty and blocks scanning/upload until exported or repaired.\n• Only events you explicitly preview and confirm leave the phone, with no redirects or cookies.\n• Disconnect revokes the token on the host when online and clears this queue, preview and anchors. Records already imported stay in your Repnotch history.\n• Imported review items are resolved by the signed-in owner in Repnotch → Settings → Imports to review; nothing merges or deletes automatically.")
+                        Text("• The credential (token plus origin, server instance, account binding, device ID and epoch) is stored in Keychain (when unlocked, this device only) and never logged or included in Repnotch backups.\n• Each verified binding has its own checksummed, file-protected manifest excluded from device backups. A corrupt or unsupported file is never treated as empty and blocks scanning/upload until exported or repaired.\n• Only events you explicitly preview and confirm leave the phone, with no redirects or cookies.\n• Disconnect revokes the token on the host when online and keeps this device's queue, preview and Health anchors inactive in their original verified partition. Nothing is cleared or uploaded automatically; use the separate Clear action (with item count and confirmation) or prepare a raw export first. Records already imported stay in your Repnotch history.\n• Imported review items are resolved by the signed-in owner in Repnotch → Settings → Imports to review; nothing merges or deletes automatically.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

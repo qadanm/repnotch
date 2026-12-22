@@ -80,6 +80,9 @@ model User {
   // Phase 5 monotonic owner context generation. Backup restore increments this
   // and fences stale offline operations and cached identity handshakes.
   ownerGeneration  Int                @default(1)
+  // Durable monotonic high-water generation for read-only Watch mirror leases
+  // across device rotation, revocation and backup restore.
+  watchMirrorGeneration Int           @default(0)
   restoredAt       DateTime?
 }
 
@@ -976,6 +979,7 @@ model NativeWatchMirror {
   // stoppedAt is null and not expired, and the durable monotonic fence.
   mirrorId    String?       @unique
   generation  Int           @default(0)
+  ownerGeneration Int       @default(1)
   payloadHash String?
   stoppedAt   DateTime?
   sessionId   String

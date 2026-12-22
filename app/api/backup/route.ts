@@ -16,7 +16,7 @@ import {
   EffortScale,
 } from '@/lib/prisma-client';
 import { db } from '@/lib/db';
-import { ApiError, handleApiError, parseJsonBody, requireApiUserId } from '@/lib/api';
+import { ApiError, handleApiError, readJsonWithCap, requireApiUserId } from '@/lib/api';
 import { MAX_EXERCISE_BLOCK } from '@/lib/exercise-blocks';
 import {
   AVG_HR_MAX,
@@ -641,6 +641,21 @@ const nativeBackupSchema = z.object({
         state: z.string().min(1).max(40),
         revision: z.number().int().min(1).max(100000),
         payload: nativePayloadSchema,
+        payloadSessionRefs: z
+          .object({
+            existingSessionId: z.number().int().min(0).nullable().optional(),
+            linkedSessionId: z.number().int().min(0).nullable().optional(),
+          })
+          .strict()
+          .optional(),
+        payloadBodyweightRefs: z
+          .object({
+            existingEntryId: z.number().int().min(0).nullable().optional(),
+            existingBodyweightEntryId: z.number().int().min(0).nullable().optional(),
+            linkedBodyweightEntryId: z.number().int().min(0).nullable().optional(),
+          })
+          .strict()
+          .optional(),
         eventAt: dateString.nullable().optional(),
         resolution: z.string().max(80).nullable().optional(),
         resolutionNote: z.string().max(500).nullable().optional(),
@@ -1042,16 +1057,22 @@ const importBodySchema = z.object({
 export async function POST(req: Request) {
   try {
     const userId = await requireApiUserId();
-    const { payload } = await parseJsonBody(req, importBodySchema, {
-      maxBytes: MAX_BACKUP_BYTES,
-    });
-    const forbiddenKey = findForbiddenBackupKey(payload);
+    // Scan the raw JSON tree for forbidden credentials/ephemeral keys BEFORE
+    // schema parsing strips unknown object keys, then validate the schema from
+    // the same capped body.
+    const rawBody = await readJsonWithCap(req, MAX_BACKUP_BYTES);
+    const forbiddenKey = findForbiddenBackupKey(rawBody);
     if (forbiddenKey) {
       throw new ApiError(
         400,
         'This backup contains credentials or ephemeral secrets and cannot be restored.',
       );
     }
+    const parsedBackup = importBodySchema.safeParse(rawBody);
+    if (!parsedBackup.success) {
+      throw new ApiError(400, parsedBackup.error.issues[0]?.message ?? 'Invalid data');
+    }
+    const payload = parsedBackup.data.payload;
     const nativePayload = payload.native as NativeBackup | undefined;
     if (nativePayload) {
       try {
@@ -1119,6 +1140,21 @@ export async function POST(req: Request) {
     await db.$transaction(
       async (tx) => {
         await lockMachineUser(tx, userId);
+        // Fence every pre-restore Watch lease: the owner-wide generation
+        // high-water survives, devices/mirrors are replaced revoked, and old
+        // Watch generations can never collide with a future lease.
+        const mirrorMax = await tx.nativeWatchMirror.aggregate({
+          where: { userId },
+          _max: { generation: true },
+        });
+        const preRestoreUser = await tx.user.findUnique({
+          where: { id: userId },
+          select: { watchMirrorGeneration: true },
+        });
+        const nextMirrorHighWater = Math.max(
+          preRestoreUser?.watchMirrorGeneration ?? 0,
+          mirrorMax._max.generation ?? 0,
+        );
         // 1. Purge the user's existing data. Order matters where there is no
         //    cascade: sets before sessions and exercises, goals before
         //    exercises. Native provenance is removed before its linked
@@ -1650,6 +1686,28 @@ export async function POST(req: Request) {
             sampleMap.set(s.portableId, created.id);
           }
           for (const r of nativePayload.reviews) {
+            // Relink typed session/bodyweight references inside review payloads
+            // to the restored rows so an open overlap/conflict review still
+            // resolves against the right replacement, never a vanished ID.
+            const restoredPayload: Record<string, unknown> | null = r.payload
+              ? { ...r.payload }
+              : null;
+            if (restoredPayload) {
+              for (const [key, index] of Object.entries(r.payloadSessionRefs ?? {})) {
+                if (index === null || index === undefined) {
+                  restoredPayload[key] = null;
+                } else {
+                  restoredPayload[key] = restoredSessionIds[index] ?? null;
+                }
+              }
+              for (const [key, index] of Object.entries(r.payloadBodyweightRefs ?? {})) {
+                if (index === null || index === undefined) {
+                  restoredPayload[key] = null;
+                } else {
+                  restoredPayload[key] = restoredBodyweightIds[index] ?? null;
+                }
+              }
+            }
             const created = await tx.nativeHealthReview.create({
               data: {
                 userId,
@@ -1664,7 +1722,7 @@ export async function POST(req: Request) {
                 reason: r.reason,
                 state: r.state,
                 revision: r.revision,
-                payload: (r.payload ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+                payload: (restoredPayload ?? Prisma.JsonNull) as Prisma.InputJsonValue,
                 eventAt: r.eventAt ? new Date(r.eventAt) : null,
                 resolution: r.resolution ?? null,
                 resolutionNote: r.resolutionNote ?? null,
@@ -1703,7 +1761,11 @@ export async function POST(req: Request) {
         // and offline outbox operations carrying old generations are fenced.
         await tx.user.update({
           where: { id: userId },
-          data: { ownerGeneration: { increment: 1 }, restoredAt: new Date() },
+          data: {
+            ownerGeneration: { increment: 1 },
+            restoredAt: new Date(),
+            watchMirrorGeneration: nextMirrorHighWater,
+          },
         });
 
         const readinessRows = (payload.readinessCheckins ?? []).map((r) => ({

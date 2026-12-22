@@ -38,6 +38,9 @@ export function findForbiddenBackupKey(value: unknown, path = '$'): string | nul
   return null;
 }
 
+// Prisma rows are structurally dynamic here; the exported interfaces below
+// are the portable contract and are validated at restore.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
 export interface NativeBackupDevice {
@@ -96,6 +99,15 @@ export interface NativeBackupReview {
   state: string;
   revision: number;
   payload: Record<string, unknown> | null;
+  payloadSessionRefs?: {
+    existingSessionId?: number | null;
+    linkedSessionId?: number | null;
+  };
+  payloadBodyweightRefs?: {
+    existingEntryId?: number | null;
+    existingBodyweightEntryId?: number | null;
+    linkedBodyweightEntryId?: number | null;
+  };
   eventAt: string | null;
   resolution: string | null;
   resolutionNote: string | null;
@@ -137,6 +149,25 @@ export function buildNativeBackup(input: {
   );
   const devicePortable = new Map(input.devices.map((row) => [row.id as string, row.id as string]));
   const samplePortable = new Map(input.samples.map((row) => [row.id as string, row.id as string]));
+  const sessionRefValue = (payload: Row | null, key: string): number | null | undefined => {
+    if (!payload || !(key in payload)) return undefined;
+    const raw = payload[key];
+    if (typeof raw !== 'string') return null;
+    return input.sessionIndexById.has(raw) ? input.sessionIndexById.get(raw)! : null;
+  };
+  const bodyweightRefValue = (payload: Row | null, key: string): number | null | undefined => {
+    if (!payload || !(key in payload)) return undefined;
+    const raw = payload[key];
+    if (typeof raw !== 'string') return null;
+    return input.bodyweightIndexById.has(raw) ? input.bodyweightIndexById.get(raw)! : null;
+  };
+  const compactRefs = (values: Record<string, number | null | undefined>) => {
+    const result: Record<string, number | null> = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (value !== undefined) result[key] = value;
+    }
+    return Object.keys(result).length > 0 ? result : undefined;
+  };
 
   return {
     binding: input.binding,
@@ -185,30 +216,42 @@ export function buildNativeBackup(input: {
       provenance: s.provenance ?? null,
       createdAt: (s.createdAt as Date).toISOString(),
     })),
-    reviews: input.reviews.map((r) => ({
-      portableId: r.id,
-      instanceId: r.instanceId,
-      sampleKey: r.sampleKey ?? null,
-      samplePortableId: r.sampleId ?? null,
-      receiptPortableId: r.receiptId ?? null,
-      devicePortableId: r.deviceId ?? null,
-      kind: r.kind,
-      reason: r.reason,
-      state: r.state,
-      revision: r.revision,
-      payload: r.payload ?? null,
-      eventAt: r.eventAt ? (r.eventAt as Date).toISOString() : null,
-      resolution: r.resolution ?? null,
-      resolutionNote: r.resolutionNote ?? null,
-      resolutionIdempotencyKey: r.resolutionIdempotencyKey ?? null,
-      linkedSessionIndex: sessionRef(r.linkedSessionId),
-      linkedBodyweightIndex: bodyweightRef(r.linkedBodyweightEntryId),
-      provenance: r.provenance ?? null,
-      sourceOperationId: r.sourceOperationId ?? null,
-      createdAt: (r.createdAt as Date).toISOString(),
-      updatedAt: (r.updatedAt as Date).toISOString(),
-      resolvedAt: r.resolvedAt ? (r.resolvedAt as Date).toISOString() : null,
-    })),
+    reviews: input.reviews.map((r) => {
+      const payload = (r.payload as Row | null) ?? null;
+      return {
+        portableId: r.id,
+        instanceId: r.instanceId,
+        sampleKey: r.sampleKey ?? null,
+        samplePortableId: r.sampleId ?? null,
+        receiptPortableId: r.receiptId ?? null,
+        devicePortableId: r.deviceId ?? null,
+        kind: r.kind,
+        reason: r.reason,
+        state: r.state,
+        revision: r.revision,
+        payload,
+        payloadSessionRefs: compactRefs({
+          existingSessionId: sessionRefValue(payload, 'existingSessionId'),
+          linkedSessionId: sessionRefValue(payload, 'linkedSessionId'),
+        }),
+        payloadBodyweightRefs: compactRefs({
+          existingEntryId: bodyweightRefValue(payload, 'existingEntryId'),
+          existingBodyweightEntryId: bodyweightRefValue(payload, 'existingBodyweightEntryId'),
+          linkedBodyweightEntryId: bodyweightRefValue(payload, 'linkedBodyweightEntryId'),
+        }),
+        eventAt: r.eventAt ? (r.eventAt as Date).toISOString() : null,
+        resolution: r.resolution ?? null,
+        resolutionNote: r.resolutionNote ?? null,
+        resolutionIdempotencyKey: r.resolutionIdempotencyKey ?? null,
+        linkedSessionIndex: sessionRef(r.linkedSessionId),
+        linkedBodyweightIndex: bodyweightRef(r.linkedBodyweightEntryId),
+        provenance: r.provenance ?? null,
+        sourceOperationId: r.sourceOperationId ?? null,
+        createdAt: (r.createdAt as Date).toISOString(),
+        updatedAt: (r.updatedAt as Date).toISOString(),
+        resolvedAt: r.resolvedAt ? (r.resolvedAt as Date).toISOString() : null,
+      };
+    }),
   };
 }
 
@@ -236,20 +279,51 @@ export function validateNativeBackup(
       throw new Error(code);
     }
   };
+  const deviceSourceIds = new Set<string>();
+  for (const d of native.devices) {
+    if (deviceSourceIds.has(d.sourceId)) throw new Error('DUPLICATE_ID');
+    deviceSourceIds.add(d.sourceId);
+  }
+  const receiptKeys = new Set<string>();
   for (const r of native.receipts) {
     if (!r.devicePortableId || !devices.has(r.devicePortableId)) throw new Error('INVALID_LINK');
+    if (r.reviewPortableId && !reviews.has(r.reviewPortableId)) throw new Error('INVALID_LINK');
+    const receiptKey = `${r.devicePortableId}\u0000${r.operationId}\u0000${r.kind}`;
+    if (receiptKeys.has(receiptKey)) throw new Error('DUPLICATE_ID');
+    receiptKeys.add(receiptKey);
     checkIndex(r.sessionIndex, counts.sessions, 'INVALID_LINK');
     checkIndex(r.bodyweightIndex, counts.bodyweights, 'INVALID_LINK');
   }
+  const sampleKeys = new Set<string>();
   for (const s of native.samples) {
     if (s.receiptPortableId && !receipts.has(s.receiptPortableId)) throw new Error('INVALID_LINK');
+    const sampleKey = `${s.instanceId}\u0000${s.sampleKey}`;
+    if (sampleKeys.has(sampleKey)) throw new Error('DUPLICATE_ID');
+    sampleKeys.add(sampleKey);
     checkIndex(s.sessionIndex, counts.sessions, 'INVALID_LINK');
     checkIndex(s.bodyweightIndex, counts.bodyweights, 'INVALID_LINK');
   }
+  const reviewReceiptReasons = new Set<string>();
+  const sourceOperationIds = new Set<string>();
   for (const r of native.reviews) {
     if (r.samplePortableId && !samples.has(r.samplePortableId)) throw new Error('INVALID_LINK');
     if (r.receiptPortableId && !receipts.has(r.receiptPortableId)) throw new Error('INVALID_LINK');
     if (r.devicePortableId && !devices.has(r.devicePortableId)) throw new Error('INVALID_LINK');
+    if (r.receiptPortableId) {
+      const key = `${r.receiptPortableId}\u0000${r.reason}`;
+      if (reviewReceiptReasons.has(key)) throw new Error('DUPLICATE_ID');
+      reviewReceiptReasons.add(key);
+    }
+    if (r.sourceOperationId) {
+      if (sourceOperationIds.has(r.sourceOperationId)) throw new Error('DUPLICATE_ID');
+      sourceOperationIds.add(r.sourceOperationId);
+    }
+    for (const index of Object.values(r.payloadSessionRefs ?? {})) {
+      checkIndex(index, counts.sessions, 'INVALID_LINK');
+    }
+    for (const index of Object.values(r.payloadBodyweightRefs ?? {})) {
+      checkIndex(index, counts.bodyweights, 'INVALID_LINK');
+    }
     checkIndex(r.linkedSessionIndex, counts.sessions, 'INVALID_LINK');
     checkIndex(r.linkedBodyweightIndex, counts.bodyweights, 'INVALID_LINK');
   }

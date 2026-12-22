@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { signSession, SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from '@/lib/auth';
+import { LOGOUT_PENDING_COOKIE } from '@/lib/auth-constants';
 import { rateLimit, clientIp } from '@/lib/rate-limit';
 import { ApiError, readJsonWithCap, SMALL_JSON_BODY_MAX_BYTES } from '@/lib/api';
 
@@ -32,19 +32,29 @@ export async function POST(req: Request) {
 
     // Message intentionally identical for an unknown user and a wrong password
     // (avoids email enumeration, even though we only have 1 user).
-    const invalid = NextResponse.json(
-      { error: 'Invalid credentials.' },
-      { status: 401 },
-    );
+    const invalid = NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
 
     if (!user) return invalid;
     const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return invalid;
 
     const token = await signSession({ userId: user.id, email: user.email });
-    (await cookies()).set(SESSION_COOKIE, token, SESSION_COOKIE_OPTIONS);
-
-    return NextResponse.json({ ok: true });
+    // A failed offline sign-out leaves the pending marker. A successful fresh
+    // login/registration replaces the session and clears that marker in the
+    // same response, so it can never re-log-out the newly signed-in account.
+    const response = NextResponse.json(
+      { ok: true },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    );
+    response.cookies.set(SESSION_COOKIE, token, SESSION_COOKIE_OPTIONS);
+    response.cookies.set(LOGOUT_PENDING_COOKIE, '', {
+      httpOnly: false,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+      secure: SESSION_COOKIE_OPTIONS.secure,
+    });
+    return response;
   } catch (err) {
     if (err instanceof ApiError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

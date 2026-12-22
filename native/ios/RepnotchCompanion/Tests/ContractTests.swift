@@ -339,38 +339,58 @@ final class ContractTests: XCTestCase {
 
     func testSharedWatchMirrorContract() throws {
         let now = 1_000_000.0
-        let snapshot = WatchMirrorSnapshot(
-            v: 1,
-            sessionId: "session-1",
-            epoch: 2,
-            seq: 4,
-            sentAt: now,
-            expiresAt: now + 60_000,
-            mode: "rest",
-            done: 1,
-            total: 16,
-            station: "Leg press",
-            restEndsAt: now + 30_000
-        )
+        func snap(
+            generation: Int = 1,
+            mirrorId: String = "wm_lease_1",
+            sessionId: String = "session-1",
+            epoch: Int = 2,
+            seq: Int = 4,
+            sentAt: Double? = nil,
+            expiresAt: Double? = nil,
+            mode: String = "rest",
+            station: String = "Leg press",
+            restEndsAt: Double? = 30_000
+        ) -> WatchMirrorSnapshot {
+            WatchMirrorSnapshot(
+                v: 1,
+                generation: generation,
+                mirrorId: mirrorId,
+                sessionId: sessionId,
+                epoch: epoch,
+                seq: seq,
+                sentAt: sentAt ?? now,
+                expiresAt: expiresAt ?? now + 60_000,
+                mode: mode,
+                done: 1,
+                total: 16,
+                station: station,
+                restEndsAt: restEndsAt.map { now + $0 }
+            )
+        }
+        let snapshot = snap()
         XCTAssertTrue(snapshot.isValid)
         XCTAssertEqual(watchMirrorState(snapshot, nowMs: now + 5000), WatchMirrorDisplayState(kind: .rest, remainingMs: 25_000))
         XCTAssertEqual(watchMirrorState(snapshot, nowMs: now + 31000), WatchMirrorDisplayState(kind: .rest, remainingMs: 0))
         XCTAssertEqual(watchMirrorState(snapshot, nowMs: now + 60_000), WatchMirrorDisplayState(kind: .stale, remainingMs: nil))
 
-        // Old seq/epoch, wrong session, expired, or future clock cannot overwrite.
+        // Old seq, wrong mirrorId, lower generation, expired, or future clock cannot overwrite.
         let rejected: [WatchMirrorSnapshot] = [
-            WatchMirrorSnapshot(v: 1, sessionId: "session-1", epoch: 2, seq: 3, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 1, total: 16, station: "Leg press", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "session-1", epoch: 1, seq: 9, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 1, total: 16, station: "Leg press", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "other", epoch: 2, seq: 9, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 1, total: 16, station: "Leg press", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "session-1", epoch: 2, seq: 9, sentAt: now, expiresAt: now - 1, mode: "station", done: 1, total: 16, station: "Leg press", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "session-1", epoch: 2, seq: 9, sentAt: now + 31_000, expiresAt: now + 60_000, mode: "station", done: 1, total: 16, station: "Leg press", restEndsAt: nil),
+            snap(seq: 3),
+            snap(seq: 4),
+            snap(mirrorId: "wm_other", seq: 9),
+            snap(generation: 0, seq: 9),
+            snap(expiresAt: now - 1, seq: 9),
+            snap(sentAt: now + 31_000, seq: 9),
         ]
         for next in rejected {
-            XCTAssertEqual(acceptWatchMirror(current: snapshot, next: next, sessionId: "session-1", epoch: 2, nowMs: now), snapshot)
+            XCTAssertEqual(acceptWatchMirror(current: snapshot, next: next, nowMs: now), snapshot)
         }
-        // Newer valid accepted; ended resets display to idle.
-        let ended = WatchMirrorSnapshot(v: 1, sessionId: "session-1", epoch: 2, seq: 5, sentAt: now, expiresAt: now + 60_000, mode: "ended", done: 4, total: 16, station: "Chest press", restEndsAt: nil)
-        XCTAssertEqual(acceptWatchMirror(current: snapshot, next: ended, sessionId: "session-1", epoch: 2, nowMs: now), ended)
+        // Newer valid seq accepted; newer generation wins and ended resets display to idle.
+        let nextSeq = snap(seq: 5, mode: "station", station: "Chest press", restEndsAt: nil)
+        XCTAssertEqual(acceptWatchMirror(current: snapshot, next: nextSeq, nowMs: now), nextSeq)
+        let ended = snap(generation: 2, mirrorId: "wm_lease_2", seq: 1, mode: "ended", station: "Chest press", restEndsAt: nil)
+        XCTAssertEqual(acceptWatchMirror(current: snapshot, next: ended, nowMs: now), ended)
+        XCTAssertEqual(acceptWatchMirror(current: ended, next: snapshot, nowMs: now), ended)
         XCTAssertEqual(watchMirrorState(ended, nowMs: now).kind, .idle)
         XCTAssertEqual(watchMirrorState(nil, nowMs: now).kind, .idle)
 
@@ -378,13 +398,108 @@ final class ContractTests: XCTestCase {
         let data = try XCTUnwrap(encodeWatchMirror(snapshot))
         XCTAssertEqual(decodeWatchMirror(data), snapshot)
         for bad in [
-            WatchMirrorSnapshot(v: 1, sessionId: "s", epoch: 1, seq: 1, sentAt: now, expiresAt: now + 120_001, mode: "station", done: 0, total: 16, station: "x", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "s", epoch: 1, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 0, total: 17, station: "x", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "s", epoch: 1, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "logging", done: 0, total: 16, station: "x", restEndsAt: nil),
-            WatchMirrorSnapshot(v: 1, sessionId: "s", epoch: 0, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 0, total: 16, station: "x", restEndsAt: nil),
+            snap(generation: 0),
+            snap(mirrorId: ""),
+            snap(seq: 0),
+            snap(expiresAt: now + 120_001),
+            WatchMirrorSnapshot(v: 1, generation: 1, mirrorId: "wm", sessionId: "s", epoch: 1, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 0, total: 17, station: "x", restEndsAt: nil),
+            WatchMirrorSnapshot(v: 1, generation: 1, mirrorId: "wm", sessionId: "s", epoch: 1, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "logging", done: 0, total: 16, station: "x", restEndsAt: nil),
+            WatchMirrorSnapshot(v: 1, generation: 1, mirrorId: "wm", sessionId: "s", epoch: 0, seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "station", done: 0, total: 16, station: "x", restEndsAt: nil),
         ] {
             XCTAssertFalse(bad.isValid)
         }
+    }
+
+    func testWatchMirrorOrderedReceiverPersistsTombstonesAndFencesOldClears() throws {
+        let now = 1_000_000.0
+        let first = WatchMirrorSnapshot(
+            v: 1, generation: 1, mirrorId: "wm_1", sessionId: "session-1", epoch: 1,
+            seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "station",
+            done: 2, total: 16, station: "Leg press", restEndsAt: nil
+        )
+        var state = WatchMirrorReceiverState()
+
+        // Initial snapshot accepted; old seq / different mirrorId rejected.
+        var result = applyWatchMirrorMessage(state, message: .snapshot(first), nowMs: now)
+        XCTAssertTrue(result.accepted)
+        state = result.state
+        XCTAssertEqual(state.snapshot, first)
+        result = applyWatchMirrorMessage(state, message: .snapshot(first), nowMs: now)
+        XCTAssertFalse(result.accepted)
+        XCTAssertEqual(result.state, state)
+
+        // Generation-fenced clear persists and cannot be revived by same-generation data.
+        result = applyWatchMirrorMessage(state, message: .clear(generation: 1, mirrorId: "wm_1"), nowMs: now)
+        XCTAssertTrue(result.accepted)
+        state = result.state
+        XCTAssertTrue(state.clear)
+        XCTAssertNil(state.snapshot)
+        result = applyWatchMirrorMessage(state, message: .clear(generation: 1, mirrorId: "wm_1"), nowMs: now)
+        XCTAssertTrue(result.accepted)
+        XCTAssertEqual(result.state, state)
+        result = applyWatchMirrorMessage(state, message: .snapshot(first), nowMs: now)
+        XCTAssertFalse(result.accepted)
+        XCTAssertNil(result.state.snapshot)
+
+        // Tombstone survives an encode/decode restart.
+        let persisted = try XCTUnwrap(encodeWatchMirrorReceiverState(state))
+        let restored = try XCTUnwrap(decodeWatchMirrorReceiverState(persisted))
+        XCTAssertEqual(restored, state)
+        XCTAssertTrue(restored.clear)
+
+        // Newer generation snapshot resets seq and tombstone.
+        let second = WatchMirrorSnapshot(
+            v: 1, generation: 2, mirrorId: "wm_2", sessionId: "session-2", epoch: 1,
+            seq: 1, sentAt: now, expiresAt: now + 60_000, mode: "rest",
+            done: 1, total: 16, station: "Seated row", restEndsAt: now + 30_000
+        )
+        result = applyWatchMirrorMessage(restored, message: .snapshot(second), nowMs: now)
+        XCTAssertTrue(result.accepted)
+        state = result.state
+        XCTAssertEqual(state.snapshot, second)
+        XCTAssertFalse(state.clear)
+
+        // Delayed old clear and old snapshot cannot wipe the newer generation.
+        result = applyWatchMirrorMessage(state, message: .clear(generation: 1, mirrorId: "wm_1"), nowMs: now)
+        XCTAssertFalse(result.accepted)
+        XCTAssertEqual(result.state.snapshot, second)
+        result = applyWatchMirrorMessage(state, message: .snapshot(first), nowMs: now)
+        XCTAssertFalse(result.accepted)
+        XCTAssertEqual(result.state.snapshot, second)
+
+        // Wire message round-trip and integrity checks.
+        let message = WatchMirrorMessage.snapshot(second)
+        let encoded = try XCTUnwrap(encodeWatchMirrorMessage(message))
+        XCTAssertEqual(decodeWatchMirrorMessage(encoded), message)
+        XCTAssertTrue(WatchMirrorMessage.clear(generation: 2, mirrorId: "wm_2").isValid)
+        XCTAssertFalse(WatchMirrorMessage.clear(generation: 0, mirrorId: "wm_2").isValid)
+        XCTAssertFalse(WatchMirrorMessage.clear(generation: 2, mirrorId: "").isValid)
+        XCTAssertFalse(
+            WatchMirrorMessage(kind: "snapshot", snapshot: second, generation: 1, mirrorId: "wm_1").isValid
+        )
+
+        // Server projection JSON contract decodes (snapshot + fence + serverNow).
+        let serverJSON = """
+        {
+          "snapshot": {
+            "v": 1, "generation": 2, "mirrorId": "wm_2", "sessionId": "session-2",
+            "epoch": 1, "seq": 4, "sentAt": 1000000, "expiresAt": 1060000,
+            "mode": "station", "done": 2, "total": 16, "station": "Leg press",
+            "restEndsAt": null
+          },
+          "fence": {
+            "generation": 2, "mirrorId": "wm_2", "sessionId": "session-2",
+            "epoch": 1, "ownerGeneration": 1, "active": true,
+            "stoppedAt": null, "expiresAt": 1060000, "reason": null
+          },
+          "serverNow": 1000000
+        }
+        """
+        let envelope = try JSONDecoder().decode(WatchMirrorProjectionEnvelope.self, from: Data(serverJSON.utf8))
+        XCTAssertTrue(envelope.fence.isValid)
+        XCTAssertEqual(envelope.snapshot?.seq, 4)
+        XCTAssertEqual(envelope.fence.generation, 2)
+        XCTAssertEqual(envelope.serverNow, 1_000_000)
     }
 
     func testExactReceiptGuardRequiresBindingOperationFingerprintAndDurableReview() throws {

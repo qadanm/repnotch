@@ -14,6 +14,25 @@ struct HealthImportView: View {
                             .companionCard()
                     }
 
+                    if let credential = model.credential {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(model.connectionState == .connected ? "Connection verified" : "Connection needs attention", systemImage: model.connectionState == .connected ? "checkmark.shield" : "exclamationmark.shield")
+                                .font(.headline)
+                            Text("\(model.queue.count) event(s) pending on this device · \(credential.binding.origin)")
+                                .font(.subheadline)
+                            if let last = model.lastReceipts.first {
+                                Text("Last confirmed receipt: \(last.kind) · \(last.status) · \(last.createdAt)")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text("No confirmed sync in this app session yet. Fetch a preview, confirm it, then sync the queue.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .companionCard()
+                    }
+
                     if let error = model.errorMessage, !error.isEmpty {
                         Text(error)
                             .font(.subheadline.weight(.semibold))

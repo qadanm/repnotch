@@ -40,9 +40,10 @@ enum CompanionError: LocalizedError, Equatable {
     }
 }
 
-struct PairingLink: Equatable {
+struct PairingLink: Equatable, Identifiable {
     let host: URL
     let challenge: String
+    var id: String { "\(host.absoluteString)|\(challenge)" }
 
     /// Parses `repnotch://pair?host=<https URL>&challenge=<one-time secret>`.
     static func parse(_ raw: String) -> PairingLink? {
@@ -408,8 +409,9 @@ struct CompanionClient {
         return envelope.receipt
     }
 
-    /// Fetch the sparse read-only watch projection for this paired device.
-    func watchProjection(credential: StoredCredential) async throws -> WatchMirrorSnapshot? {
+    /// Fetch the sparse read-only watch projection plus its durable generation
+    /// fence for this paired device.
+    func watchProjection(credential: StoredCredential) async throws -> WatchMirrorProjectionEnvelope {
         var request = URLRequest(
             url: try endpoint(host: credential.binding.origin, path: "api/native/watch/projection")
         )
@@ -421,14 +423,18 @@ struct CompanionClient {
         guard (200..<300).contains(http.statusCode) else {
             throw decodeServerError(data, status: http.statusCode)
         }
-        struct Envelope: Decodable { let snapshot: WatchMirrorSnapshot? }
-        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else {
+        guard let envelope = try? JSONDecoder().decode(WatchMirrorProjectionEnvelope.self, from: data),
+              envelope.fence.isValid,
+              envelope.snapshot == nil || envelope.snapshot?.isValid == true
+        else {
             throw CompanionError.invalidResponse
         }
-        return envelope.snapshot
+        return envelope
     }
 
-    func clearWatchProjection(credential: StoredCredential) async throws {
+    /// Explicit phone-side stop: persists the current lease tombstone and
+    /// returns its generation fence so the phone can forward an ordered clear.
+    func clearWatchProjection(credential: StoredCredential) async throws -> WatchMirrorProjectionEnvelope {
         var request = URLRequest(
             url: try endpoint(host: credential.binding.origin, path: "api/native/watch/projection")
         )
@@ -439,6 +445,12 @@ struct CompanionClient {
         guard (200..<300).contains(http.statusCode) else {
             throw decodeServerError(data, status: http.statusCode)
         }
+        guard let envelope = try? JSONDecoder().decode(WatchMirrorProjectionEnvelope.self, from: data),
+              envelope.fence.isValid
+        else {
+            throw CompanionError.invalidResponse
+        }
+        return envelope
     }
 
     func revokeSelf(credential: StoredCredential) async throws {

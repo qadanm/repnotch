@@ -8,6 +8,12 @@ import { DELETE as revokeDevice } from '@/app/api/native/devices/[id]/route';
 import { POST as postHealthEvent } from '@/app/api/native/health-events/route';
 import { GET as getNativeReceipt } from '@/app/api/native/receipts/[opId]/route';
 import { GET as getBackup } from '@/app/api/backup/route';
+import { POST as postMirror, DELETE as deleteMirror } from '@/app/api/native/watch/mirror/route';
+import {
+  GET as getProjection,
+  DELETE as deleteProjection,
+} from '@/app/api/native/watch/projection/route';
+import { DELETE as revokeSelf } from '@/app/api/native/device/route';
 
 vi.mock('@/lib/auth', () => ({ getCurrentUserId: vi.fn() }));
 const mockUser = vi.mocked(getCurrentUserId);
@@ -1218,70 +1224,262 @@ describe('native Health companion v2 integrity', () => {
 });
 
 describe('optional watch mirror projection', () => {
-  it('stores a sparse short-lived snapshot with monotonic session/epoch/seq and clears on disable/revoke/rotation', async () => {
-    const { POST: postMirror, DELETE: deleteMirror } =
-      await import('@/app/api/native/watch/mirror/route');
-    const { GET: getProjection, DELETE: deleteProjection } =
-      await import('@/app/api/native/watch/projection/route');
+  type Lease = {
+    generation: number;
+    mirrorId: string;
+    sessionId: string;
+    epoch: number;
+    ownerGeneration: number;
+    seq: number;
+    expiresAt: number;
+  };
+  type Fence = {
+    generation: number;
+    mirrorId: string | null;
+    sessionId: string | null;
+    epoch: number | null;
+    ownerGeneration: number | null;
+    active: boolean;
+    stoppedAt: number | null;
+    expiresAt: number | null;
+    reason: string | null;
+  };
+  type Snapshot = {
+    v: number;
+    generation: number;
+    mirrorId: string;
+    sessionId: string;
+    epoch: number;
+    seq: number;
+    sentAt: number;
+    expiresAt: number;
+    mode: string;
+    done: number;
+    total: number;
+    station: string;
+    restEndsAt: number | null;
+  };
+
+  const startMirror = async (
+    account: string,
+    deviceId: string,
+    sessionId: string = crypto.randomUUID(),
+    extra: Record<string, unknown> = {},
+  ) => {
+    mockUser.mockResolvedValue(account);
+    const res = await postMirror(
+      jsonRequest(
+        'http://localhost/api/native/watch/mirror',
+        { action: 'start', deviceId, sessionId, total: 16, ...extra },
+        { 'x-account': account },
+      ),
+    );
+    const json = (await res.json()) as { lease?: Lease; fence?: Fence; error?: string };
+    return { res, json, deviceId, lease: json.lease };
+  };
+
+  const publishMirror = async (
+    account: string,
+    lease: Lease & { deviceId: string },
+    overrides: Record<string, unknown> = {},
+  ) => {
+    mockUser.mockResolvedValue(account);
+    const res = await postMirror(
+      jsonRequest(
+        'http://localhost/api/native/watch/mirror',
+        {
+          action: 'publish',
+          deviceId: lease.deviceId,
+          mirrorId: lease.mirrorId,
+          generation: lease.generation,
+          sessionId: lease.sessionId,
+          epoch: lease.epoch,
+          seq: lease.seq + 1,
+          mode: 'station',
+          done: 2,
+          total: 16,
+          station: 'Leg press #2',
+          restEndsAt: null,
+          ...overrides,
+        },
+        { 'x-account': account },
+      ),
+    );
+    const json = (await res.json()) as {
+      snapshot?: Snapshot | null;
+      fence?: Fence;
+      duplicate?: boolean;
+      code?: string;
+      error?: string;
+    };
+    return { res, json };
+  };
+
+  const stopMirror = async (
+    account: string,
+    lease: Pick<Lease, 'mirrorId' | 'generation' | 'sessionId' | 'epoch'> & { deviceId: string },
+  ) => {
+    mockUser.mockResolvedValue(account);
+    const res = await postMirror(
+      jsonRequest(
+        'http://localhost/api/native/watch/mirror',
+        {
+          action: 'stop',
+          deviceId: lease.deviceId,
+          mirrorId: lease.mirrorId,
+          generation: lease.generation,
+          sessionId: lease.sessionId,
+          epoch: lease.epoch,
+        },
+        { 'x-account': account },
+      ),
+    );
+    const json = (await res.json()) as {
+      stopped?: boolean;
+      alreadyStopped?: boolean;
+      fence?: Fence;
+      code?: string;
+    };
+    return { res, json };
+  };
+
+  const readProjection = (token: string) =>
+    getProjection(
+      new Request('http://localhost/api/native/watch/projection', {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+    );
+
+  const withDevice = (lease: Lease, deviceId: string) => ({ ...lease, deviceId });
+
+  it('rejects legacy bodies, enforces active-workout/scope/lease validation and returns a sparse private projection', async () => {
     const userId = await makeUser(`native-watch-${Date.now()}@test.dev`);
     const otherUser = await makeUser(`native-watch-other-${Date.now()}@test.dev`);
     const grant = await pairV2(userId);
     const otherGrant = await pairV2(otherUser);
     const deviceId = grant.device.id;
+    const sessionId = crypto.randomUUID();
 
-    const setMirror = (account: string, body: Record<string, unknown>) => {
-      mockUser.mockResolvedValue(account);
-      return postMirror(
-        new Request('http://localhost/api/native/watch/mirror', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-account': account,
-            authorization: `Bearer ${grant.token}`,
-          },
-          body: JSON.stringify(body),
+    // Legacy Phase 4 publish and disable bodies are rejected with an upgrade
+    // message instead of allocating a lease or mutating state.
+    mockUser.mockResolvedValue(userId);
+    for (const legacy of [
+      {
+        deviceId,
+        sessionId: 'opaque-session-1',
+        epoch: 1,
+        seq: 1,
+        mode: 'station',
+        done: 2,
+        total: 16,
+        station: 'Leg press #2',
+        restEndsAt: null,
+      },
+      { deviceId, disabled: true },
+    ]) {
+      const legacyRes = await postMirror(
+        jsonRequest('http://localhost/api/native/watch/mirror', legacy, {
+          'x-account': userId,
         }),
       );
-    };
-    const readProjection = (token: string) =>
-      getProjection(
-        new Request('http://localhost/api/native/watch/projection', {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      );
+      expect(legacyRes.status).toBe(409);
+      await expect(legacyRes.json()).resolves.toMatchObject({ upgradeRequired: true });
+      expect(legacyRes.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect(await db.nativeWatchMirror.count({ where: { userId } })).toBe(0);
 
-    // Base projection: sparse, no token/weight/reps/health fields, 60s TTL.
-    const base = {
-      deviceId,
-      sessionId: 'opaque-session-1',
+    // Cookie auth + account header guard; invalid session UUID and foreign
+    // device are rejected without creating a row.
+    const wrongHeader = await postMirror(
+      jsonRequest(
+        'http://localhost/api/native/watch/mirror',
+        { action: 'start', deviceId, sessionId },
+        { 'x-account': 'someone-else' },
+      ),
+    );
+    expect(wrongHeader.status).toBe(403);
+    expect((await startMirror(userId, deviceId, 'not-a-uuid')).res.status).toBe(400);
+    expect((await startMirror(userId, crypto.randomUUID(), sessionId)).res.status).toBe(404);
+
+    // A finished Machine Day session (same owner import key) cannot be mirrored.
+    await db.session.create({
+      data: {
+        userId,
+        importKey: `machines:${sessionId}`,
+        freestyle: true,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+      },
+    });
+    expect((await startMirror(userId, deviceId, sessionId)).res.status).toBe(409);
+    expect(await db.nativeWatchMirror.count({ where: { userId } })).toBe(0);
+
+    // Scope is required to start mirroring.
+    await db.nativeDevice.update({ where: { id: deviceId }, data: { scopes: ['health:import'] } });
+    expect((await startMirror(userId, deviceId)).res.status).toBe(403);
+    await db.nativeDevice.update({
+      where: { id: deviceId },
+      data: { scopes: ['health:import', 'health:receipt:read'] },
+    });
+
+    const started = await startMirror(userId, deviceId);
+    expect(started.res.status).toBe(200);
+    expect(started.res.headers.get('cache-control')).toBe('private, no-store');
+    expect(started.lease).toMatchObject({
+      generation: 1,
+      sessionId: expect.any(String),
       epoch: 1,
-      seq: 1,
-      mode: 'station',
-      done: 2,
-      total: 16,
-      station: 'Leg press #2',
-      restEndsAt: null,
-    };
-    const first = await setMirror(userId, base);
-    expect(first.status).toBe(200);
-    const firstJson = (await first.json()) as {
-      snapshot: {
-        v: number;
-        sessionId: string;
-        epoch: number;
-        seq: number;
-        sentAt: number;
-        expiresAt: number;
-        mode: string;
-        done: number;
-        total: number;
-        station: string;
-        restEndsAt: number | null;
-      };
-    };
-    expect(firstJson.snapshot).toMatchObject({
+      ownerGeneration: 1,
+      seq: 0,
+    });
+    expect(started.lease?.mirrorId).toMatch(/^wm_/);
+    expect(started.json.fence?.active).toBe(false);
+    expect(started.json.fence?.reason).toBe('unpublished');
+    const lease = withDevice(started.lease!, deviceId);
+
+    // Before publish the projection is empty even though a lease exists.
+    const before = await readProjection(grant.token);
+    expect(before.status).toBe(200);
+    expect(before.headers.get('cache-control')).toBe('private, no-store');
+    await expect(before.json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 1, active: false, reason: 'unpublished' },
+    });
+
+    // Invalid fields never advance the lease sequence.
+    const now = Date.now();
+    for (const bad of [
+      { total: 17 },
+      { done: 17 },
+      { station: 'x'.repeat(121) },
+      { mode: 'logging' },
+      { seq: 0 },
+      { epoch: 0 },
+      { generation: 0 },
+      { mirrorId: 'wm_wrong' },
+      { sessionId: crypto.randomUUID() },
+      { mode: 'rest', restEndsAt: null },
+      { mode: 'station', restEndsAt: now + 10_000 },
+      { mode: 'rest', restEndsAt: now + 3_600_000 },
+    ]) {
+      const invalid = await publishMirror(userId, lease, bad);
+      expect([400, 409]).toContain(invalid.res.status);
+      if (bad.mirrorId || bad.sessionId) {
+        expect(invalid.res.status).toBe(409);
+      } else {
+        expect(invalid.res.status).toBe(400);
+      }
+    }
+    const rowBefore = await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId } });
+    expect(rowBefore.seq).toBe(0);
+
+    const first = await publishMirror(userId, lease);
+    expect(first.res.status).toBe(200);
+    expect(first.json.snapshot).toMatchObject({
       v: 1,
-      sessionId: 'opaque-session-1',
+      generation: 1,
+      mirrorId: lease.mirrorId,
+      sessionId: lease.sessionId,
       epoch: 1,
       seq: 1,
       mode: 'station',
@@ -1290,141 +1488,345 @@ describe('optional watch mirror projection', () => {
       station: 'Leg press #2',
       restEndsAt: null,
     });
-    expect(firstJson.snapshot.expiresAt - firstJson.snapshot.sentAt).toBe(60_000);
-    const rawText = JSON.stringify(firstJson.snapshot);
-    expect(rawText).not.toContain('lb');
-    expect(rawText).not.toContain('reps');
-    expect(rawText).not.toContain('token');
-    expect(rawText).not.toContain('kg');
+    expect(first.json.snapshot!.expiresAt - first.json.snapshot!.sentAt).toBe(60_000);
+    const rawText = JSON.stringify(first.json);
+    for (const forbidden of [
+      'token',
+      'weight',
+      'reps',
+      'healthSample',
+      'bodyMass',
+      '"lb"',
+      '"kg"',
+    ]) {
+      expect(rawText).not.toContain(forbidden);
+    }
 
-    // Device reads its own projection with bearer token; cookies never work.
+    // Bearer-only projection, exact active lease, sparse payload, no cookie
+    // fallback and no cross-account projection.
     const read = await readProjection(grant.token);
     expect(read.status).toBe(200);
-    await expect(read.json()).resolves.toMatchObject({ snapshot: firstJson.snapshot });
-    const cookieOnly = await getProjection(
-      new Request('http://localhost/api/native/watch/projection'),
-    );
-    expect(cookieOnly.status).toBe(401);
-    const otherProjection = await readProjection(otherGrant.token);
-    await expect(otherProjection.json()).resolves.toEqual({ snapshot: null });
+    expect(read.headers.get('cache-control')).toBe('private, no-store');
+    const readJson = (await read.json()) as {
+      snapshot: Snapshot;
+      fence: Fence;
+      serverNow: number;
+    };
+    expect(readJson.snapshot).toEqual(first.json.snapshot);
+    expect(readJson.fence).toMatchObject({
+      generation: 1,
+      mirrorId: lease.mirrorId,
+      active: true,
+      stoppedAt: null,
+      reason: null,
+    });
+    expect(Number.isFinite(readJson.serverNow)).toBe(true);
+    expect(
+      (await getProjection(new Request('http://localhost/api/native/watch/projection'))).status,
+    ).toBe(401);
+    expect((await readProjection(otherGrant.token)).status).toBe(200);
+    await expect((await readProjection(otherGrant.token)).json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 0, active: false },
+    });
 
-    // Rest snapshot with absolute deadline is accepted.
-    const rest = await setMirror(userId, {
-      ...base,
+    // Scope is rechecked transactionally at projection read time.
+    await db.nativeDevice.update({ where: { id: deviceId }, data: { scopes: ['health:import'] } });
+    expect((await readProjection(grant.token)).status).toBe(403);
+    await db.nativeDevice.update({
+      where: { id: deviceId },
+      data: { scopes: ['health:import', 'health:receipt:read'] },
+    });
+    expect((await readProjection(grant.token)).status).toBe(200);
+  });
+
+  it('enforces strict sequence order, exact duplicate idempotency, rest clock bounds and no resurrection after expiry/stop', async () => {
+    const userId = await makeUser(`native-watch-order-${Date.now()}@test.dev`);
+    const grant = await pairV2(userId);
+    const deviceId = grant.device.id;
+    const started = await startMirror(userId, deviceId);
+    const lease = withDevice(started.lease!, deviceId);
+
+    const first = await publishMirror(userId, lease, { seq: 1 });
+    expect(first.res.status).toBe(200);
+    // Exact retry at the same seq + payload is idempotent and does not renew TTL.
+    const leaseWithSeq1 = { ...lease, seq: 1 };
+    const duplicate = await publishMirror(userId, leaseWithSeq1, { seq: 1 });
+    expect(duplicate.res.status).toBe(200);
+    expect(duplicate.json.duplicate).toBe(true);
+    expect(duplicate.json.snapshot?.expiresAt).toBe(first.json.snapshot!.expiresAt);
+    // Same seq with different payload is a conflict and leaves seq 1.
+    const conflicting = await publishMirror(userId, leaseWithSeq1, { seq: 1, done: 3 });
+    expect(conflicting.res.status).toBe(409);
+    expect(conflicting.json.code).toBe('staleSequence');
+    expect(conflicting.json.snapshot?.seq).toBe(1);
+    expect((await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId } })).seq).toBe(1);
+
+    // Out-of-order lower seq is rejected.
+    const lower = await publishMirror(userId, lease, { seq: 1, mode: 'station', done: 9 });
+    expect(lower.res.status).toBe(409);
+    // Rest snapshot requires an absolute deadline in the bounded server window.
+    const restDeadline = Date.now() + 30_000;
+    const rest = await publishMirror(userId, leaseWithSeq1, {
       seq: 2,
       mode: 'rest',
       done: 4,
-      restEndsAt: Date.now() + 30_000,
+      restEndsAt: restDeadline,
     });
-    expect(rest.status).toBe(200);
-    const restJson = (await rest.json()) as { snapshot: { mode: string; restEndsAt: number } };
-    expect(restJson.snapshot.mode).toBe('rest');
-    expect(typeof restJson.snapshot.restEndsAt).toBe('number');
-
-    // Older sequence/epoch in the same session is rejected and leaves latest.
-    const staleSeq = await setMirror(userId, { ...base, seq: 1 });
-    expect(staleSeq.status).toBe(409);
-    const staleEpoch = await setMirror(userId, { ...base, epoch: 0, seq: 99 });
-    expect(staleEpoch.status).toBe(400);
-    const lowerEpoch = await setMirror(userId, { ...base, epoch: 1, seq: 1 });
-    expect(lowerEpoch.status).toBe(409);
-    const latest = await readProjection(grant.token);
-    const latestJson = (await latest.json()) as { snapshot: { seq: number; mode: string } };
-    expect(latestJson.snapshot).toMatchObject({ seq: 2, mode: 'rest' });
-
-    // New session resets sequence; a newer epoch in same session is accepted.
-    const newSession = await setMirror(userId, {
-      ...base,
-      sessionId: 'opaque-session-2',
-      epoch: 1,
-      seq: 1,
-      mode: 'review',
-      done: 16,
+    expect(rest.res.status).toBe(200);
+    expect(rest.json.snapshot).toMatchObject({ seq: 2, mode: 'rest', restEndsAt: restDeadline });
+    const leaseWithSeq2 = { ...lease, seq: 2 };
+    const restRetry = await publishMirror(userId, leaseWithSeq2, {
+      seq: 2,
+      mode: 'rest',
+      done: 4,
+      restEndsAt: restDeadline,
     });
-    expect(newSession.status).toBe(200);
-    const epoch2 = await setMirror(userId, {
-      ...base,
-      sessionId: 'opaque-session-2',
-      epoch: 2,
-      seq: 0,
-      mode: 'station',
+    expect(restRetry.res.status).toBe(200);
+    expect(restRetry.json.duplicate).toBe(true);
+    const restConflict = await publishMirror(userId, leaseWithSeq2, {
+      seq: 2,
+      mode: 'rest',
+      done: 5,
+      restEndsAt: restDeadline,
     });
-    expect(epoch2.status).toBe(200);
+    expect(restConflict.res.status).toBe(409);
 
-    // Shape validation and ownership.
-    for (const bad of [
-      { ...base, total: 17 },
-      { ...base, done: 17 },
-      { ...base, station: 'x'.repeat(121) },
-      { ...base, mode: 'logging' },
-      { ...base, sessionId: 'opaque-session-3', mode: 'rest', restEndsAt: null },
-    ]) {
-      const res = await setMirror(userId, bad);
-      expect([400, 200]).toContain(res.status);
-      if (bad.restEndsAt === null && bad.mode === 'rest') expect(res.status).toBe(200);
-    }
-    const invalidTotal = await setMirror(userId, { ...base, sessionId: 's3', seq: 1, total: 17 });
-    expect(invalidTotal.status).toBe(400);
-    const foreign = await setMirror(otherUser, { ...base, sessionId: 's4', seq: 1 });
-    expect([404]).toContain(foreign.status);
-    const wrongHeader = await postMirror(
-      new Request('http://localhost/api/native/watch/mirror', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-account': 'someone-else' },
-        body: JSON.stringify(base),
-      }),
-    );
-    expect(wrongHeader.status).toBe(403);
+    // Advance again then force server-clock expiry; neither projection nor
+    // publish can revive an expired lease.
+    const third = await publishMirror(userId, leaseWithSeq2, { seq: 3, done: 5 });
+    expect(third.res.status).toBe(200);
+    await db.nativeWatchMirror.update({
+      where: { deviceId },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const expiredRead = await readProjection(grant.token);
+    expect(expiredRead.status).toBe(200);
+    await expect(expiredRead.json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 1, active: false, reason: 'expired' },
+    });
+    const leaseWithSeq3 = { ...lease, seq: 3 };
+    const afterExpiry = await publishMirror(userId, leaseWithSeq3, { seq: 4, done: 6 });
+    expect(afterExpiry.res.status).toBe(409);
+    expect(afterExpiry.json.code).toBe('staleLease');
+    expect((await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId } })).seq).toBe(3);
 
-    // Explicit disable clears immediately for browser and device.
-    const disabled = await setMirror(userId, { deviceId, disabled: true });
-    expect(disabled.status).toBe(200);
-    await expect(disabled.json()).resolves.toEqual({ snapshot: null });
-    await expect((await readProjection(grant.token)).json()).resolves.toEqual({ snapshot: null });
+    // A new explicit start allocates the next generation and resets seq.
+    const restarted = await startMirror(userId, deviceId, crypto.randomUUID());
+    expect(restarted.res.status).toBe(200);
+    expect(restarted.lease?.generation).toBe(2);
+    expect(restarted.lease?.seq).toBe(0);
+    expect(restarted.lease?.mirrorId).not.toBe(lease.mirrorId);
+    const lease2 = withDevice(restarted.lease!, deviceId);
+    expect(
+      (await publishMirror(userId, lease2, { seq: 1, station: 'Chest press' })).res.status,
+    ).toBe(200);
+    // Old lease cannot publish or stop the new generation.
+    expect((await publishMirror(userId, leaseWithSeq3, { seq: 5 })).res.status).toBe(409);
+    const delayedStop = await stopMirror(userId, lease);
+    expect(delayedStop.res.status).toBe(409);
+    expect(delayedStop.json.code).toBe('staleLease');
+    expect(delayedStop.json.fence).toMatchObject({ generation: 2, active: true });
+    const current = await readProjection(grant.token);
+    await expect(current.json()).resolves.toMatchObject({
+      snapshot: { generation: 2, station: 'Chest press' },
+      fence: { generation: 2, active: true },
+    });
+  });
 
-    // Device-initiated stop clears too.
-    expect((await setMirror(userId, { ...base, sessionId: 's5', seq: 1 })).status).toBe(200);
-    const stopped = await deleteProjection(
+  it('persists exact stop tombstones idempotently and keeps generation monotonic across devices', async () => {
+    const userId = await makeUser(`native-watch-fence-${Date.now()}@test.dev`);
+    const grantA = await pairV2(userId);
+    const grantB = await pairV2(userId);
+    const deviceA = grantA.device.id;
+    const deviceB = grantB.device.id;
+
+    const a1 = await startMirror(userId, deviceA, crypto.randomUUID());
+    const leaseA1 = withDevice(a1.lease!, deviceA);
+    expect((await publishMirror(userId, leaseA1, { seq: 1 })).res.status).toBe(200);
+    const stopped = await stopMirror(userId, leaseA1);
+    expect(stopped.res.status).toBe(200);
+    expect(stopped.json.stopped).toBe(true);
+    expect(stopped.json.alreadyStopped).toBe(false);
+    expect(stopped.json.fence).toMatchObject({
+      generation: 1,
+      mirrorId: leaseA1.mirrorId,
+      active: false,
+      reason: 'stopped',
+    });
+    expect(typeof stopped.json.fence?.stoppedAt).toBe('number');
+    // Exact repeat is idempotent, and the row/fence is never deleted.
+    const repeat = await stopMirror(userId, leaseA1);
+    expect(repeat.res.status).toBe(200);
+    expect(repeat.json.alreadyStopped).toBe(true);
+    const row = await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId: deviceA } });
+    expect(row.generation).toBe(1);
+    expect(row.stoppedAt).not.toBeNull();
+    // Stopped lease cannot be revived by publish and projection reports clear.
+    expect((await publishMirror(userId, { ...leaseA1, seq: 1 }, { seq: 2 })).res.status).toBe(409);
+    const afterStop = await readProjection(grantA.token);
+    await expect(afterStop.json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 1, mirrorId: leaseA1.mirrorId, active: false, reason: 'stopped' },
+    });
+
+    // Starting a new lease on this device increments generation; the older
+    // lease's delayed stop still cannot clear it.
+    const a2 = await startMirror(userId, deviceA, crypto.randomUUID());
+    expect(a2.lease?.generation).toBe(2);
+    const leaseA2 = withDevice(a2.lease!, deviceA);
+    expect((await publishMirror(userId, leaseA2, { seq: 1 })).res.status).toBe(200);
+    expect((await stopMirror(userId, leaseA1)).res.status).toBe(409);
+
+    // Generation is monotonic owner-wide, including a different paired device.
+    const b1 = await startMirror(userId, deviceB, crypto.randomUUID());
+    expect(b1.lease?.generation).toBe(3);
+    const leaseB1 = withDevice(b1.lease!, deviceB);
+    expect(
+      (await publishMirror(userId, leaseB1, { seq: 1, station: 'Seated row' })).res.status,
+    ).toBe(200);
+    // Each device reads only its own projection; a lease from one device cannot
+    // be published against another device id.
+    const readA = (await (await readProjection(grantA.token)).json()) as { snapshot: Snapshot };
+    const readB = (await (await readProjection(grantB.token)).json()) as { snapshot: Snapshot };
+    expect(readA.snapshot.generation).toBe(2);
+    expect(readB.snapshot.generation).toBe(3);
+    expect(readB.snapshot.station).toBe('Seated row');
+    const cross = await publishMirror(userId, { ...leaseB1, deviceId: deviceA }, { seq: 2 });
+    expect(cross.res.status).toBe(409);
+    // Phone-initiated projection DELETE persists the current tombstone.
+    const phoneStop = await deleteProjection(
       new Request('http://localhost/api/native/watch/projection', {
         method: 'DELETE',
-        headers: { authorization: `Bearer ${grant.token}` },
+        headers: { authorization: `Bearer ${grantB.token}` },
       }),
     );
-    expect(stopped.status).toBe(200);
-    await expect((await readProjection(grant.token)).json()).resolves.toEqual({ snapshot: null });
+    expect(phoneStop.status).toBe(200);
+    expect(phoneStop.headers.get('cache-control')).toBe('private, no-store');
+    const phoneStopJson = (await phoneStop.json()) as { stopped: boolean; fence: Fence };
+    expect(phoneStopJson.stopped).toBe(true);
+    expect(phoneStopJson.fence).toMatchObject({ generation: 3, active: false, reason: 'stopped' });
+    expect(
+      (await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId: deviceB } })).stoppedAt,
+    ).not.toBeNull();
+    // A stopped lease cannot be published, and a new start gets generation 4.
+    expect((await publishMirror(userId, leaseB1, { seq: 2 })).res.status).toBe(409);
+    const b2 = await startMirror(userId, deviceB, crypto.randomUUID());
+    expect(b2.lease?.generation).toBe(4);
+  });
 
-    // Revocation clears and blocks projection access.
-    expect((await setMirror(userId, { ...base, sessionId: 's6', seq: 1 })).status).toBe(200);
+  it('fences rotation, revocation, owner-generation changes and browser/device stops without deleting the fence', async () => {
+    const userId = await makeUser(`native-watch-revoke-${Date.now()}@test.dev`);
+    const sourceId = crypto.randomUUID();
+    const grant = await pairV2(userId, { sourceId });
+    const deviceA = grant.device.id;
+    const first = await startMirror(userId, deviceA);
+    const lease1 = withDevice(first.lease!, deviceA);
+    expect((await publishMirror(userId, lease1, { seq: 1 })).res.status).toBe(200);
+
+    // Owner-context generation (backup restore) fences an otherwise live lease.
+    await db.user.update({ where: { id: userId }, data: { ownerGeneration: 2 } });
+    const fencedRead = await readProjection(grant.token);
+    await expect(fencedRead.json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 1, active: false, reason: 'fenced' },
+    });
+    const fencedPublish = await publishMirror(userId, lease1, { seq: 2 });
+    expect(fencedPublish.res.status).toBe(409);
+    expect(fencedPublish.json.code).toBe('staleLease');
+    // A new explicit start captures the new owner generation.
+    const next = await startMirror(userId, deviceA, crypto.randomUUID());
+    expect(next.lease?.generation).toBe(2);
+    expect(next.lease?.ownerGeneration).toBe(2);
+    const lease2 = withDevice(next.lease!, deviceA);
+    expect((await publishMirror(userId, lease2, { seq: 1 })).res.status).toBe(200);
+
+    // Re-pairing the same source rotates token + device epoch and stops the
+    // lease under the same lock; the row/fence remains.
+    const rotated = await pairV2(userId, { sourceId });
+    expect(rotated.device.id).toBe(deviceA);
+    expect(rotated.binding.epoch).toBe(2);
+    const rotatedRow = await db.nativeWatchMirror.findUniqueOrThrow({
+      where: { deviceId: deviceA },
+    });
+    expect(rotatedRow.generation).toBe(2);
+    expect(rotatedRow.stoppedAt).not.toBeNull();
+    expect((await readProjection(grant.token)).status).toBe(401);
+    const oldPublish = await publishMirror(userId, lease2, { seq: 2 });
+    expect([401, 404, 409]).toContain(oldPublish.res.status);
+    const rotatedRead = await readProjection(rotated.token);
+    await expect(rotatedRead.json()).resolves.toMatchObject({
+      snapshot: null,
+      fence: { generation: 2, active: false, reason: 'stopped', epoch: 1 },
+    });
+    const afterRotate = await startMirror(userId, deviceA, crypto.randomUUID());
+    expect(afterRotate.lease?.generation).toBe(3);
+    expect(afterRotate.lease?.epoch).toBe(2);
+    const lease3 = withDevice(afterRotate.lease!, deviceA);
+    expect((await publishMirror(userId, lease3, { seq: 1 })).res.status).toBe(200);
+
+    // Browser owner DELETE stops the current lease persistently.
+    mockUser.mockResolvedValue(userId);
+    const browserStop = await deleteMirror(
+      new Request(
+        `http://localhost/api/native/watch/mirror?deviceId=${encodeURIComponent(deviceA)}`,
+        {
+          method: 'DELETE',
+          headers: { 'x-account': userId },
+        },
+      ),
+    );
+    expect(browserStop.status).toBe(200);
+    const browserJson = (await browserStop.json()) as { stopped: boolean; fence: Fence };
+    expect(browserJson.stopped).toBe(true);
+    expect(browserJson.fence).toMatchObject({ generation: 3, active: false, reason: 'stopped' });
+    expect(
+      (await db.nativeWatchMirror.findUniqueOrThrow({ where: { deviceId: deviceA } })).stoppedAt,
+    ).not.toBeNull();
+
+    // Device revocation by the owner stops and retains the fence; token fails.
+    const restart = await startMirror(userId, deviceA, crypto.randomUUID());
+    const lease4 = withDevice(restart.lease!, deviceA);
+    expect((await publishMirror(userId, lease4, { seq: 1 })).res.status).toBe(200);
     mockUser.mockResolvedValue(userId);
     const revoke = await revokeDevice(
-      new Request(`http://localhost/api/native/devices/${deviceId}`, {
+      new Request(`http://localhost/api/native/devices/${deviceA}`, {
         method: 'DELETE',
         headers: { 'x-account': userId },
       }),
-      { params: Promise.resolve({ id: deviceId }) },
+      { params: Promise.resolve({ id: deviceA }) },
     );
     expect(revoke.status).toBe(200);
-    expect(await db.nativeWatchMirror.count({ where: { deviceId } })).toBe(0);
-    expect((await readProjection(grant.token)).status).toBe(401);
+    const revokedRow = await db.nativeWatchMirror.findUniqueOrThrow({
+      where: { deviceId: deviceA },
+    });
+    expect(revokedRow.generation).toBe(4);
+    expect(revokedRow.stoppedAt).not.toBeNull();
+    expect((await readProjection(rotated.token)).status).toBe(401);
 
-    // Browser DELETE endpoint is owner-only.
-    const device2 = await pairV2(userId);
-    mockUser.mockResolvedValue(userId);
-    const ownerSet = await postMirror(
-      new Request('http://localhost/api/native/watch/mirror', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-account': userId },
-        body: JSON.stringify({ ...base, deviceId: device2.device.id, sessionId: 's7', seq: 1 }),
+    // A fresh paired device continues the owner-wide monotonic generation.
+    const grant2 = await pairV2(userId);
+    const fresh = await startMirror(userId, grant2.device.id, crypto.randomUUID());
+    expect(fresh.lease?.generation).toBe(5);
+    // Self-revoke (native Disconnect) fences the active lease and invalidates
+    // the bearer; the row survives as a tombstone.
+    expect(
+      (await publishMirror(userId, withDevice(fresh.lease!, grant2.device.id), { seq: 1 })).res
+        .status,
+    ).toBe(200);
+    const selfRevoke = await revokeSelf(
+      new Request('http://localhost/api/native/device', {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${grant2.token}` },
       }),
     );
-    expect(ownerSet.status).toBe(200);
-    const browserClear = await deleteMirror(
-      new Request(
-        `http://localhost/api/native/watch/mirror?deviceId=${encodeURIComponent(device2.device.id)}`,
-        { method: 'DELETE', headers: { 'x-account': userId } },
-      ),
-    );
-    expect(browserClear.status).toBe(200);
-    expect(await db.nativeWatchMirror.count({ where: { deviceId: device2.device.id } })).toBe(0);
+    expect(selfRevoke.status).toBe(200);
+    const selfRow = await db.nativeWatchMirror.findUniqueOrThrow({
+      where: { deviceId: grant2.device.id },
+    });
+    expect(selfRow.generation).toBe(5);
+    expect(selfRow.stoppedAt).not.toBeNull();
+    expect((await readProjection(grant2.token)).status).toBe(401);
   });
 });

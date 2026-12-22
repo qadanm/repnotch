@@ -31,8 +31,6 @@ import type { Prisma } from '@/prisma/generated/client';
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A walk overlapping an existing walking record by this margin is never merged
 // automatically; it becomes review-required instead.
-const OVERLAP_WINDOW_MS = 2 * 60 * 1000;
-const MAX_WALK_DURATION_MS = 1440 * 60 * 1000;
 
 const bodySchema = z.object({
   event: z.unknown(),
@@ -109,54 +107,6 @@ function respondExisting(
         }
       : {}),
   });
-}
-
-async function findWalkOverlap(
-  tx: Pick<typeof db, 'set'>,
-  userId: string,
-  startMs: number,
-  endMs: number,
-): Promise<{ sessionId: string; startAt: number; endAt: number } | null> {
-  // Indexed, bounded time-window query. Any walking set that can possibly
-  // overlap [startMs, endMs] must have completed no earlier than startMs minus
-  // its maximum duration (24h) and no later than endMs plus the overlap margin.
-  const rows = await tx.set.findMany({
-    where: {
-      session: { userId, finishedAt: { not: null } },
-      exercise: { name: 'Walking', category: 'CARDIO' },
-      // A walk overlapping [startMs, endMs] can end up to 24h after our end
-      // (if it started just before our end) or as early as 24h before our
-      // start; bound both directions so a later-committed, later-ending walk
-      // is never missed when the lock acquisition order varies.
-      completedAt: {
-        gte: new Date(startMs - MAX_WALK_DURATION_MS - OVERLAP_WINDOW_MS),
-        lte: new Date(endMs + MAX_WALK_DURATION_MS + OVERLAP_WINDOW_MS),
-      },
-    },
-    orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
-    take: 1000,
-    select: {
-      durationSec: true,
-      completedAt: true,
-      session: { select: { id: true, startedAt: true } },
-    },
-  });
-  const intervalOf = (row: (typeof rows)[number]) => {
-    const end = row.completedAt?.getTime() ?? row.session.startedAt.getTime();
-    const start =
-      typeof row.durationSec === 'number' && row.durationSec > 0
-        ? end - row.durationSec * 1000
-        : row.session.startedAt.getTime();
-    return { start, end };
-  };
-  rows.sort((a, b) => intervalOf(a).end - intervalOf(b).end);
-  for (const row of rows) {
-    const { start, end } = intervalOf(row);
-    if (start <= endMs + OVERLAP_WINDOW_MS && end >= startMs - OVERLAP_WINDOW_MS) {
-      return { sessionId: row.session.id, startAt: start, endAt: end };
-    }
-  }
-  return null;
 }
 
 function normalizeWalkDistance(value: unknown): number | null {

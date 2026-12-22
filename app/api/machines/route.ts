@@ -26,7 +26,6 @@ import {
   rirForStoredEffort,
   stations,
   validateLiftSets,
-  variantName,
   type LiftValidationCode,
   type NormalizedMachineInput,
   type StationId,
@@ -113,12 +112,6 @@ const input = z.discriminatedUnion('kind', [
 ]);
 
 type RawInput = z.infer<typeof input>;
-type RawLiftSet = RawInput extends { kind: 'lift'; sets: infer S }
-  ? S extends (infer T)[]
-    ? T
-    : never
-  : never;
-
 const LIFT_ERRORS: Record<LiftValidationCode, string> = {
   empty: 'Add at least one set.',
   'too-many': 'A workout can hold at most 16 sets.',
@@ -460,7 +453,7 @@ export async function POST(req: Request) {
 
         // ---------------------------------------------------------- lifts
         let gymId: string;
-        let validatedEquipment = new Map<string, ValidatedEquipment>();
+        const validatedEquipment = new Map<string, ValidatedEquipment>();
         if (data.version !== 2) {
           if (generation > 1) {
             throw new ApiError(

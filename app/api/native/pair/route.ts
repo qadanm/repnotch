@@ -19,6 +19,7 @@ import {
   normalizePairingCode,
   pairingBindingResponse,
 } from '@/lib/native/pairing';
+import { stopMirrorLease } from '@/lib/native/watch-mirror-server';
 
 const bodySchema = z
   .object({
@@ -115,7 +116,7 @@ export async function POST(req: Request) {
       let device;
       if (existing) {
         await tx.$queryRaw`SELECT id FROM "NativeDevice" WHERE id = ${existing.id} FOR UPDATE`;
-        await tx.nativeWatchMirror.deleteMany({ where: { deviceId: existing.id } });
+        await stopMirrorLease(tx, existing.id, now);
         device = await tx.nativeDevice.update({
           where: { id: existing.id },
           data: {

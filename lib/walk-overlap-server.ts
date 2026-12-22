@@ -29,12 +29,27 @@ export interface WalkOverlapRecord {
   startedAt: number;
   completedAt: number;
   localDate: string | null;
+  zone: string | null;
   precision: 'date-only' | 'interval';
   distanceM: number | null;
   durationSec: number | null;
 }
 
 const WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+function nearbyLocalDates(seeds: Array<string | null | undefined>): string[] {
+  const dates = new Set<string>();
+  for (const seed of seeds) {
+    if (!seed || !/^\d{4}-\d{2}-\d{2}$/.test(seed)) continue;
+    for (const delta of [-2, -1, 0, 1, 2]) {
+      const parsed = new Date(`${seed}T12:00:00Z`);
+      if (!Number.isFinite(parsed.getTime())) continue;
+      parsed.setUTCDate(parsed.getUTCDate() + delta);
+      dates.add(parsed.toISOString().slice(0, 10));
+    }
+  }
+  return [...dates];
+}
 
 // Shared server overlap policy for every manual/native/import path. Loads only
 // this owner's Walking sets in a bounded window around the incoming event,
@@ -49,6 +64,15 @@ export async function findWalkOverlap(
 ): Promise<WalkOverlapRecord | null> {
   const from = new Date(input.startedAt - WINDOW_MS);
   const to = new Date(input.completedAt + WINDOW_MS);
+  // Date-only walks carry their intended local day but their saved row may use
+  // the entry timestamp, not the historical interval. Include nearby calendar
+  // dates (UTC projection ±2 days) so a measured native/import walk still finds
+  // same-local-day date-only entries via the shared pure policy.
+  const localDates = nearbyLocalDates([
+    input.localDate,
+    new Date(input.startedAt).toISOString().slice(0, 10),
+    new Date(input.completedAt).toISOString().slice(0, 10),
+  ]);
   const rows = await tx.set.findMany({
     where: {
       session: { userId, finishedAt: { not: null } },
@@ -57,17 +81,7 @@ export async function findWalkOverlap(
         { completedAt: { gte: from, lte: to } },
         { session: { startedAt: { gte: from, lte: to } } },
         { session: { finishedAt: { gte: from, lte: to } } },
-        {
-          session: {
-            localDate: {
-              in: [
-                input.localDate ?? '',
-                addDays(input.localDate, -1),
-                addDays(input.localDate, 1),
-              ].filter(Boolean),
-            },
-          },
-        },
+        ...(localDates.length > 0 ? [{ session: { localDate: { in: localDates } } }] : []),
       ],
     },
     orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
@@ -106,6 +120,7 @@ export async function findWalkOverlap(
       startedAt: start,
       completedAt: end,
       localDate: row.session.localDate ?? null,
+      zone: row.session.timeZone ?? null,
       precision,
       distanceM: row.distanceM ?? null,
       durationSec: row.durationSec ?? null,
@@ -132,7 +147,7 @@ export async function findWalkOverlap(
         source: row.source,
         precision: row.precision,
         localDate: row.localDate,
-        zone: null,
+        zone: row.zone,
         startedAt: new Date(row.startedAt).toISOString(),
         completedAt: new Date(row.completedAt).toISOString(),
       },
@@ -140,12 +155,4 @@ export async function findWalkOverlap(
     if (match) return row;
   }
   return null;
-}
-
-function addDays(localDate: string | null | undefined, delta: number): string {
-  if (!localDate) return '';
-  const date = new Date(`${localDate}T12:00:00Z`);
-  if (!Number.isFinite(date.getTime())) return '';
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
 }

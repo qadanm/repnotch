@@ -221,6 +221,7 @@ export interface MachineEquipment {
   machineVariant: string | null;
   machineNumber: string | null;
   weightOptions: number[];
+  archivedAt: Date | null;
 }
 
 // One GymEquipment row is one physical machine in one gym, keyed by
@@ -247,6 +248,7 @@ export async function resolveMachineEquipment(
     machineVariant: true,
     machineNumber: true,
     weightOptions: true,
+    archivedAt: true,
   } as const;
 
   const link = async (equipmentId: string) => {
@@ -401,6 +403,7 @@ export async function loadMachineSnapshot(
   userId: string,
   now: number = Date.now(),
   reader: Reader = db,
+  requestedGymId?: string | null,
 ): Promise<MachineSnapshot> {
   const cutoff = new Date(now - WEEK_QUERY_DAYS * DAY_MS);
 
@@ -408,13 +411,48 @@ export async function loadMachineSnapshot(
     where: { id: userId },
     select: { activeGymId: true, ownerGeneration: true },
   });
-  const gyms = await reader.gym.findMany({
+  let gyms = await reader.gym.findMany({
     where: { userId },
     orderBy: { createdAt: 'asc' },
     take: 20,
     select: { id: true, name: true },
   });
-  const gym = gyms.find((g) => g.id === user?.activeGymId) ?? gyms[0] ?? null;
+  if (gyms.length === 0 && !requestedGymId) {
+    // A brand-new account has no gym yet. Create the default "My gym" once so
+    // Today can show/freeze a real gymId before the first write; concurrent
+    // first loads converge on the unique (userId, name) row.
+    try {
+      const created = await reader.gym.create({
+        data: { userId, name: DEFAULT_GYM_NAME },
+        select: { id: true, name: true },
+      });
+      await reader.user.update({
+        where: { id: userId },
+        data: { activeGymId: created.id },
+      });
+      gyms = [created];
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      gyms = await reader.gym.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        take: 20,
+        select: { id: true, name: true },
+      });
+      const fallback = gyms[0];
+      if (fallback) {
+        await reader.user.update({
+          where: { id: userId },
+          data: { activeGymId: fallback.id },
+        });
+      }
+    }
+  }
+  const gym =
+    (requestedGymId ? gyms.find((g) => g.id === requestedGymId) : undefined) ??
+    gyms.find((g) => g.id === user?.activeGymId) ??
+    gyms[0] ??
+    null;
 
   const [machineSessions, otherWalkSessions, setupRows, weights, waists] = await Promise.all([
     reader.session.findMany({
@@ -486,7 +524,7 @@ export async function loadMachineSnapshot(
     }),
     gym
       ? reader.gymEquipment.findMany({
-          where: { gymId: gym.id, machineKey: { not: null } },
+          where: { gymId: gym.id, machineKey: { not: null }, archivedAt: null },
           orderBy: { name: 'asc' },
           take: 200,
           select: {

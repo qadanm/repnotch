@@ -3,6 +3,7 @@ import { ApiError, handleApiError } from '@/lib/api';
 import { db } from '@/lib/db';
 import { lockMachineUser } from '@/lib/machines-server';
 import { requireNativeDevice } from '@/lib/native/pairing';
+import { stopMirrorLease } from '@/lib/native/watch-mirror-server';
 
 // DELETE /api/native/device
 // The paired companion can revoke its own token (e.g. Disconnect on the
@@ -26,9 +27,7 @@ export async function DELETE(req: Request) {
       ) {
         throw new ApiError(401, 'This paired device was revoked or rotated.');
       }
-      await tx.nativeWatchMirror.deleteMany({
-        where: { deviceId: device.id, userId: device.userId },
-      });
+      await stopMirrorLease(tx, device.id, new Date());
       await tx.nativeDevice.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
     });
     return NextResponse.json({ ok: true, revoked: true });

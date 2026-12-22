@@ -15,10 +15,12 @@ struct ConnectionView: View {
     @State private var hostInput = ""
     @State private var pairingLinkInput = ""
     @State private var codeInput = ""
-    @State private var deviceName = "My iPhone"
+    @State private var deviceName = "iPhone companion"
     @State private var bodyMassOptIn = false
     @State private var showScanner = false
     @State private var showDisconnectConfirm = false
+    @State private var showClearQueueConfirm = false
+    @State private var showClearInactiveConfirm = false
     @State private var exportURL: URL?
 
     var body: some View {
@@ -42,6 +44,9 @@ struct ConnectionView: View {
                     if model.hasCredential, let credential = model.credential {
                         connectedView(credential)
                     } else {
+                        if model.hasInactiveLocalData {
+                            inactiveSection
+                        }
                         pairingForm
                     }
                     if model.legacyInspection != .absent {
@@ -73,12 +78,40 @@ struct ConnectionView: View {
                 isPresented: $showDisconnectConfirm,
                 titleVisibility: .visible
             ) {
-                Button("Disconnect, revoke & clear this queue", role: .destructive) {
-                    Task { await model.disconnect() }
+                Button("Disconnect & revoke token", role: .destructive) {
+                    Task {
+                        await model.disconnect()
+                        exportURL = nil
+                    }
                 }
                 Button("Keep connected", role: .cancel) {}
             } message: {
-                Text("This asks your host to revoke the token when online, deletes the Keychain credential and clears this device's queue, preview and Health anchors. Records already imported stay in Repnotch history. Other local partitions are preserved but not attached to another pairing automatically.")
+                Text("This asks your host to revoke the token when online, deletes the Keychain credential and keeps this device's queued events, preview and Health anchors inactive in their original verified partition. Nothing is cleared or uploaded automatically. You can export or clear them separately. Records already imported stay in Repnotch history.")
+            }
+            .confirmationDialog(
+                "Clear local queue?",
+                isPresented: $showClearQueueConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Clear \(model.clearableLocalItemCount) queued item(s) and preview", role: .destructive) {
+                    model.clearLocalQueue()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently clears only this verified partition's unsent events and unconfirmed preview. The server token and Health sync anchors stay, and records already imported stay in Repnotch history.")
+            }
+            .confirmationDialog(
+                "Clear inactive local data?",
+                isPresented: $showClearInactiveConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Clear \(model.clearableLocalItemCount) queued item(s), preview and anchors", role: .destructive) {
+                    model.clearInactivePartition()
+                    exportURL = nil
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently clears the inactive partition's unsent events, unconfirmed preview and Health anchors on this device. Prepare a raw private export first if you may need recovery. Other verified partitions are untouched.")
             }
         }
     }
@@ -172,23 +205,61 @@ struct ConnectionView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(model.busy)
                 }
-                Button("Clear local queue", role: .destructive) {
-                    model.clearLocalQueue()
+                Button("Clear local queue…", role: .destructive) {
+                    showClearQueueConfirm = true
                 }
-                .disabled(model.queue.isEmpty || model.busy)
-                Text("Clearing removes only this partition's unsent local events and preview. The server token and imported records stay as they are.")
+                .disabled((model.queue.isEmpty && model.pendingPreview == nil) || model.busy)
+                Text("Clearing asks for confirmation and removes only this partition's unsent local events and preview. The server token, Health anchors and imported records stay as they are.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             .companionCard()
 
-            Button("Disconnect, revoke & clear this queue", role: .destructive) {
+            Button("Disconnect & revoke token", role: .destructive) {
                 showDisconnectConfirm = true
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .buttonStyle(.bordered)
             .disabled(model.busy)
         }
+    }
+
+    private var inactiveSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Inactive local data", systemImage: "tray.full")
+                .font(.headline)
+            if let summary = model.inactiveSummary {
+                Text(summary)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            Text("\(model.queue.count) queued item(s) saved on this device\(model.pendingPreview.map { " · \($0.events.count) event(s) in an unconfirmed preview" } ?? "").")
+                .font(.subheadline.weight(.semibold))
+            Text(model.storageStatusText)
+                .font(.footnote)
+                .foregroundStyle(model.storageBlocked ? Color.red : Color.secondary)
+            Text("This queue was bound to the verified origin, server instance, account and device above. It is never uploaded or attached to another pairing automatically. Pair the same verified account again to resume, or export a private recovery copy and clear it explicitly.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button("Prepare raw local export") {
+                exportURL = model.exportCurrentPartition()
+            }
+            .buttonStyle(.bordered)
+            if let exportURL {
+                ShareLink(item: exportURL) {
+                    Label("Share private export", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+            }
+            Button("Clear inactive local data…", role: .destructive) {
+                showClearInactiveConfirm = true
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.busy)
+        }
+        .companionCard()
     }
 
     private var pairingForm: some View {
@@ -238,7 +309,7 @@ struct ConnectionView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("code-field")
 
-                TextField("Device name", text: $deviceName)
+                TextField("Device label (default generic)", text: $deviceName)
                     .padding(12)
                     .background(Color(.tertiarySystemGroupedBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 10))

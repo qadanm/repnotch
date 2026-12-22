@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     const alias = raw.alias !== undefined ? normalizeAlias(raw.alias) : undefined;
     const machineNumber = normalizeMachineNumber(raw.machineNumber);
 
-    const setup = await db.$transaction(async (tx) => {
+    const saved = await db.$transaction(async (tx) => {
       await lockMachineUser(tx, userId);
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
@@ -153,9 +153,8 @@ export async function POST(req: Request) {
           if (collide) {
             throw new ApiError(409, 'Another machine already uses this station/variant/number.');
           }
-          const baseName = (
-            alias ?? `${raw.station === 'leg-press' ? 'Leg press' : raw.station}`
-          ).slice(0, 60);
+          const defaultName = `${variantName(raw.station, raw.variant)}${machineNumber ? ` #${machineNumber}` : ''}`;
+          const baseName = (alias ?? defaultName).slice(0, 60);
           const nameTaken = await tx.gymEquipment.findUnique({
             where: { gymId_name: { gymId: gym.id, name: baseName } },
             select: { id: true },
@@ -187,6 +186,9 @@ export async function POST(req: Request) {
           machineNumber,
           exercise.id,
         );
+        if (resolved.archivedAt) {
+          throw new ApiError(409, 'This machine is archived and cannot be edited for new use.');
+        }
         equipmentId = resolved.id;
       }
 
@@ -216,13 +218,15 @@ export async function POST(req: Request) {
       });
       const record = setupRecordFromEquipment(updated);
       if (!record) throw new ApiError(500, 'Could not save the machine setup.');
-      return { ...record, gymId: gym.id };
+      return { setup: { ...record, gymId: gym.id }, gym };
     });
 
-    const snapshot = await loadMachineSnapshot(userId);
+    // Return history for the setup's frozen/selected gym, not whatever gym is
+    // active for the next workout, so a background refresh never crosses gyms.
+    const snapshot = await loadMachineSnapshot(userId, Date.now(), db, saved.gym.id);
     const previous: PreviousResult | null =
-      snapshot.previous.find((item) => item.key === setup.key) ?? null;
-    return Response.json({ setup, previous, gym: snapshot.gym });
+      snapshot.previous.find((item) => item.key === saved.setup.key) ?? null;
+    return Response.json({ setup: saved.setup, previous, gym: snapshot.gym ?? saved.gym });
   } catch (err) {
     return handleApiError(err);
   }

@@ -25,6 +25,12 @@ enum HealthScanMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+private struct InactivePartitionRecord: Codable, Equatable {
+    let binding: VerifiedBinding
+    let accountLabel: String
+    let deviceName: String
+}
+
 @MainActor
 final class CompanionModel: ObservableObject {
     @Published var credential: StoredCredential?
@@ -42,8 +48,11 @@ final class CompanionModel: ObservableObject {
     @Published var legacyInspection: LegacyInspection = .absent
     @Published var quarantinedFiles: [URL] = []
     @Published var accountLabel = ""
+    @Published var inactiveSummary: String?
+    @Published var pendingPairingLink: PairingLink?
 
     private let localStore = LocalStore()
+    private let inactiveRecordKey = "repnotch.inactivePartitionRecord.v1"
     private let client = CompanionClient()
     private var partition: PartitionStore?
     private var generation = 0
@@ -73,6 +82,13 @@ final class CompanionModel: ObservableObject {
         case .failed(let reason): return "Local storage could not be opened (\(reason))."
         }
     }
+    var hasInactiveLocalData: Bool {
+        credential == nil && inactiveSummary != nil && partition != nil
+    }
+    var canExportLocalData: Bool { partition != nil }
+    var clearableLocalItemCount: Int {
+        queue.count + (pendingPreview?.events.count ?? 0)
+    }
     var connectionStatusText: String {
         switch connectionState {
         case .disconnected: return "Not paired"
@@ -96,12 +112,45 @@ final class CompanionModel: ObservableObject {
             openPartition(for: credential)
             connectionState = storageBlocked ? .storageBlocked : .offline
         } else {
+            restoreInactivePartition()
+            connectionState = .disconnected
+        }
+    }
+
+    private func restoreInactivePartition() {
+        guard let data = UserDefaults.standard.data(forKey: inactiveRecordKey),
+              let record = try? JSONDecoder().decode(InactivePartitionRecord.self, from: data)
+        else {
             partition = nil
             queue = []
             pendingPreview = nil
             storageStatus = .absent
-            connectionState = .disconnected
+            inactiveSummary = nil
+            return
         }
+        let store = localStore.partition(for: PartitionKey(record.binding))
+        partition = store
+        storageStatus = store.status
+        queue = store.status.isUsable ? store.state.events : []
+        pendingPreview = store.status.isUsable ? store.state.pendingPreview : nil
+        inactiveSummary = "\(record.binding.origin) · \(record.accountLabel) · device epoch \(record.binding.epoch)"
+    }
+
+    private func rememberInactivePartition(_ credential: StoredCredential) {
+        let record = InactivePartitionRecord(
+            binding: credential.binding,
+            accountLabel: credential.accountLabel,
+            deviceName: credential.deviceName
+        )
+        if let data = try? JSONEncoder().encode(record) {
+            UserDefaults.standard.set(data, forKey: inactiveRecordKey)
+        }
+        inactiveSummary = "\(credential.binding.origin) · \(credential.accountLabel) · device epoch \(credential.binding.epoch)"
+    }
+
+    private func forgetInactivePartition() {
+        UserDefaults.standard.removeObject(forKey: inactiveRecordKey)
+        inactiveSummary = nil
     }
 
     private func openPartition(for credential: StoredCredential) {
@@ -164,10 +213,25 @@ final class CompanionModel: ObservableObject {
     // MARK: Pairing
 
     func pair(
+        link: PairingLink,
+        deviceName: String,
+        bodyMassOptIn: Bool
+    ) async {
+        await pair(
+            hostInput: link.host.absoluteString,
+            linkOrCodeInput: "",
+            deviceName: deviceName,
+            bodyMassOptIn: bodyMassOptIn,
+            preconfirmedLink: link
+        )
+    }
+
+    func pair(
         hostInput: String,
         linkOrCodeInput: String,
         deviceName: String,
-        bodyMassOptIn: Bool
+        bodyMassOptIn: Bool,
+        preconfirmedLink: PairingLink? = nil
     ) async {
         guard !busy else { return }
         busy = true
@@ -178,7 +242,7 @@ final class CompanionModel: ObservableObject {
         var hostURL: URL
         var challenge: String?
         var code: String?
-        if let parsed = PairingLink.parse(trimmedInput) {
+        if let parsed = preconfirmedLink ?? PairingLink.parse(trimmedInput) {
             hostURL = parsed.host
             challenge = parsed.challenge
         } else if let parsed = PairingLink.parse(hostInput) {
@@ -234,6 +298,7 @@ final class CompanionModel: ObservableObject {
             }
             generation += 1
             scanTask?.cancel()
+            forgetInactivePartition()
             credential = newCredential
             accountLabel = grant.accountLabel
             openPartition(for: newCredential)
@@ -602,6 +667,28 @@ final class CompanionModel: ObservableObject {
         }
     }
 
+    /// Explicit separate clear for an inactive disconnected queue. Requires the
+    /// UI's count/confirmation; a corrupt file is never overwritten and remains
+    /// exportable for recovery.
+    func clearInactivePartition() {
+        guard credential == nil, let partition else { return }
+        guard partition.status.isUsable else {
+            errorMessage = "This inactive local file is unreadable or unsupported. Export the raw file for recovery first; it was not overwritten."
+            return
+        }
+        do {
+            try partition.clearAll()
+            queue = []
+            pendingPreview = nil
+            storageStatus = .loaded
+            forgetInactivePartition()
+            statusMessage = "Inactive local queue, preview and Health anchors cleared. Other verified partitions are unchanged."
+            errorMessage = nil
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Could not clear inactive local data."
+        }
+    }
+
     /// Export raw partition bytes for private diagnostics/recovery. Never
     /// deletes or replaces the original.
     func exportCurrentPartition() -> URL? {
@@ -654,20 +741,23 @@ final class CompanionModel: ObservableObject {
             _ = try? await client.revokeSelf(credential: oldCredential)
         }
         KeychainStore.deleteCredential()
-        if let oldPartition, oldPartition.status.isUsable {
-            try? oldPartition.clearAll()
+        if let oldCredential, oldPartition != nil {
+            rememberInactivePartition(oldCredential)
         }
+        // Deliberately retain the verified local partition (queue, preview and
+        // anchors) as inactive. It is never attached to another pairing and can
+        // only be cleared by a separate explicit count/confirmation action.
         credential = nil
-        partition = nil
-        queue = []
-        pendingPreview = nil
         lastReceipts = []
         healthAuthorizationRequested = false
-        storageStatus = .absent
-        connectionState = .disconnected
         accountLabel = ""
+        connectionState = .disconnected
         errorMessage = nil
-        statusMessage = "Disconnected and cleared this device's queue, preview and anchors. Records already imported stay in your Repnotch history. Other local partitions are preserved but cannot be used without their matching verified credential."
+        if oldPartition != nil {
+            statusMessage = "Disconnected and revoked this device's token. \(queue.count) queued item(s) remain inactive in their original verified partition. Export them, clear them explicitly, or pair the same account to resume."
+        } else {
+            statusMessage = "Disconnected and revoked this device's token. Records already imported stay in your Repnotch history."
+        }
     }
 
     /// Best-effort verified reconnect + flush of already-confirmed queued
