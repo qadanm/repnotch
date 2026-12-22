@@ -1,51 +1,83 @@
 # Production screenshots
 
-These PNGs were captured from the signed-in **Phase 3** production build with
+These PNGs were captured from the signed-in **Phase 4** production web build
+(commit `979ac2b1b13ae9fa1d98a192ed344d5852a3ab88`, captured `2026-12-22T09:30:05.435Z`) with
 `repnotch/checks/capture-app.mjs` against a disposable PostgreSQL database and
-fresh synthetic accounts (no real person, gym, photo or health data). They are
-**not** screenshots of the standalone walkthrough or of the kit reference.
+fresh synthetic accounts. They are **not** screenshots of the standalone
+walkthrough or of the kit reference. The capture script also copies the chosen
+product-site images into `repnotch/site/assets/screenshots/`.
 
-- Phone captures use a 390×844 CSS viewport at deviceScaleFactor 2 (the 200%
-  text state uses 320×568); desktop captures use 1440×900. Captures are real
-  viewport screenshots, not stitched full-page renders.
+- Web captures use a 390×844 CSS viewport at deviceScaleFactor 2; desktop is
+  1440×900 at 1x; the 200% text states use 320×568. All are real viewport
+  screenshots, not stitched renders; screenshots are re-run whenever production
+  web code changes.
 - `manifest.json` records the source build SHA, capture time, engine, viewport,
-  capture mode, surface, theme and synthetic fixture note for every file.
-- `capture-app.mjs` produces 21 web screenshots (20 app/product-site states plus Settings native pairing). The native iOS simulator empty-state screenshot is captured separately with `xcrun simctl` and is excluded from the web re-capture cleanup.
-- The landing page uses copies of `today-390.png`, `pin-suggestion-390.png` and
-  `station-dark-390.png` under `repnotch/site/assets/screenshots/`; `progress-390.png`
-  is also kept there for future site updates.
+  capture mode, surface, theme and synthetic fixture note for every web file.
+- Synthetic fixtures: a Monday Dec 21 2026 local browser clock in
+  America/Los_Angeles (past relative to the capture server), fresh accounts,
+  synthetic 503/400/aborted responses for pending/recovery states, a synthetic
+  legacy backup row restored through the real `/api/backup` API for the
+  unknown-equipment bucket, a synthetic native protocol v2 pairing/overlap
+  event, and DOM-replaced `TEST-ONLY` pairing code/QR placeholders. No real
+  person, gym, photo, account or health data is present.
+- Visual review during Phase 4 caught and fixed clipped 5-character kg loads, a
+  sticky preferences Apply bar under the mobile tab bar, duplicated offline
+  status wording, headings hidden under the app bar after anchor scrolling, a
+  wrong native-pairing countdown caused by a frozen test clock, and pairing
+  code partially below the fold. The set was recaptured after those fixes.
+- `native-ios-connected-simulator.png` was captured separately with
+  `xcrun simctl io` from the iOS Simulator (iPhone 17, iOS 27.0 runtime) after a
+  real protocol v2 pairing/verification against the local disposable server
+  using a synthetic account and a DEBUG-only pairing-link hook. No HealthKit
+  data is displayed. No Watch runtime screenshots exist because no watchOS
+  simulator runtime was installed (the watch target compiles against the
+  Simulator SDK only).
 
-| File                          | Surface                                                                                                          | Viewport / theme |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `today-390.png`               | Today, first use: one Start workout action, weekly strip, This week panel                                        | 390×844, light   |
-| `today-1440.png`              | Today desktop with named rail and two-column daily action/week panel                                             | 1440×900, light  |
-| `today-walk-390.png`          | Today on a walk-first day (fixed browser clock Tuesday)                                                          | 390×844, light   |
-| `today-complete-390.png`      | Today after a completed 16-set workout: View session                                                             | 390×844, light   |
-| `station-first-visit-390.png` | First visit station: blank load, disabled log with reason, original generic diagram                              | 390×844, light   |
-| `first-set-setup-390.png`     | Machine details sheet: identity, setup, progression mode, private photo                                          | 390×844, light   |
-| `station-dark-390.png`        | Active station in dark mode with light-neutral diagram chip                                                      | 390×844, dark    |
-| `station-alternative-390.png` | Alternative leg press variant after Swap machine, its own diagram                                                | 390×844, light   |
-| `cable-curl-390.png`          | Cable curl variant reached via Plan, its own diagram                                                             | 390×844, light   |
-| `rest-390.png`                | Focused rest mode: dark clock, +30s, Ready early, Up next station/setup                                          | 390×844, light   |
-| `pin-suggestion-390.png`      | Returning station with real next pin (55 lb), reason, setup and last session                                     | 390×844, light   |
-| `deferred-390.png`            | Deferred station with one inline Undo and the next machine active                                                | 390×844, light   |
-| `edit-set-390.png`            | Recorded sets: editing an unsubmitted set prefilled from its durable localId                                     | 390×844, light   |
-| `recorded-sets-390.png`       | Recorded sets after a local correction, with current-input notice                                                | 390×844, light   |
-| `pending-sync-390.png`        | Idle Train: queued walk status bar (`waiting to sync`) and plan                                                  | 390×844, light   |
-| `recovery-390.png`            | Sync and recovery sheet: queued + permanent refusal, IDs, retry, receipt check, recovery export, guarded discard | 390×844, light   |
-| `progress-390.png`            | Progress by machine: exact machine selector, recorded-load chart and table, walking section below                | 390×844, light   |
-| `progress-1440.png`           | Progress desktop with exact-machine chart and table using real synthetic data                                    | 1440×900, light  |
-| `preferences-390.png`         | Training preferences: weekdays, walk goal, display unit, starting order                                          | 390×844, light   |
-| `zoom-200-320.png`            | Active station at 320×568 with 200% root text                                                                    | 320×568, light   |
+| File                                 | Surface                                                                                                                                                                                                                                       | Viewport / theme |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `today-390.png`                      | Today (Monday, machine day): Full body start, independent Log walk, daily walk goal and week panel                                                                                                                                            | 390x844, light   |
+| `keyboard-focus-390.png`             | Today with keyboard focus on Log walk: visible focus ring and no keyboard trap (Tab traversal from page start)                                                                                                                                | 390x844, light   |
+| `station-first-visit-390.png`        | First visit station: blank load placeholder, disabled steppers, original generic diagram, Details and Plan                                                                                                                                    | 390x844, light   |
+| `first-set-setup-390.png`            | Machine details sheet: large generic diagram, identity, setup, pin progression and private-photo section                                                                                                                                      | 390x844, light   |
+| `pin-suggestion-390.png`             | Returning station on the exact same machine: next real pin 55 lb with reason, last session and saved setup                                                                                                                                    | 390x844, light   |
+| `rest-390.png`                       | Focused rest mode: dark absolute timer, +30s, Ready early, Up next Chest press set 2 and plan link                                                                                                                                            | 390x844, light   |
+| `edit-set-390.png`                   | Recorded sets: editing the earlier Leg press set (stable localId) while Chest press rest is pending                                                                                                                                           | 390x844, light   |
+| `recorded-sets-390.png`              | Recorded sets after correcting an earlier set: updated load/reps/effort while current inputs and rest stay intact                                                                                                                             | 390x844, light   |
+| `preferences-dirty-390.png`          | Training preferences with unsaved changes: sticky Apply bar, weekday/walk/unit controls and explicit dirty status                                                                                                                             | 390x844, light   |
+| `station-kg-390.png`                 | Known machine in kg display: prior 55 lb result shown as 24.95 kg, unit-aware steppers and saved setup                                                                                                                                        | 390x844, light   |
+| `deferred-390.png`                   | Deferred station with inline Undo and the next machine active; partial or current state kept                                                                                                                                                  | 390x844, light   |
+| `zoom-200-320.png`                   | Active station top at 320x568 with 200% root text: header is static (not sticky), no horizontal overflow                                                                                                                                      | 320x568, light   |
+| `zoom-200-station-320.png`           | Same 320x568 / 200% text session scrolled to the station: content and Log set remain reachable under the static header                                                                                                                        | 320x568, light   |
+| `station-alternative-390.png`        | Known exact alternative physical machine #2: prior 40 lb × 12 × 2, real next pin 44 lb, own setup and diagram                                                                                                                                 | 390x844, light   |
+| `plan-390.png`                       | Plan sheet: remaining machine list and order (watch mirror stays hidden without a paired device)                                                                                                                                              | 390x844, light   |
+| `station-dark-390.png`               | Active known alternative machine in dark theme: large diagram, setup, next pin and disabled/active steppers                                                                                                                                   | 390x844, dark    |
+| `walk-dialog-390.png`                | Log walk dialog opened from Today on a lift day: miles, minutes and editable local date                                                                                                                                                       | 390x844, light   |
+| `walk-confirmed-390.png`             | Today after a manual walk syncs: 0.50 / 1 mi goal, confirmed walk card and saved status                                                                                                                                                       | 390x844, light   |
+| `walk-pending-390.png`               | Today with a confirmed walk (0.50 mi) plus a separate offline queued walk (0.25 mi waiting to sync) and sync status                                                                                                                           | 390x844, light   |
+| `walk-first-day-390.png`             | Today on a walk-first day (Tuesday): Log walk primary, optional workout secondary, walk card and week panel                                                                                                                                   | 390x844, light   |
+| `pending-finish-390.png`             | Today after reload: workout saved on this device and waiting to sync; no Start action; Review sync opens recovery                                                                                                                             | 390x844, light   |
+| `receipt-sheet-390.png`              | Sync and recovery sheet after owner receipt check: everything saved on server, saved operation and review/correct session link                                                                                                                | 390x844, light   |
+| `receipt-confirmed-390.png`          | Today after receipt reconciliation: confirmed partial session with View session and explicit second-start option                                                                                                                              | 390x844, light   |
+| `recovery-390.png`                   | Sync and recovery sheet: permanent synthetic refusal with operation ID, retry, receipt check, recovery download and guarded discard                                                                                                           | 390x844, light   |
+| `progress-390.png`                   | Progress by exact machine: recorded-load point chart and exact table for Leg press across local dates, walking section below                                                                                                                  | 390x844, light   |
+| `progress-unknown-390.png`           | Progress: legacy synthetic set without an exact machine key held in the separate Unrecognized equipment bucket (never a load suggestion)                                                                                                      | 390x844, light   |
+| `progress-1440.png`                  | Progress desktop: exact-machine selector, chart/table and walking by local date                                                                                                                                                               | 1440x900, light  |
+| `today-1440.png`                     | Today desktop with named rail and compact day agenda                                                                                                                                                                                          | 1440x900, light  |
+| `native-ios-connected-simulator.png` | iOS Simulator connected state: verified origin/instance/account/device/epoch, scopes, optional body-mass off, partitioned local storage and empty queue (synthetic account, DEBUG pairing hook over one-time challenge; no HealthKit samples) | 1206×2622, light |
+| `native-review-390.png`              | Settings: durable Apple Health overlap review with existing/incoming walk comparison and owner actions (synthetic v2 event)                                                                                                                   | 390×844, light   |
+| `native-pairing-390.png`             | Settings: optional experimental Apple Health companion pairing card; live code/QR replaced in DOM with TEST-ONLY placeholders (expired disposable challenge)                                                                                  | 390×844, light   |
 
-Capture again on a disposable production server:
+Capture again on a disposable production server (build at the target commit):
 
 ```bash
-# from a clean checkout with a disposable PostgreSQL database
-APP_URL=http://localhost:3032 node repnotch/checks/capture-app.mjs
+APP_URL=http://localhost:3033 BUILD_SHA=$(git rev-parse HEAD) \
+  node repnotch/checks/capture-app.mjs
 ```
 
-The capture script removes old PNGs in the output directory first, so a stale
-Phase 2 capture cannot survive a re-capture. Visual review notes and remaining
-hardware-only gaps are recorded in [testing.md](../testing.md) and
-[self-host.md](../self-host.md).
+The capture script removes old non-native PNGs in the output directory first,
+so a stale earlier-phase capture cannot survive a re-capture. Reproduce the
+native Simulator capture with the commands and DEBUG hook described in
+[native.md](../native.md); record the walkthrough video with
+`repnotch/checks/record-walkthrough.mjs` (see [testing.md](../testing.md)).
+Visual review notes and remaining hardware-only gaps are recorded in
+[testing.md](../testing.md) and [self-host.md](../self-host.md).

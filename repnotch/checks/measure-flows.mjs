@@ -1,4 +1,4 @@
-// Count real user taps for the core Machine Day flows in the Phase 3 UI.
+// Count real user taps for the core Machine Day flows in the Phase 4 UI.
 // Every counted action is a Playwright click on a real control; typing into
 // prefilled inputs is an input change, not a tap, and setup/onboarding taps are
 // not included in the per-flow counts.
@@ -20,6 +20,9 @@ async function freshPage(prefix) {
     'x-forwarded-for': `10.${230 + Math.floor(Math.random() * 20)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`,
   });
   const page = await context.newPage();
+  // Deterministic Monday (default lifting day) in the recent past so Today
+  // always starts on the planned machine day while timestamps stay valid.
+  await page.clock.install({ time: new Date(2026, 11, 21, 10, 0, 0) });
   await page.goto(`${base}/signup`);
   await page.getByLabel('Name').fill('Tap Measure');
   await page
@@ -146,6 +149,73 @@ const editEarlierSetTaps = 3; // Recorded sets -> Edit -> Save set, plus input
 void beforeEdit;
 await c4.close();
 
+// Account 5: independent walk from Today on a lifting day (Log walk -> Save walk).
+let { context: c5, page: p5 } = await freshPage('e');
+await p5.getByRole('button', { name: 'Log walk', exact: true }).click();
+const walkDialog = p5.getByRole('dialog');
+await walkDialog.getByLabel('Miles').fill('0.5');
+await walkDialog.getByLabel('Minutes').fill('10');
+await walkDialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+await walkDialog.waitFor({ state: 'detached' });
+await p5.getByText('0.50 / 1 mi today').first().waitFor({ timeout: 15_000 });
+const logWalkFromTodayTaps = 2; // Log walk -> Save walk, plus miles/minutes input
+await c5.close();
+
+// Account 6: lost finish response -> Today pending -> owner receipt check.
+let { context: c6, page: p6 } = await freshPage('f');
+await p6.getByRole('button', { name: 'Start workout', exact: true }).click();
+await p6.locator('#station-heading').waitFor();
+await enterSet(p6, 50, 10, 'unknown');
+await p6.getByRole('button', { name: /Log set 1 of 2/ }).click();
+await p6.getByTestId('rest-panel').waitFor();
+await skipRest(p6);
+let liftPosts = 0;
+await p6.route('**/api/machines', async (route) => {
+  if (route.request().method() !== 'POST') return route.continue();
+  let body = null;
+  try {
+    body = JSON.parse(route.request().postData() ?? 'null');
+  } catch {
+    body = null;
+  }
+  if (body?.kind !== 'lift') return route.continue();
+  liftPosts += 1;
+  if (liftPosts === 1) {
+    await route.fetch();
+    await route.abort('failed');
+    return;
+  }
+  return route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'Synthetic temporary outage' }),
+  });
+});
+await p6.getByRole('button', { name: 'Finish early', exact: true }).click();
+await p6.getByRole('alertdialog').getByRole('button', { name: 'Save partial workout' }).click();
+await p6
+  .getByTestId('sync-status')
+  .filter({ hasText: /waiting to sync/ })
+  .waitFor({ timeout: 15_000 });
+await p6.getByRole('link', { name: 'Exit', exact: true }).click();
+await p6.waitForURL(`${base}/`);
+await p6.getByRole('heading', { name: 'Workout saved on this device' }).waitFor();
+await p6.reload();
+await p6.getByRole('heading', { name: 'Workout saved on this device' }).waitFor();
+const pendingStartButtons = await p6
+  .getByRole('button', { name: 'Start workout', exact: true })
+  .count();
+await p6.getByRole('button', { name: 'Review sync', exact: true }).first().click();
+const syncSheet = p6.getByRole('dialog');
+await syncSheet.getByRole('button', { name: 'Check save status' }).click();
+await syncSheet.getByText('Everything is saved on the server.').waitFor({ timeout: 15_000 });
+const receiptCheckFromPendingTaps = 2; // Review sync -> Check save status
+await p6.getByRole('button', { name: 'Close' }).click();
+await p6.goto(`${base}/`);
+await p6.reload();
+await p6.getByRole('heading', { name: 'Partial workout recorded' }).waitFor();
+await c6.close();
+
 await browser.close();
 console.log(
   JSON.stringify(
@@ -159,7 +229,10 @@ console.log(
       deferTaps,
       undoDeferTaps,
       editEarlierSetTaps,
-      note: 'editEarlierSet: Recorded sets -> Edit -> Save set (3 taps) plus typing load/reps.',
+      logWalkFromTodayTaps,
+      receiptCheckFromPendingTaps,
+      pendingSecondStartButtons: pendingStartButtons,
+      note: 'editEarlierSet: Recorded sets -> Edit -> Save set (3 taps) plus typing load/reps. logWalkFromToday: Log walk -> Save walk (2 taps) plus input. receiptCheckFromPending: Review sync -> Check save status (2 taps); details expand optional. Pending finish survived reload with no Start workout button.',
     },
     null,
     2,

@@ -13,7 +13,11 @@ try {
   });
   await page.goto(new URL('../showcase/index.html', import.meta.url).href);
   await page.evaluate(() => document.fonts.ready);
-  const click = async (key) => page.locator('[data-do="' + key + '"]:visible').first().click({ timeout: 4000 });
+  const click = async (key) =>
+    page
+      .locator('[data-do="' + key + '"]:visible')
+      .first()
+      .click({ timeout: 4000 });
   const capture = async (name) => {
     if (process.env.CAPTURE)
       await page.screenshot({
@@ -129,7 +133,11 @@ try {
   await capture('history');
   await click('hist-progress');
   await check('Progress by machine');
-  assert.ok((await page.locator('svg[role="img"]').getAttribute('aria-label'))?.includes('Recorded load on Leg press'));
+  assert.ok(
+    (await page.locator('svg[role="img"]').getAttribute('aria-label'))?.includes(
+      'Recorded load on Leg press',
+    ),
+  );
   await check('Dec 21, 2026');
   await capture('progress');
   await click('tab:Today');

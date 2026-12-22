@@ -11,7 +11,9 @@ const art = Object.fromEntries(
   manifest.map((item) => [
     `${item.station}-${item.variant}`,
     'data:image/svg+xml;base64,' +
-      read(new URL(`../../public/repnotch/machines/${item.file}`, import.meta.url)).toString('base64'),
+      read(new URL(`../../public/repnotch/machines/${item.file}`, import.meta.url)).toString(
+        'base64',
+      ),
   ]),
 );
 const map = {

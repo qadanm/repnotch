@@ -24,16 +24,22 @@ try {
     ['station', async () => click('[data-do="start"]')],
     ['rest', async () => click('[data-do="log"]')],
     ['plan', async () => click('[data-do="plan"]')],
-    ['history', async () => {
-      await click('.sheet [data-do="close"]');
-      await click('[data-do="ready"]');
-      await click('[data-do="tab:History"]');
-    }],
+    [
+      'history',
+      async () => {
+        await click('.sheet [data-do="close"]');
+        await click('[data-do="ready"]');
+        await click('[data-do="tab:History"]');
+      },
+    ],
     ['more', async () => click('[data-do="tab:More"]')],
-    ['dark-today', async () => {
-      await page.locator('#theme').click();
-      await click('[data-do="tab:Today"]');
-    }],
+    [
+      'dark-today',
+      async () => {
+        await page.locator('#theme').click();
+        await click('[data-do="tab:Today"]');
+      },
+    ],
   ];
   for (const [name, action] of states) {
     await action();

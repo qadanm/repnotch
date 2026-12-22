@@ -1,0 +1,47 @@
+1
+00:00:00,200 --> 00:00:02,600
+Synthetic sample · production build 979ac2b1. Recorded live in Chromium at 390×844.
+
+2
+00:00:02,900 --> 00:00:05,400
+Today: full-body machine day and daily walk goal.
+
+3
+00:00:05,600 --> 00:00:10,100
+Known Leg press: last session 50 lb × 12 → real 55 lb next pin.
+
+4
+00:00:10,300 --> 00:00:15,400
+Rest: absolute timer, +30s, Ready early; no set is auto-logged.
+
+5
+00:00:15,700 --> 00:00:17,300
+Defer: the next unfinished machine becomes active.
+
+6
+00:00:17,400 --> 00:00:19,400
+Undo returns to Leg press with the logged set intact.
+
+7
+00:00:19,600 --> 00:00:24,000
+Correct an earlier set by its stable ID; current inputs, order and rest stay intact.
+
+8
+00:00:24,200 --> 00:00:28,500
+Simulated lost response: finish stays pending on this device, never shown as saved. Reload keeps it.
+
+9
+00:00:28,800 --> 00:00:34,000
+Review sync → Check save status: owner receipt finds the exact committed session.
+
+10
+00:00:34,200 --> 00:00:36,700
+Today: receipt confirmed; partial session saved to the account.
+
+11
+00:00:36,900 --> 00:00:40,500
+Independent walk from Today: 0.50 / 1 mi today, separate from lifting.
+
+12
+00:00:40,700 --> 00:00:44,400
+Production build 979ac2b1 · v0.3.0-beta.1. No real account, photo or health data. Demo and source URLs on the end card.
