@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Scatter,
+  ScatterChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -30,10 +30,6 @@ interface Props {
   now: number;
 }
 
-function groupName(group: Pick<MachineProgressGroup, 'station' | 'variant' | 'machineNumber'>) {
-  return `${variantName(group.station, group.variant)}${group.machineNumber ? ` #${group.machineNumber}` : ''}`;
-}
-
 function dateAtNoon(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0);
 }
@@ -52,14 +48,23 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
   const [range, setRange] = useState<RangeId>('12');
   const [selectedKey, setSelectedKey] = useState<string>('');
 
+  const displayName = (group: MachineProgressGroup) =>
+    group.unknown || !group.station || !group.variant
+      ? t('unknownName', { exercise: group.unknownLabel ?? '' })
+      : `${variantName(group.station, group.variant)}${group.machineNumber ? ` #${group.machineNumber}` : ''}`;
   const sortedGroups = useMemo(
     () =>
-      [...machines].sort(
-        (a, b) =>
+      [...machines].sort((a, b) => {
+        if (a.unknown !== b.unknown) return a.unknown ? 1 : -1;
+        if (!a.station || !b.station || !a.variant || !b.variant) {
+          return (a.unknownLabel ?? '').localeCompare(b.unknownLabel ?? '');
+        }
+        return (
           stationIndex(a.station) - stationIndex(b.station) ||
           a.variant.localeCompare(b.variant) ||
-          a.machineNumber.localeCompare(b.machineNumber),
-      ),
+          a.machineNumber.localeCompare(b.machineNumber)
+        );
+      }),
     [machines],
   );
   const weeks = RANGES.find((r) => r.id === range)?.weeks ?? null;
@@ -114,7 +119,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
   }));
   const distinctDates = new Set(points.map((point) => localDay(new Date(point.at)))).size;
   const canChart = chartPoints.length >= 2 && distinctDates >= 2;
-  const chosenName = chosen ? groupName(chosen) : '';
+  const chosenName = chosen ? displayName(chosen) : '';
 
   function effortText(effort: boolean | null): string {
     return effort === true
@@ -230,7 +235,12 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
             >
               {groups.map((group) => (
                 <option key={group.key} value={group.key}>
-                  {t('option', { name: groupName(group), sets: group.points.length })}
+                  {group.unknown
+                    ? t('unknownOption', {
+                        name: displayName(group),
+                        sets: group.points.length,
+                      })
+                    : t('option', { name: displayName(group), sets: group.points.length })}
                 </option>
               ))}
             </select>
@@ -255,7 +265,9 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h3 className="font-display text-xl font-bold tracking-tight">{chosenName}</h3>
-              <p className="font-mono text-[11px] text-muted-foreground">{chosen.key}</p>
+              {chosen.unknown ? (
+                <p className="text-xs text-muted-foreground">{t('unknownHint')}</p>
+              ) : null}
             </div>
             <p className="text-xs text-muted-foreground">
               {t('totalSets', { count: points.length })} · {rangeLabel} · {unitLabel}
@@ -274,10 +286,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                 className="h-[230px] w-full min-w-0 text-foreground"
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={chartPoints}
-                    margin={{ top: 8, right: 14, bottom: 4, left: -10 }}
-                  >
+                  <ScatterChart margin={{ top: 8, right: 14, bottom: 4, left: -4 }}>
                     <CartesianGrid
                       stroke="hsl(var(--border))"
                       strokeDasharray="3 3"
@@ -293,6 +302,8 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                       stroke="hsl(var(--border))"
                     />
                     <YAxis
+                      dataKey="load"
+                      type="number"
                       domain={['auto', 'auto']}
                       tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                       stroke="hsl(var(--border))"
@@ -300,39 +311,35 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                       tickFormatter={(value: number) => String(value)}
                     />
                     <Tooltip
-                      contentStyle={{
-                        background: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: 12,
-                        color: 'hsl(var(--foreground))',
+                      cursor={{ strokeDasharray: '3 3', stroke: 'hsl(var(--border))' }}
+                      content={({ active, payload }) => {
+                        if (!active || !payload || payload.length === 0) return null;
+                        const item = payload[0]?.payload as
+                          | { at: number; load: number; reps: number }
+                          | undefined;
+                        if (!item) return null;
+                        return (
+                          <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground shadow-sm">
+                            <p>{dateTime.format(new Date(item.at))}</p>
+                            <p className="font-semibold">
+                              {item.load} {unitLabel} × {item.reps}
+                            </p>
+                          </div>
+                        );
                       }}
-                      labelFormatter={(value) => dateTime.format(new Date(Number(value)))}
-                      formatter={(value) => [
-                        `${value} ${unitLabel}`,
-                        t('loadColumn', { unit: unitLabel }),
-                      ]}
                     />
-                    <Line
-                      type="linear"
-                      dataKey="load"
-                      name={t('loadColumn', { unit: unitLabel })}
+                    <Scatter
+                      name={t('chartLabel', { unit: unitLabel })}
+                      data={chartPoints}
+                      fill="#FF5527"
                       stroke="hsl(var(--foreground))"
-                      strokeWidth={2}
-                      dot={{
-                        r: 3.5,
-                        fill: '#FF5527',
-                        stroke: 'hsl(var(--foreground))',
-                        strokeWidth: 1,
-                      }}
-                      activeDot={{ r: 5 }}
+                      strokeWidth={1}
                       isAnimationActive={false}
                     />
-                  </LineChart>
+                  </ScatterChart>
                 </ResponsiveContainer>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t('chartLegend', { unit: unitLabel })}
-              </p>
+              <p className="text-xs text-muted-foreground">{t('chartPoints')}</p>
             </div>
           ) : (
             <p className="rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">

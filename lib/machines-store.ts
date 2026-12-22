@@ -194,11 +194,28 @@ export async function startOrResumeDraft(
   if (!isValidMachineDraft(draft)) {
     throw new MachineStorageError('malformed', 'Draft is invalid.');
   }
-  return getDB().transaction('rw', getDB().machineDrafts, async () => {
-    const existing = await getDB().machineDrafts.get(userId);
+  const db = getDB();
+  // The unresolved-finish guard is part of the SAME transaction that creates a
+  // draft: finishDraft deletes the draft and writes the lift outbox row in one
+  // transaction, so another tab pressing Start can never slip between them.
+  return db.transaction('rw', [db.machineDrafts, db.machineOutbox], async () => {
+    const existing = await db.machineDrafts.get(userId);
     if (existing) {
       validateDraftRecord(existing);
       return { record: existing, created: false };
+    }
+    const ops = await db.machineOutbox.where('userId').equals(userId).toArray();
+    if (
+      ops.some(
+        (op) =>
+          op.userId !== userId ||
+          (op.kind === 'lift' && (op.status !== 'saved' || !op.serverId)),
+      )
+    ) {
+      throw new MachineStorageError(
+        'unresolved-finish',
+        'A previous workout is still waiting for a saved receipt.',
+      );
     }
     const record: MachineDraftRecord = {
       userId,
@@ -208,7 +225,7 @@ export async function startOrResumeDraft(
       leaseUntil: now + LEASE_MS,
       updatedAt: now,
     };
-    await getDB().machineDrafts.put(record);
+    await db.machineDrafts.put(record);
     return { record, created: true };
   });
 }
@@ -563,5 +580,31 @@ export async function confirmOutboxOp(
       savedAt: now,
     });
     return true;
+  });
+}
+
+export interface LocalDaySnapshot {
+  draft: { userId: string; id: string; sets: number } | null;
+  // Raw account-scoped rows for sync/recovery UI.
+  ops: MachineOutboxRecord[];
+}
+
+// Reads the draft and outbox in one read transaction so Today cannot observe a
+// half-finished finish (draft deleted, lift outbox row not yet visible). Both
+// stores are read by Dexie live queries, so UI updates stay reactive.
+export async function loadLocalDaySnapshot(userId: string): Promise<LocalDaySnapshot> {
+  const db = getDB();
+  return db.transaction('r', [db.machineDrafts, db.machineOutbox], async () => {
+    const record = await db.machineDrafts.get(userId);
+    if (record) validateDraftRecord(record);
+    const rows = await db.machineOutbox.where('userId').equals(userId).toArray();
+    return {
+      draft: record
+        ? { userId: record.userId, id: record.draft.id, sets: record.draft.sets.length }
+        : null,
+      ops: rows.sort(
+        (a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key),
+      ),
+    };
   });
 }

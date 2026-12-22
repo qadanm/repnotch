@@ -23,11 +23,16 @@ describe('retired exercise media in the service worker config', () => {
     expect(config).not.toMatch(/cacheName:\s*['"]exercise-media['"]/);
     expect(config).not.toMatch(/\/exercise-media\//);
     expect(config).toMatch(/publicExcludes: PUBLIC_PRECACHE_EXCLUDES,/);
-    // The surviving page and API rules are intact.
+    // The surviving page rule is intact, and authenticated API responses are
+    // network-only (no CacheStorage entry another account could read).
     expect(config).toMatch(
       /urlPattern: isCacheablePage,\s+handler: 'NetworkFirst',\s+options: \{\s+cacheName: 'pages'/,
     );
-    expect(config).toContain("cacheName: 'api-get'");
+    expect(config).not.toMatch(/urlPattern:[^\n]*\n?[^\n]*startsWith\('\/api\/'\)/);
+    // Cached entries from older installs are still purged by cache name.
+    expect(readFileSync(path.join(ROOT, 'lib', 'pwa-cache.ts'), 'utf8')).not.toContain(
+      "'static-assets', 'api-get'",
+    );
   });
 
   it('keeps the page cache matcher unchanged', () => {

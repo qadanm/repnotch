@@ -97,7 +97,7 @@ export function StationCard({
   const proposal = previous ? loadProposal(previous.sets, setupConfig, setupKey) : null;
   const previousText = previous
     ? previous.sets
-        .map((item) => `${formatEntryNumber(item.lb)} ${t('lbUnit')} × ${item.reps}`)
+        .map((item) => `${formatDisplayWeight(item.lb, weightUnit)} ${unitLabel} × ${item.reps}`)
         .join(', ')
     : '';
   const summaryParts: string[] = [];
@@ -107,6 +107,7 @@ export function StationCard({
   const setNumber = stationSets.length + 1;
   const busy = logging || disabled;
   const hasPins = (setup?.stackPinsLb.length ?? 0) > 0;
+  const hasLoad = entry.lb.trim() !== '';
   const weightId = `weight-${station}`;
   const repsId = `reps-${station}`;
   const effortId = `effort-${station}`;
@@ -175,8 +176,8 @@ export function StationCard({
         </p>
       </div>
 
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <h1
             id="station-heading"
             ref={headingRef}
@@ -293,7 +294,7 @@ export function StationCard({
                 type="button"
                 className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('decreaseWeight')}
-                disabled={busy}
+                disabled={busy || !hasLoad}
                 onClick={() => {
                   const next = stepWeightValue(entry.lb, -1, setupConfig);
                   setLoadText(displayInputFromLb(next, weightUnit));
@@ -305,16 +306,25 @@ export function StationCard({
               <input
                 id={weightId}
                 name="lb"
-                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className={[
+                  'h-[56px] w-full min-w-0 flex-1 bg-transparent px-0 text-center font-display font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+                  // Long converted values such as 24.95 kg (5 chars) or 1102.5
+                  // must stay fully visible between the 44px stepper buttons.
+                  loadText.length >= 6
+                    ? 'text-[1.2rem]'
+                    : loadText.length >= 5
+                      ? 'text-[1.4rem]'
+                      : 'text-[1.65rem]',
+                ].join(' ')}
                 type="number"
                 inputMode="decimal"
                 step="any"
                 min="0.01"
-                max={MAX_LB}
+                max={formatDisplayWeight(MAX_LB, weightUnit)}
                 required
                 autoComplete="off"
                 enterKeyHint="done"
-                placeholder={s('loadPlaceholder')}
+                placeholder="—"
                 aria-describedby={invalidReason ? reasonId : undefined}
                 value={loadText}
                 onFocus={() => setLoadFocused(true)}
@@ -335,7 +345,7 @@ export function StationCard({
                 type="button"
                 className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('increaseWeight')}
-                disabled={busy}
+                disabled={busy || (!hasLoad && !hasPins)}
                 onClick={() => {
                   const next = stepWeightValue(entry.lb, 1, setupConfig);
                   setLoadText(displayInputFromLb(next, weightUnit));
@@ -366,7 +376,7 @@ export function StationCard({
               <input
                 id={repsId}
                 name="reps"
-                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 type="number"
                 inputMode="numeric"
                 step="1"
@@ -447,7 +457,8 @@ export function StationCard({
             onClick={onSwap}
             disabled={busy}
           >
-            {s('swapTo', { name: otherName })}
+            <span className="sr-only">{s('swapTo', { name: otherName })}</span>
+            <span aria-hidden="true">{s('swapShort')}</span>
           </button>
         ) : (
           <p className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground">

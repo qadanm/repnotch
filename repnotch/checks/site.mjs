@@ -10,6 +10,10 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 
+const manifest = JSON.parse(
+  fs.readFileSync(path.resolve('docs/repnotch/screenshots/manifest.json'), 'utf8'),
+);
+
 const siteDir = path.resolve(process.env.SITE_DIR ?? 'site');
 if (
   !fs.existsSync(path.join(siteDir, 'index.html')) ||
@@ -70,6 +74,9 @@ for (const pathname of ['/about/', '/']) {
     { width: 1440, height: 900 },
   ]) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'en-US' });
+    if (pathname === '/about/') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    }
     const page = await context.newPage();
     const label = `${pathname} @ ${viewport.width}x${viewport.height}`;
     const pageErrors = [];
@@ -112,7 +119,35 @@ for (const pathname of ['/about/', '/']) {
         visible: Boolean(a.getClientRects().length),
       }));
       const overflow = document.documentElement.scrollWidth - window.innerWidth;
-      return { broken, links, overflow };
+      const pre = document.querySelector('#install-code');
+      const figures = Array.from(document.querySelectorAll('.gallery-grid figure')).map(
+        (figure) => {
+          const link = figure.querySelector('a');
+          const img = figure.querySelector('img');
+          const image = figure.querySelector('a img');
+          return {
+            visible: Boolean(figure.getClientRects().length),
+            imageLoaded: Boolean(image && image.complete && image.naturalWidth > 0),
+            fullLink: Boolean(link && /\.png$/.test(link.getAttribute('href') ?? '')),
+            accessible:
+              Boolean(link?.getAttribute('aria-label')) || Boolean(img?.getAttribute('alt')),
+          };
+        },
+      );
+      return {
+        broken,
+        links,
+        overflow,
+        h1: document.querySelector('h1')?.textContent?.trim() ?? '',
+        bodyText: document.body.innerText,
+        figures,
+        codeOverflow: pre ? pre.scrollWidth - pre.clientWidth : 0,
+        visibleActions: Array.from(document.querySelectorAll('.hero .actions a')).map((a) => ({
+          text: (a.textContent ?? '').trim(),
+          visible: Boolean(a.getClientRects().length),
+          href: a.getAttribute('href'),
+        })),
+      };
     });
     check(info.broken.length === 0, `${label}: broken images ${JSON.stringify(info.broken)}`);
     check(info.overflow <= 1, `${label}: horizontal overflow ${info.overflow}px`);
@@ -158,6 +193,67 @@ for (const pathname of ['/about/', '/']) {
     }
 
     if (pathname === '/about/') {
+      check(
+        info.h1 === 'A self-hosted tracker for machine workouts and walks.',
+        `${label}: product value sentence is not the h1 (${JSON.stringify(info.h1)})`,
+      );
+      for (const action of [
+        { text: 'Try the demo', href: '../' },
+        { text: 'View GitHub', href: 'https://github.com/qadanm/repnotch' },
+      ]) {
+        check(
+          info.visibleActions.some(
+            (item) => item.text === action.text && item.visible && item.href === action.href,
+          ),
+          `${label}: missing visible hero action ${action.text}`,
+        );
+      }
+      check(
+        info.figures.length >= 12,
+        `${label}: expected at least 12 key screens, got ${info.figures.length}`,
+      );
+      check(
+        info.figures.every((figure) => figure.visible),
+        `${label}: a gallery figure is hidden (${JSON.stringify(info.figures)})`,
+      );
+      check(
+        info.figures.every((figure) => figure.imageLoaded),
+        `${label}: a gallery image has not loaded`,
+      );
+      check(
+        info.figures.every((figure) => figure.fullLink && figure.accessible),
+        `${label}: a gallery figure lacks a full-size link or accessible name`,
+      );
+      check(
+        info.codeOverflow <= 1,
+        `${label}: install code overflows horizontally by ${info.codeOverflow}px`,
+      );
+      check(
+        info.bodyText.includes(manifest.buildSha.slice(0, 8)),
+        `${label}: landing does not reference manifest build ${manifest.buildSha.slice(0, 8)}`,
+      );
+      check(
+        info.bodyText.includes('experimental') &&
+          info.bodyText.includes('not signed') &&
+          info.bodyText.includes('No watchOS simulator runtime'),
+        `${label}: experimental native/watch status is not explicit`,
+      );
+      check(
+        info.bodyText.includes('can cost money'),
+        `${label}: self-hosting cost nuance is missing`,
+      );
+      // Copy install commands button really copies and announces success.
+      await page.locator('#copy-install').scrollIntoViewIfNeeded();
+      await page.locator('#copy-install').click();
+      await page
+        .getByRole('status')
+        .filter({ hasText: 'copied to clipboard' })
+        .waitFor({ timeout: 5000 });
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      check(
+        copied.includes('docker compose') && copied.includes('compose.repnotch.yml'),
+        `${label}: copy install commands produced unexpected clipboard text`,
+      );
       const fontLoaded = await page.evaluate(() => document.fonts.check('700 32px Space'));
       check(fontLoaded, `${label}: bundled Space Grotesk font did not load`);
       await page.addScriptTag({ content: axe.source });
@@ -173,6 +269,7 @@ for (const pathname of ['/about/', '/']) {
     } else {
       const about = await page
         .locator('footer a', { hasText: 'About Repnotch' })
+        .first()
         .getAttribute('href');
       check(
         about === 'https://qadanm.github.io/repnotch/about/',

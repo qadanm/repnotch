@@ -2,6 +2,8 @@ import SwiftUI
 
 struct MoreView: View {
     @EnvironmentObject private var model: CompanionModel
+    @EnvironmentObject private var watchBridge: WatchMirrorBridge
+    @State private var exportURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -10,7 +12,7 @@ struct MoreView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Optional native companion")
                             .font(.headline)
-                        Text("Repnotch Companion is an independent, experimental iOS helper for importing walking workouts and optional body mass from Apple Health into your self-hosted Repnotch log. The web app works fully without it, and the existing Apple Health export file import remains available.")
+                        Text("Repnotch Companion is an independent, experimental iOS helper for importing walking workouts and optional body mass from Apple Health into your self-hosted Repnotch log over protocol v2. The web app works fully without it, and the existing Apple Health export file import remains available.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Text("No analytics, ads, tracking, paid service or App Store build. No HealthKit write access. No background Health reads. No watchOS writer is included in this experimental source.")
@@ -22,18 +24,21 @@ struct MoreView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("This device")
                             .font(.headline)
-                        if let config = model.config {
-                            Text("Host: \(config.host)")
+                        if let credential = model.credential {
+                            Text("Host: \(credential.binding.origin)")
                                 .font(.footnote.monospaced())
                                 .textSelection(.enabled)
-                            Text("Source ID: \(config.sourceId.uuidString.lowercased())")
-                                .font(.footnote.monospaced())
-                                .textSelection(.enabled)
-                            Text("Device: \(config.deviceName) · token …\(config.tokenLast4)")
-                                .font(.footnote)
-                            Text("Scopes: \(model.hasToken ? "health:import, health:receipt:read" : "token missing")")
+                            Text("Account: \(model.accountLabel) · instance \(credential.binding.instanceId.prefix(14))…")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
+                            Text("Device: \(credential.deviceName) · epoch \(credential.binding.epoch) · token …\(credential.tokenLast4)")
+                                .font(.footnote)
+                            Text("Scopes: health:import, health:receipt:read")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Text(model.connectionStatusText)
+                                .font(.footnote)
+                                .foregroundStyle(model.connectionState == .connected ? Color.secondary : Color.red)
                         } else {
                             Text("Not paired. Use the Connection tab to pair over verified HTTPS (or localhost in development).")
                                 .font(.subheadline)
@@ -41,16 +46,90 @@ struct MoreView: View {
                         }
                         Text("Queued events on this device: \(model.queue.count)")
                             .font(.footnote)
+                        Text(model.storageStatusText)
+                            .font(.footnote)
+                            .foregroundStyle(model.storageBlocked ? Color.red : Color.secondary)
+                        if exportURL != nil {
+                            Text("Private raw export is ready to share from Connection.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button("Prepare raw local export") {
+                            exportURL = model.exportCurrentPartition()
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(model.credential == nil)
+                        if let exportURL {
+                            ShareLink(item: exportURL) {
+                                Label("Share private export", systemImage: "square.and.arrow.up")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .companionCard()
+
+                    if model.legacyInspection != .absent || !model.quarantinedFiles.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Legacy data quarantine")
+                                .font(.headline)
+                            Text("Older v1 data has no verified binding and is never auto-attached. Quarantine it, share/export privately, then rescan after pairing.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            if model.legacyInspection != .absent {
+                                Button("Quarantine legacy data (do not upload)") {
+                                    model.quarantineLegacyData()
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                            ForEach(model.quarantinedFiles, id: \.self) { url in
+                                HStack {
+                                    ShareLink(item: url) {
+                                        Label(url.lastPathComponent, systemImage: "square.and.arrow.up")
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Button("Remove", role: .destructive) {
+                                        model.removeQuarantinedFile(url)
+                                    }
+                                }
+                                .font(.footnote)
+                            }
+                        }
+                        .companionCard()
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Watch mirror bridge")
+                            .font(.headline)
+                        Text(watchBridge.statusText)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Text(watchBridge.watchPaired
+                             ? (watchBridge.watchAppInstalled ? "Watch paired and app installed" : "Watch paired, app not installed")
+                             : "No paired Watch detected")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if let snapshot = watchBridge.activeSnapshot {
+                            Text("Active projection: \(snapshot.station) · \(snapshot.done)/\(snapshot.total)")
+                                .font(.footnote.monospacedDigit())
+                        }
+                        if watchBridge.activeSnapshot != nil {
+                            Button("Stop mirroring", role: .destructive) {
+                                Task { await watchBridge.stopMirroring() }
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        Text("Read-only mirror of the active web opt-in session. The Watch never holds the bearer token and has no logging button. Foreground polling only; no background or always-live guarantee.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     .companionCard()
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Privacy and data")
                             .font(.headline)
-                        Text("• The device token is stored in Keychain (when unlocked, this device only) and is never logged or included in Repnotch backups.\n• The local queue and HealthKit anchors live in one app-private, file-protected JSON file excluded from device backups.\n• Only events you explicitly preview and confirm leave the phone, and only to the host you paired over HTTPS with no redirects or cookies.\n• Disconnect revokes the token on the host when online and clears the local queue, anchors and preview. Server records stay in your history.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Text("Review-required receipts (overlapping walk, missing distance, existing body-mass day, or a deletion reported by Apple Health) never merge, overwrite or delete records automatically.")
+                        Text("• The credential (token plus origin, server instance, account binding, device ID and epoch) is stored in Keychain (when unlocked, this device only) and never logged or included in Repnotch backups.\n• Each verified binding has its own checksummed, file-protected manifest excluded from device backups. A corrupt or unsupported file is never treated as empty and blocks scanning/upload until exported or repaired.\n• Only events you explicitly preview and confirm leave the phone, with no redirects or cookies.\n• Disconnect revokes the token on the host when online and clears this queue, preview and anchors. Records already imported stay in your Repnotch history.\n• Imported review items are resolved by the signed-in owner in Repnotch → Settings → Imports to review; nothing merges or deletes automatically.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

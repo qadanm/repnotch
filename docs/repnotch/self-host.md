@@ -269,3 +269,31 @@ the app's `/machines` HTML or API responses in a shared CDN.
   from the reviewed commit and probes it. A fresh local arm64 rebuild was
   blocked by low free disk inside the Docker VM and is not claimed; exact
   commands and limits are recorded in [testing.md](testing.md).
+
+## 10. Phase 4 field deployment, backup and restore verification
+
+The Phase 4 web build was verified locally with the same self-host files a user runs. Colima profile `wh-verify` (existing profile) was resized from 15 GiB to 40 GiB because a fresh production image build needed more VM disk; 2 CPU / 4 GiB RAM remained.
+
+Commands used (temporary secret env file kept out of git and deleted afterwards; values generated with `openssl rand`):
+
+```bash
+# Field project on 127.0.0.1:3041, built from the local Phase 4 source
+docker compose --env-file <temp-field.env> -p repnotch-p4-field \
+  -f docker-compose.selfhost.yml -f compose.repnotch.yml up --build -d
+
+# Isolated restore project on 127.0.0.1:3042 (same image)
+docker compose --env-file <temp-restore.env> -p repnotch-p4-restore \
+  -f docker-compose.selfhost.yml -f compose.repnotch.yml up -d --no-build
+```
+
+Observed results:
+
+- Health probe `GET /api/health` returned `200 {"status":"ok"}` on both ports; app published on loopback only; Postgres healthy.
+- Synthetic field account (created through `/signup`) configured via the real preferences API: Tue/Thu training days, KG display, 2-mile walk goal (3218.688 m), alternative leg press with machine label `2`, chest-press first. Started a workout (chest press first in the configured order), logged a synthetic set **40 entered in the kg display**, 10 reps, effort at least two reps left, and logged a manual 1-mile / 20-minute walk from Today. The UI's kg → lb display conversion rounds the entry to 88.18 lb and the server stores canonical **39.9978 kg**, reps 10, RIR 2. `Export` produced backup **version 20** containing 2 sessions (1 lift, 1 Walking) with the exported set weight 39.9978, reps 10, RIR 2; walk duration 1200 s, distance 1609.344 m; preferences preserved (training days [2,4], unit KG, walk goal 3218.688 m, preferred variant/machine, station order).
+- Backup v20 imported into a **separate isolated restore project/account** returned `200 {"ok":true}`. Re-export summary matched the source exactly for version, session/walk/lift counts, exported lift weight/reps/RIR, walk duration/distance and all preferences.
+- A legacy **v19** backup without `machinePreferences` restored both sessions/walk and filled default preferences (Mon/Wed/Fri, LB, no preferred variants) rather than failing. A **v21** backup was refused `400` before any replacement.
+- `docker compose restart` on the field project: `psql` counts were **4 sessions / 2 machine preferences / 0 native samples** before and after restart; health returned 200.
+- Cleanup: both isolated projects were removed with `docker compose down -v` (containers, networks and volumes deleted); no containers or volumes remained in the profile; Colima `wh-verify` was stopped. Temporary env files (`repnotch-p4-field.env`, `repnotch-p4-restore.env`), the synthetic backup JSON and capture logs live under the approved temp directory and are deleted at final cleanup.
+- The local image was built on arm64; CI's **Docker smoke test (production image)** builds and probes the same Dockerfile on GitHub Actions `linux/amd64` for the merged commit. The earlier Phase 3 note about local rebuild disk limits is historical; Phase 4 resized the Colima VM and completed the local build.
+
+Manual field checklist for private HTTPS on a physical iPhone (Caddy/Tailscale + TLS, Safari install, VoiceOver, camera permission, Health export) remains in sections 6–9 above; it still requires the human's own device and data and is not marked complete.

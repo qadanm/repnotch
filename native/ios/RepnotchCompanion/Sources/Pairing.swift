@@ -1,8 +1,8 @@
-// Secure pairing URL parsing, host policy and a minimal bearer-token client for
-// the optional self-hosted Repnotch companion API. The client never sends
-// cookies, refuses redirects (so a bearer token can never be forwarded to
-// another origin), and requires verified HTTPS except for loopback simulator
-// development builds.
+// Secure pairing URL parsing, host policy, verified-binding client and a
+// minimal bearer-token API client for the optional self-hosted Repnotch
+// companion. The client never sends cookies, refuses redirects (so a bearer
+// token can never be forwarded to another origin), and requires verified HTTPS
+// except for loopback simulator development builds.
 import Foundation
 
 enum CompanionError: LocalizedError, Equatable {
@@ -10,27 +10,32 @@ enum CompanionError: LocalizedError, Equatable {
     case insecureHost
     case invalidPairingLink
     case invalidResponse
+    case bindingMismatch
     case server(status: Int, message: String)
     case conflict(String)
     case unauthorized
     case bodyMassDisabled
     case certificate
     case offline
-    case missingToken
+    case missingCredential
 
     var errorDescription: String? {
         switch self {
         case .invalidHost(let why): return "Host URL is invalid: \(why)"
-        case .insecureHost: return "Use a verified HTTPS host. Plain HTTP is allowed only for localhost in development builds."
+        case .insecureHost:
+            return "Use a verified HTTPS host. Plain HTTP is allowed only for localhost in development builds."
         case .invalidPairingLink: return "That pairing link or code is not valid."
         case .invalidResponse: return "The server answered with an unexpected response."
+        case .bindingMismatch:
+            return "This server no longer matches the paired instance/account. Local data stays quarantined; pair again only if you trust this host."
         case .server(let status, let message): return "Server refused the request (\(status)): \(message)"
         case .conflict(let message): return message
-        case .unauthorized: return "This paired device was revoked or its token is no longer valid. Pair again from Repnotch settings."
+        case .unauthorized:
+            return "This paired device was revoked or its token is no longer valid. Pair again from Repnotch settings."
         case .bodyMassDisabled: return "Body mass import is not enabled for this paired device."
         case .certificate: return "Could not verify the host certificate. Check the HTTPS URL and try again."
         case .offline: return "Could not reach the host. Check your connection; queued items stay on this device."
-        case .missingToken: return "No device token found. Pair this companion first."
+        case .missingCredential: return "No device credential found. Pair this companion first."
         }
     }
 }
@@ -101,6 +106,20 @@ enum HostPolicy {
         guard let url = normalized.url else { throw CompanionError.invalidHost("could not build URL") }
         return url
     }
+
+    /// Canonical origin for binding verification: lowercase scheme, host and
+    /// explicit port only (no path, query or credentials).
+    static func normalizedOrigin(_ url: URL) -> String {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased()
+        else { return "" }
+        var result = "\(scheme)://\(host)"
+        if let port = components.port {
+            result += ":\(port)"
+        }
+        return result
+    }
 }
 
 final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
@@ -127,20 +146,20 @@ struct PairingDevice: Codable, Equatable, Sendable {
     let lastUsedAt: String?
 }
 
-struct PairingGrant: Codable, Equatable, Sendable {
+struct PairingGrantV2: Codable, Equatable, Sendable {
     let token: String
+    let protocolVersion: Int
+    let accountLabel: String
+    let binding: VerifiedBinding
     let device: PairingDevice
     let scopes: [String]
 }
 
-struct PairingConfig: Codable, Equatable, Sendable {
-    let host: String
-    let sourceId: UUID
-    let deviceId: String
-    let deviceName: String
-    let tokenLast4: String
-    let bodyMassOptIn: Bool
-    let pairedAt: Date
+struct ConnectionIdentity: Codable, Equatable, Sendable {
+    let protocolVersion: Int
+    let accountLabel: String
+    let scopes: [String]
+    let binding: VerifiedBinding
 }
 
 struct NativeReceipt: Codable, Equatable, Sendable {
@@ -152,14 +171,21 @@ struct NativeReceipt: Codable, Equatable, Sendable {
     let bodyweightEntryId: String?
     let fingerprint: String
     let createdAt: String
+    let reviewId: String?
+    let protocolVersion: Int?
 }
 
 struct NativeEventResponse: Codable, Equatable, Sendable {
     let receipt: NativeReceipt
     let duplicate: Bool
+    let reviewDurablyStored: Bool?
+    let reviewId: String?
+    let protocolVersion: Int?
+    let binding: VerifiedBinding?
 }
 
 private struct PairRequest: Encodable {
+    let protocolVersion: Int
     let challenge: String?
     let code: String?
     let sourceId: String
@@ -168,6 +194,7 @@ private struct PairRequest: Encodable {
 }
 
 private struct EventEnvelope: Encodable {
+    let protocolVersion: Int
     let event: HealthEvent
 }
 
@@ -177,6 +204,41 @@ private struct ReceiptEnvelope: Decodable {
 
 private struct ErrorBody: Decodable {
     let error: String?
+}
+
+/// Exact removal guard derived from the Phase 4 executable acceptance contract:
+/// a queued event is removed only after a response for the exact operation and
+/// kind, with a verified server binding matching the credential, an allowed
+/// terminal status, and a durably stored review when the status is a review.
+func mayRemoveQueuedEvent(
+    response: NativeEventResponse?,
+    expected: HealthEvent,
+    credentialBinding: VerifiedBinding?
+) -> Bool {
+    guard let response, let binding = credentialBinding,
+          response.receipt.operationId.lowercased() == expected.operationId.uuidString.lowercased(),
+          response.receipt.kind == expected.kind.rawValue
+    else { return false }
+    if let responseBinding = response.binding {
+        guard responseBinding.origin == binding.origin,
+              responseBinding.instanceId == binding.instanceId,
+              responseBinding.accountBinding == binding.accountBinding,
+              responseBinding.deviceId == binding.deviceId,
+              responseBinding.epoch == binding.epoch
+        else { return false }
+    } else if response.protocolVersion == 2 {
+        return false
+    }
+    // Fingerprint must match the canonical v2 event we sent.
+    guard response.receipt.fingerprint == expected.canonicalFingerprint() else { return false }
+    switch response.receipt.status {
+    case "imported":
+        return true
+    case "review-required", "source-deleted-review":
+        return response.reviewDurablyStored == true
+    default:
+        return false
+    }
 }
 
 struct CompanionClient {
@@ -232,23 +294,23 @@ struct CompanionClient {
         return .server(status: status, message: message)
     }
 
-    func exchange(
+    /// Protocol v2 pairing exchange. Verifies the returned binding origin
+    /// matches the normalized host we chose before accepting the token.
+    func exchangeV2(
         host: URL,
         challenge: String?,
         code: String?,
         sourceId: UUID,
         deviceName: String,
         bodyMassOptIn: Bool
-    ) async throws -> PairingGrant {
-        guard let hostString = Optional(host.absoluteString), !hostString.isEmpty else {
-            throw CompanionError.invalidHost("missing host")
-        }
+    ) async throws -> PairingGrantV2 {
         var request = URLRequest(url: try endpoint(host: host.absoluteString, path: "api/native/pair"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         let payload = PairRequest(
+            protocolVersion: 2,
             challenge: challenge,
             code: code,
             sourceId: sourceId.uuidString.lowercased(),
@@ -260,20 +322,62 @@ struct CompanionClient {
         guard (200..<300).contains(http.statusCode) else {
             throw decodeServerError(data, status: http.statusCode)
         }
-        guard let grant = try? JSONDecoder().decode(PairingGrant.self, from: data) else {
+        guard let grant = try? JSONDecoder().decode(PairingGrantV2.self, from: data) else {
             throw CompanionError.invalidResponse
         }
+        let expectedOrigin = HostPolicy.normalizedOrigin(host)
+        guard grant.protocolVersion == 2,
+              grant.binding.origin == expectedOrigin,
+              !grant.binding.instanceId.isEmpty,
+              !grant.binding.accountBinding.isEmpty,
+              !grant.binding.deviceId.isEmpty,
+              grant.binding.epoch > 0
+        else { throw CompanionError.bindingMismatch }
         return grant
     }
 
-    func send(event: HealthEvent, config: PairingConfig, token: String) async throws -> NativeEventResponse {
-        var request = URLRequest(url: try endpoint(host: config.host, path: "api/native/health-events"))
+    /// Verified reconnect handshake for an existing credential. Returns the
+    /// server binding so the app can compare it with the stored partition.
+    func verifyConnection(credential: StoredCredential) async throws -> ConnectionIdentity {
+        var request = URLRequest(
+            url: try endpoint(host: credential.binding.origin, path: "api/native/connection")
+        )
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let (data, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            throw decodeServerError(data, status: http.statusCode)
+        }
+        guard let identity = try? JSONDecoder().decode(ConnectionIdentity.self, from: data) else {
+            throw CompanionError.invalidResponse
+        }
+        guard identity.protocolVersion == 2,
+              identity.binding.origin == credential.binding.origin,
+              identity.binding.instanceId == credential.binding.instanceId,
+              identity.binding.accountBinding == credential.binding.accountBinding,
+              identity.binding.deviceId == credential.binding.deviceId,
+              identity.binding.epoch == credential.binding.epoch
+        else { throw CompanionError.bindingMismatch }
+        return identity
+    }
+
+    func send(
+        event: HealthEvent,
+        credential: StoredCredential
+    ) async throws -> NativeEventResponse {
+        var request = URLRequest(
+            url: try endpoint(host: credential.binding.origin, path: "api/native/health-events")
+        )
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.httpBody = try JSONEncoder().encode(EventEnvelope(event: event))
+        request.httpBody = try JSONEncoder().encode(
+            EventEnvelope(protocolVersion: event.protocolVersion, event: event)
+        )
         let (data, http) = try await perform(request)
         guard (200..<300).contains(http.statusCode) else {
             throw decodeServerError(data, status: http.statusCode)
@@ -284,12 +388,15 @@ struct CompanionClient {
         return result
     }
 
-    func receipt(operationId: UUID, config: PairingConfig, token: String) async throws -> NativeReceipt {
+    func receipt(
+        operationId: UUID,
+        credential: StoredCredential
+    ) async throws -> NativeReceipt {
         let path = "api/native/receipts/\(operationId.uuidString.lowercased())"
-        var request = URLRequest(url: try endpoint(host: config.host, path: path))
+        var request = URLRequest(url: try endpoint(host: credential.binding.origin, path: path))
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         let (data, http) = try await perform(request)
         guard (200..<300).contains(http.statusCode) else {
@@ -301,11 +408,46 @@ struct CompanionClient {
         return envelope.receipt
     }
 
-    func revokeSelf(config: PairingConfig, token: String) async throws {
-        var request = URLRequest(url: try endpoint(host: config.host, path: "api/native/device"))
+    /// Fetch the sparse read-only watch projection for this paired device.
+    func watchProjection(credential: StoredCredential) async throws -> WatchMirrorSnapshot? {
+        var request = URLRequest(
+            url: try endpoint(host: credential.binding.origin, path: "api/native/watch/projection")
+        )
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let (data, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            throw decodeServerError(data, status: http.statusCode)
+        }
+        struct Envelope: Decodable { let snapshot: WatchMirrorSnapshot? }
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else {
+            throw CompanionError.invalidResponse
+        }
+        return envelope.snapshot
+    }
+
+    func clearWatchProjection(credential: StoredCredential) async throws {
+        var request = URLRequest(
+            url: try endpoint(host: credential.binding.origin, path: "api/native/watch/projection")
+        )
         request.httpMethod = "DELETE"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
+        let (data, http) = try await perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            throw decodeServerError(data, status: http.statusCode)
+        }
+    }
+
+    func revokeSelf(credential: StoredCredential) async throws {
+        var request = URLRequest(
+            url: try endpoint(host: credential.binding.origin, path: "api/native/device")
+        )
+        request.httpMethod = "DELETE"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
         let (data, http) = try await perform(request)
         guard (200..<300).contains(http.statusCode) else {
             throw decodeServerError(data, status: http.statusCode)

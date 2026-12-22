@@ -895,3 +895,74 @@ it('derives progress only from the owner’s actual sets, grouped by exact machi
   expect(legAfter.points[0]).toMatchObject({ lb: 60, reps: 12 });
   expect(legAfter.points[1]).toMatchObject({ lb: 60, reps: 8 });
 });
+
+it('keeps legacy sets without exact machine keys in a separate unknown progress bucket and out of load suggestions', async () => {
+  const { loadMachineProgress } = await import('@/lib/machines-progress-server');
+  const { loadMachineSnapshot } = await import('@/lib/machines-server');
+  const owner = await account('progress-legacy@example.invalid');
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const legacyExercise = await db.exercise.create({
+    data: {
+      userId: owner,
+      name: 'Legacy leg press',
+      category: 'ISOLATION',
+      muscleGroup: 'QUADS',
+      machineKey: null,
+    },
+  });
+  const finished = new Date(Date.now() - 60 * 60 * 1000);
+  const session = await db.session.create({
+    data: {
+      userId: owner,
+      freestyle: true,
+      startedAt: finished,
+      finishedAt: finished,
+      notes: 'Old imported session',
+    },
+  });
+  await db.set.create({
+    data: {
+      sessionId: session.id,
+      exerciseId: legacyExercise.id,
+      setNumber: 1,
+      weight: 50 * 0.45359237,
+      reps: 10,
+      completedAt: finished,
+    },
+  });
+  const data = await loadMachineProgress(owner);
+  expect(data.machines).toHaveLength(1);
+  expect(data.machines[0]).toMatchObject({
+    key: 'unknown:Legacy leg press',
+    station: null,
+    variant: null,
+    unknown: true,
+    unknownLabel: 'Legacy leg press',
+  });
+  expect(data.machines[0]!.points[0]).toMatchObject({ lb: 50, reps: 10 });
+
+  // Name-only legacy rows cannot prefill or suggest a load for the exact
+  // machine (`leg-press`, standard variant, unnumbered).
+  const snapshot = await loadMachineSnapshot(owner);
+  expect(snapshot.previous.some((item) => item.key === 'leg-press:standard:')).toBe(false);
+
+  // Once a canonical exact machine result exists it forms exactly that group,
+  // while the unknown legacy group remains separate.
+  const exact = await post(owner, {
+    kind: 'lift',
+    id: crypto.randomUUID(),
+    sets: [
+      liftSet('leg-press', { lb: 55, reps: 8, easy: null, effort: null, at: Date.now() - 2000 }),
+    ],
+  });
+  expect(exact.status).toBe(200);
+  const after = await loadMachineProgress(owner);
+  expect(after.machines.map((group) => group.key)).toEqual([
+    'leg-press:standard:',
+    'unknown:Legacy leg press',
+  ]);
+  const snapAfter = await loadMachineSnapshot(owner);
+  expect(
+    snapAfter.previous.find((item) => item.key === 'leg-press:standard:')?.sets[0],
+  ).toMatchObject({ lb: 55, reps: 8 });
+});

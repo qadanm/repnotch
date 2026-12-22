@@ -349,7 +349,10 @@ describe('stepper helpers', () => {
     const { stepWeightValue } = await import('./machines-proposal');
     expect(stepWeightValue('50', 1, { stepLb: 2.5, stackPinsLb: [] })).toBe('52.5');
     expect(stepWeightValue('50', 1, { stackPinsLb: [] })).toBe('55');
-    expect(stepWeightValue('', 1, { stepLb: 2.5, stackPinsLb: [] })).toBe('2.5');
+    expect(stepWeightValue('', 1, { stepLb: 2.5, stackPinsLb: [] })).toBe('');
+    expect(stepWeightValue('', -1, {})).toBe('');
+    expect(stepWeightValue('', 1, {})).toBe('');
+    expect(stepWeightValue('', -1, { stackPinsLb: [50, 55] })).toBe('');
   });
 
   it('steps reps within 1..100', async () => {

@@ -1231,3 +1231,10 @@
     transition: none;
   }
 }
+
+/* Small/short viewports must scroll past the session header rather than lose the remaining viewport. */
+@media (max-width: 359px), (max-height: 500px) {
+  .activeHeader {
+    position: static;
+  }
+}

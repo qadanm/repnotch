@@ -64,8 +64,11 @@ export function PreferencesForm({
   const t = useTranslations('machines.preferences');
   const router = useRouter();
   const [form, setForm] = useState(() => prefsToForm(initialPreferences));
+  const [savedForm, setSavedForm] = useState(() => prefsToForm(initialPreferences));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(savedForm);
 
   function toggleDay(weekday: number) {
     setForm((current) => {
@@ -170,7 +173,9 @@ export function PreferencesForm({
         setMessage({ text: t('error'), error: true });
         return;
       }
-      setForm(prefsToForm(json.preferences));
+      const saved = prefsToForm(json.preferences);
+      setForm(saved);
+      setSavedForm(saved);
       setMessage({ text: t('saved'), error: false });
       router.refresh();
     } catch {
@@ -403,23 +408,34 @@ export function PreferencesForm({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
-        <button
-          type="button"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-          onClick={reset}
-          disabled={saving}
+      <div className="preferences-apply-bar sticky z-10 grid gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
+        <p
+          role="status"
+          data-testid="preferences-dirty-status"
+          className={
+            dirty ? 'text-sm font-semibold text-foreground' : 'text-sm text-muted-foreground'
+          }
         >
-          <RotateCcw className="size-4" aria-hidden="true" />
-          {t('reset')}
-        </button>
-        <button
-          type="submit"
-          className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          disabled={saving}
-        >
-          {saving ? t('saving') : t('apply')}
-        </button>
+          {dirty ? t('dirty') : t('noChanges')}
+        </p>
+        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            onClick={reset}
+            disabled={saving}
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+            {t('reset')}
+          </button>
+          <button
+            type="submit"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            disabled={saving}
+          >
+            {saving ? t('saving') : t('apply')}
+          </button>
+        </div>
       </div>
     </form>
   );

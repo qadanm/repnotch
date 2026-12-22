@@ -61,3 +61,77 @@ export function nextPlannedDay(
   now: Date,
   trainingDays: readonly unknown[] | null | undefined,
 ): PlannedDay | null;
+
+export type DayPrimary =
+  | 'verify-account'
+  | 'loading'
+  | 'recover-storage'
+  | 'resume'
+  | 'pending-finish'
+  | 'review-finish'
+  | 'view-session'
+  | 'start'
+  | 'walk'
+  | 'start-optional';
+
+export interface ProjectDayInput {
+  ownerId: string | null;
+  verifiedOwnerId: string | null;
+  storage: 'loading' | 'ready' | 'failed';
+  draft?: { userId?: string; id: string; sets?: number } | null;
+  operations?: ReadonlyArray<{
+    userId?: string;
+    kind: string;
+    status: string;
+    serverId?: string | null;
+    day?: string | null;
+    eventAt?: number;
+    complete?: boolean;
+  }>;
+  confirmedSessions?: ReadonlyArray<{
+    sessionId: string;
+    userId?: string;
+    day: string;
+    setCount: number;
+    complete?: boolean;
+    at: number;
+  }>;
+  today: string;
+  plannedLift: boolean;
+  walkEnabled: boolean;
+  walkRemainingM: number;
+}
+
+export interface DayProjection {
+  primary: DayPrimary;
+  secondary: string | null;
+  canCreateDraft: boolean;
+  walkAvailable: boolean;
+  draftId?: string;
+  sessionId?: string;
+  complete?: boolean;
+  unresolvedFinish?: number;
+}
+
+export function projectDay(input: ProjectDayInput): DayProjection;
+export function mayCreateNewDraft(input: {
+  userId: string | null;
+  draft: { userId?: string } | null;
+  operations: ReadonlyArray<{
+    userId?: string;
+    kind: string;
+    status: string;
+    serverId?: string | null;
+  }>;
+}): 'account-mismatch' | 'resume-existing' | 'unresolved-finish' | 'create-explicitly';
+export function walkTotals(input: {
+  today: string;
+  sessions: ReadonlyArray<{ sessionId: string; day: string; walkMeters: number }>;
+  operations: ReadonlyArray<{
+    kind: string;
+    day?: string | null;
+    walkMeters?: number;
+    status: string;
+    serverId?: string | null;
+  }>;
+}): { confirmed: number; pending: number; attention: number };

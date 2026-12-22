@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ApiError, handleApiError, requireApiUserId } from '@/lib/api';
 import { db } from '@/lib/db';
+import { lockMachineUser } from '@/lib/machines-server';
 import { nativeDeviceView } from '@/lib/native/pairing';
 
 // GET /api/native/devices: active paired native companions for the signed-in
@@ -35,9 +36,13 @@ export async function DELETE(req: Request) {
     if (req.headers.get('x-account') !== userId) {
       throw new ApiError(403, 'Account changed. Sign in again.');
     }
-    const result = await db.nativeDevice.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    const result = await db.$transaction(async (tx) => {
+      await lockMachineUser(tx, userId);
+      await tx.nativeWatchMirror.deleteMany({ where: { userId } });
+      return tx.nativeDevice.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
     });
     return NextResponse.json({ ok: true, revoked: result.count });
   } catch (err) {

@@ -90,9 +90,7 @@ export function SyncStatusBar({ ops, notice, online = true, onOpenDetails }: Bar
         )}
         <span className="min-w-0">
           {text}
-          {!online && status.kind !== 'syncing'
-            ? ` · ${s('pendingSaved', { count: status.count })}`
-            : ''}
+          {!online && status.kind === 'pending' ? ` · ${s('offlineShort')}` : ''}
         </span>
       </span>
       <button

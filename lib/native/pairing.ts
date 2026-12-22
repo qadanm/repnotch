@@ -82,6 +82,8 @@ export function receiptJson(receipt: {
   sessionId: string | null;
   bodyweightEntryId: string | null;
   fingerprint: string;
+  reviewId?: string | null;
+  protocolVersion?: number;
   createdAt: Date;
 }) {
   return {
@@ -92,6 +94,8 @@ export function receiptJson(receipt: {
     ...(receipt.sessionId ? { sessionId: receipt.sessionId } : {}),
     ...(receipt.bodyweightEntryId ? { bodyweightEntryId: receipt.bodyweightEntryId } : {}),
     fingerprint: receipt.fingerprint,
+    ...(receipt.reviewId ? { reviewId: receipt.reviewId } : {}),
+    ...(receipt.protocolVersion !== undefined ? { protocolVersion: receipt.protocolVersion } : {}),
     createdAt: receipt.createdAt.toISOString(),
   };
 }
@@ -104,6 +108,10 @@ export interface AuthenticatedNativeDevice {
   scopes: string[];
   tokenLast4: string;
   name: string;
+  tokenHash: string;
+  epoch: number;
+  deviceId: string;
+  accountBinding: string | null;
 }
 
 // Bearer-only authentication for native endpoints. No cookie/session is
@@ -127,6 +135,10 @@ export async function requireNativeDevice(
       tokenLast4: true,
       name: true,
       revokedAt: true,
+      tokenHash: true,
+      epoch: true,
+      deviceId: true,
+      accountBinding: true,
     },
   });
   if (!device || device.revokedAt)
@@ -145,10 +157,106 @@ export async function requireNativeDevice(
     scopes: device.scopes,
     tokenLast4: device.tokenLast4,
     name: device.name,
+    tokenHash: device.tokenHash,
+    epoch: device.epoch,
+    deviceId: device.deviceId ?? device.id,
+    accountBinding: device.accountBinding,
   };
 }
 
+// Deployment proxy policy: X-Forwarded-For is only trusted to the configured
+// number of proxy hops, counted from the RIGHT (the value appended by our
+// reverse proxy). A client-supplied prefix can therefore never choose another
+// bucket. Set REPNOTCH_TRUSTED_PROXY_HOPS=0 when the app is exposed directly.
+export function trustedProxyHops(): number {
+  const raw = process.env.REPNOTCH_TRUSTED_PROXY_HOPS;
+  const parsed = raw === undefined ? 1 : Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) return 1;
+  return Math.min(10, Math.floor(parsed));
+}
+
 export function clientIp(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || req.headers.get('x-real-ip') || 'local';
+  const hops = trustedProxyHops();
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (hops > 0 && forwarded) {
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const chosen = parts[parts.length - hops];
+    if (chosen) return chosen.slice(0, 64);
+  }
+  const real = req.headers.get('x-real-ip')?.trim();
+  return real ? real.slice(0, 64) : 'local';
+}
+
+// Stable opaque identity of this database instance. Persisted in PostgreSQL at
+// first use; never derived from hostname/env. Restoring the same database
+// keeps it; a fresh database gets a new random value.
+export async function getServerInstanceId(): Promise<string> {
+  const existing = await db.serverInstance.findUnique({ where: { key: 'singleton' } });
+  if (existing) return existing.instanceId;
+  const instanceId = `inst_${randomBytes(16).toString('hex')}`;
+  try {
+    const created = await db.serverInstance.create({
+      data: { key: 'singleton', instanceId },
+    });
+    return created.instanceId;
+  } catch {
+    const raced = await db.serverInstance.findUnique({ where: { key: 'singleton' } });
+    if (raced) return raced.instanceId;
+    throw new Error('Could not initialize server instance identity.');
+  }
+}
+
+// Stable pseudonymous per-account binding (never email). Runs inside a
+// transaction that already locked the user row.
+export async function ensureAccountBinding(
+  tx: Pick<typeof db, 'user'>,
+  userId: string,
+): Promise<string> {
+  const current = await tx.user.findUnique({
+    where: { id: userId },
+    select: { nativeAccountBinding: true },
+  });
+  if (current?.nativeAccountBinding) return current.nativeAccountBinding;
+  const binding = `acct_${randomBytes(16).toString('hex')}`;
+  await tx.user.updateMany({
+    where: { id: userId, nativeAccountBinding: null },
+    data: { nativeAccountBinding: binding },
+  });
+  const updated = await tx.user.findUnique({
+    where: { id: userId },
+    select: { nativeAccountBinding: true },
+  });
+  if (!updated?.nativeAccountBinding) throw new ApiError(500, 'Could not bind native account.');
+  return updated.nativeAccountBinding;
+}
+
+export function pairingBindingResponse(binding: {
+  origin: string;
+  instanceId: string;
+  accountBinding: string;
+  deviceId: string;
+  epoch: number;
+}) {
+  return {
+    protocolVersion: 2,
+    origin: binding.origin,
+    instanceId: binding.instanceId,
+    accountBinding: binding.accountBinding,
+    deviceId: binding.deviceId,
+    epoch: binding.epoch,
+  };
+}
+
+export function normalizedOrigin(req: Request): string {
+  const url = new URL(req.url);
+  // The server's externally visible origin comes from deployment headers when
+  // present (reverse proxy), normalized without path/credentials.
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.headers.get('host') || url.host;
+  const proto = forwardedProto || url.protocol.replace(':', '');
+  return `${proto === 'https' ? 'https' : proto === 'http' ? 'http' : 'https'}://${host}`.toLowerCase();
 }

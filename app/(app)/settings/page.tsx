@@ -7,6 +7,7 @@ import { SettingsClient } from '@/components/settings/settings-client';
 import { ProfileSection } from '@/components/settings/profile-section';
 import { ImportSection } from '@/components/settings/import-section';
 import { NativeHealthSection } from '@/components/settings/native-health-section';
+import { NativeReviewsSection } from '@/components/settings/native-reviews-section';
 import { cardioDistanceUnit } from '@/lib/cardio';
 import { GymProfilesSection } from '@/components/settings/gym-profiles-section';
 import { McpSection } from '@/components/settings/mcp-section';
@@ -97,6 +98,8 @@ export default async function SettingsPage() {
         />
 
         <NativeHealthSection userId={auth.userId} />
+
+        <NativeReviewsSection userId={auth.userId} />
 
         <ImportSection distanceUnit={cardioDistanceUnit(user)} />
 

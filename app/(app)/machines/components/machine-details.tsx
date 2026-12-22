@@ -71,6 +71,7 @@ interface Props {
   hasSets: boolean;
   weightUnit?: MachineWeightUnit;
   disabled?: boolean;
+  setupForNumber?: (machineNumber: string) => MachineSetupRecord | null;
   onSelectVariant: (variant: Variant) => Promise<void> | void;
   onSaveSetup: (values: SetupFormValues) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
   onPickPhoto: (file: File) => Promise<PhotoActionResult>;
@@ -88,6 +89,7 @@ function MachineDetailsForm({
   hasSets,
   weightUnit = 'LB',
   disabled = false,
+  setupForNumber,
   onSelectVariant,
   onSaveSetup,
   onPickPhoto,
@@ -113,9 +115,40 @@ function MachineDetailsForm({
   const [saving, setSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const setupTouched = useRef(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
+  const initial = {
+    seat: setup?.seat ?? '',
+    adjustments: setup?.adjustments ?? '',
+    pins: (setup?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
+    step: setup?.stepLb != null ? formatDisplayWeight(setup.stepLb, weightUnit) : '',
+    mode: ((setup?.stackPinsLb.length ?? 0) > 0
+      ? 'pins'
+      : setup?.stepLb != null
+        ? 'step'
+        : 'none') as ProgressionMode,
+    number: machineNumber,
+  };
+  const applySetupFields = (target: MachineSetupRecord | null) => {
+    setSeat(target?.seat ?? '');
+    setAdjustments(target?.adjustments ?? '');
+    setPins(
+      (target?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
+    );
+    setStep(target?.stepLb != null ? formatDisplayWeight(target.stepLb, weightUnit) : '');
+    setMode(
+      (target?.stackPinsLb.length ?? 0) > 0 ? 'pins' : target?.stepLb != null ? 'step' : 'none',
+    );
+  };
+  const dirty =
+    seat !== initial.seat ||
+    adjustments !== initial.adjustments ||
+    pins !== initial.pins ||
+    step !== initial.step ||
+    mode !== initial.mode ||
+    (!hasSets && number !== initial.number);
 
   function photoErrorText(result: Exclude<PhotoActionResult, 'ok'>): string {
     if (result === 'decode') return t('photoReadError');
@@ -270,7 +303,15 @@ function MachineDetailsForm({
             maxLength={6}
             placeholder={t('machinePlaceholder')}
             value={hasSets ? machineNumber : number}
-            onChange={(e) => setNumber(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setNumber(next);
+              // Typing a different physical unit loads that unit's own saved
+              // setup, unless the user has already edited setup fields here.
+              if (!setupTouched.current && setupForNumber) {
+                applySetupFields(setupForNumber(next));
+              }
+            }}
             disabled={disabled || hasSets || switching}
           />
         </label>
@@ -295,7 +336,10 @@ function MachineDetailsForm({
               maxLength={35}
               placeholder={t('seatPlaceholder')}
               value={seat}
-              onChange={(e) => setSeat(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setSeat(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
@@ -310,7 +354,10 @@ function MachineDetailsForm({
               maxLength={200}
               placeholder={t('adjustmentsPlaceholder')}
               value={adjustments}
-              onChange={(e) => setAdjustments(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setAdjustments(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
@@ -336,6 +383,7 @@ function MachineDetailsForm({
                 value={option.id}
                 checked={mode === option.id}
                 onChange={() => {
+                  setupTouched.current = true;
                   setMode(option.id);
                   setFormError(null);
                 }}
@@ -361,7 +409,10 @@ function MachineDetailsForm({
               inputMode="decimal"
               placeholder={t('pinsPlaceholder')}
               value={pins}
-              onChange={(e) => setPins(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setPins(e.target.value);
+              }}
               disabled={disabled}
               aria-invalid={formError != null ? true : undefined}
             />
@@ -381,7 +432,10 @@ function MachineDetailsForm({
               min="0"
               max={MAX_LB}
               value={step}
-              onChange={(e) => setStep(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setStep(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
@@ -486,6 +540,14 @@ function MachineDetailsForm({
           {formError}
         </p>
       )}
+      <p
+        role="status"
+        className={
+          dirty ? 'text-sm font-semibold text-foreground' : 'text-sm text-muted-foreground'
+        }
+      >
+        {dirty ? t('unsaved') : t('noChanges')}
+      </p>
 
       <div className="grid grid-cols-2 gap-2.5">
         <button
@@ -511,6 +573,7 @@ function MachineDetailsForm({
 export function MachineDetailsSheet({ open, ...props }: Props) {
   const t = useTranslations('machines.details');
   const s = useTranslations('machines.session');
+  const artT = useTranslations('machines.art');
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent
@@ -523,6 +586,15 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
           </DialogTitle>
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
+        <div className="grid gap-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- original local vector artwork */}
+          <img
+            src={`/repnotch/machines/${props.station}-${props.variant}.svg`}
+            alt=""
+            className="h-36 w-full rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          />
+          <p className="text-xs text-muted-foreground">{artT('note')}</p>
+        </div>
         <MachineDetailsForm
           key={`${props.station}:${props.variant}:${props.machineNumber}`}
           {...props}

@@ -62,6 +62,10 @@ function uniqueEmail(prefix = 'repnotch') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
 }
 
+// Deterministic Monday (a default lifting day) in the recent past so tests that
+// exercise Today's direct Start action do not depend on the real weekday.
+const LIFT_DAY = new Date(2026, 11, 21, 10, 0, 0);
+
 async function signup(page: Page) {
   const email = uniqueEmail();
   await page.goto('/signup');
@@ -163,7 +167,14 @@ async function logSet(page: Page, lb: number, reps: number, easy: boolean) {
 }
 
 async function finishEarly(page: Page) {
-  await page.getByRole('button', { name: 'Finish early' }).click();
+  const direct = page.getByRole('button', { name: 'Finish early', exact: true });
+  if (await direct.isVisible().catch(() => false)) {
+    await direct.click();
+  } else {
+    // On focused rest the secondary finish/undo actions live in the Plan sheet.
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish early' }).click();
+  }
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Save partial workout' }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
@@ -180,14 +191,18 @@ test('today: first use starts one direct workout, keeps every section and drops 
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
 
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^(Full body|Walk)$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
   await expect(page.locator('main img[src="/brand/selector.jpg"]')).toHaveCount(0);
-  await expect(page.getByText('No body metrics, photo or gym membership required.')).toBeVisible();
-  await expect(page.locator('#other-training')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add walk', exact: true })).toBeVisible();
+  // Phase 4 keeps Today a compact day agenda: account/tools live in More.
+  await expect(page.locator('#other-training')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('@capture.invalid');
   await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
 
   const bottomNav = page.getByRole('navigation', { name: 'Sections' });
@@ -196,7 +211,15 @@ test('today: first use starts one direct workout, keeps every section and drops 
   }
   await bottomNav.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'More', level: 1 })).toBeVisible();
-  for (const href of ['/progress', '/programs', '/coach', '/chat', '/exercises', '/settings']) {
+  for (const href of [
+    '/progress',
+    '/programs',
+    '/coach',
+    '/chat',
+    '/exercises',
+    '/settings',
+    '/more/preferences',
+  ]) {
     await expect(page.locator(`main a[href="${href}"]`)).toBeVisible();
   }
   await expect(bottomNav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute(
@@ -241,25 +264,33 @@ test('today: first use starts one direct workout, keeps every section and drops 
   expect(errors).toEqual([]);
 });
 
-test('today: a suggested walking day offers the walk first', async ({ page }) => {
-  // Tuesday 22 Dec 2026, local browser calendar: a default walking day.
-  await page.clock.install({ time: new Date(2026, 11, 22, 9, 0, 0) });
+test('today: a suggested walking day offers the walk first and a real Log walk dialog', async ({
+  page,
+}) => {
+  // Tuesday 15 Dec 2026 (in the recent past so a synthetic walk timestamp is
+  // never in the server's future), local calendar: a default walk-first day.
+  await page.clock.install({ time: new Date(2026, 11, 15, 9, 0, 0) });
   await signup(page);
-  const logWalk = page.getByRole('link', { name: 'Log a walk' });
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  const logWalk = page.getByRole('button', { name: 'Log walk', exact: true });
   await expect(logWalk).toBeVisible();
-  await expect(logWalk).toHaveAttribute('href', '/machines#walk-heading');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start optional workout' })).toBeVisible();
+  // The walk card remains a second real entry point.
+  await expect(page.getByRole('button', { name: 'Add walk', exact: true })).toBeVisible();
+
   await logWalk.click();
-  await expect(page).toHaveURL(/\/machines#walk-heading$/);
-  await expect(page.getByRole('heading', { name: 'Daily walk' })).toBeInViewport();
-  const walkBox = await page.locator('#walk').boundingBox();
-  const planBox = await page.getByRole('heading', { name: 'Today', exact: true }).boundingBox();
-  expect(walkBox).not.toBeNull();
-  expect(planBox).not.toBeNull();
-  expect(walkBox!.y).toBeLessThan(planBox!.y);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Miles').fill('1');
+  await dialog.getByLabel('Minutes').fill('20');
+  await dialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('today-week-summary')).toContainText('1.00 mi walked');
 });
 
 test('today: an unfinished circuit is resumed before any new start', async ({ page }) => {
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page).toHaveURL(/\/machines$/);
@@ -287,6 +318,7 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
   page,
 }) => {
   test.setTimeout(120_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -313,12 +345,14 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
   ).toBeVisible();
   await expect(page.getByText(/Seat 4/).first()).toBeVisible();
 
-  // Switching to a second physical unit reloads only its own (empty) history.
-  await saveSetup(page, { machineNumber: '2' }, { expectResponse: false });
+  // Switching to a second physical unit reloads only its own (empty) history,
+  // and setup entered in the same Details sheet is kept, not silently dropped.
+  await saveSetup(page, { machineNumber: '2', seat: '7', pins: '60, 70' });
   await expect(page.getByText(/Machine #2/).first()).toBeVisible();
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await expect(page.getByText('First visit on this machine')).toBeVisible();
   await expect(page.getByText(/Try 55 lb/)).toHaveCount(0);
+  await expect(page.getByText(/Seat 7/).first()).toBeVisible();
 
   // The stale load from machine 1 must never come back after a reload.
   await page.reload();
@@ -347,7 +381,7 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
 test('circuit: rest announces readiness once, never auto-logs, and defer can be undone', async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -392,7 +426,12 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   page,
 }) => {
   await signup(page);
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  // Start from Train so this test never depends on whether the real current
+  // day is a default lifting day; its date assertions below use the real day.
+  await page.goto('/machines');
+  await page
+    .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+    .click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 40, 10, false);
   await skipRest(page);
@@ -473,6 +512,7 @@ test.describe('ambiguous finish without a service worker', () => {
     page,
   }) => {
     test.setTimeout(90_000);
+    await page.clock.install({ time: LIFT_DAY });
     await signup(page);
     await page.getByRole('button', { name: 'Start workout', exact: true }).click();
     await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -552,6 +592,7 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   page,
 }) => {
   test.setTimeout(150_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.goto('/more');
   await page.getByRole('link', { name: 'Training preferences' }).click();
@@ -728,7 +769,12 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   // Two past local dates (server real time is later; timestamps stay valid).
   await page.clock.install({ time: new Date(2026, 11, 15, 10, 0, 0) });
   await signup(page);
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  // Dec 15 2026 is a Tuesday (walk-first under default preferences); start the
+  // explicit workout from the Train screen.
+  await page.goto('/machines');
+  await page
+    .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+    .click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 50, 10, false);
   await skipRest(page);
@@ -805,6 +851,414 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   await expect(walkRow).toContainText('Manual');
   await page.getByRole('button', { name: 'All time' }).click();
   await expect(walkingSummary).toContainText('across all recorded history');
+});
+
+test.describe('pending finish projection without a service worker', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('pending finish survives reload, blocks a second draft in another tab, and clears after the exact receipt', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    await page.clock.install({ time: LIFT_DAY });
+    await signup(page);
+    // A second tab opened while idle still shows Start after the first tab
+    // finishes; the store transaction guard (not React state) must block it.
+    const staleTab = await context.newPage();
+    await staleTab.goto('/machines');
+    await expect(staleTab.locator('#plan-heading')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await expect(page.locator('#station-heading')).toHaveText('Leg press');
+    await logSet(page, 50, 10, true);
+    await skipRest(page);
+    await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
+
+    let first = true;
+    await page.route('**/api/machines', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (first) {
+        first = false;
+        // The server commits, then the response is lost to this tab.
+        await route.fetch();
+        await route.abort('failed');
+        return;
+      }
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Synthetic temporary outage' }),
+      });
+    });
+
+    await page.getByRole('button', { name: 'Finish early', exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Save partial workout' }).click();
+    await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
+    await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
+
+    // The stale idle tab still shows its old Start button; clicking it must
+    // fail closed inside the same IndexedDB transaction and create no draft.
+    await staleTab.getByRole('button', { name: 'Start full body · 8 machines' }).click();
+    await expect(staleTab.getByText(/waiting for a saved receipt/)).toBeVisible();
+    await expect(staleTab.locator('#station-heading')).toHaveCount(0);
+    const staleDrafts = await staleTab.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('GymCoachDB');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise<unknown[]>((resolve, reject) => {
+        const tx = db.transaction('machineDrafts', 'readonly');
+        const request = tx.objectStore('machineDrafts').getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return rows.length;
+    });
+    expect(staleDrafts).toBe(0);
+    await staleTab.close();
+
+    // Today shows pending, not saved, and never invites a second draft.
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Workout saved on this device' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
+    await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+
+    // The pending state survives reload; the immutable operation stays queued.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Workout saved on this device' })).toBeVisible();
+
+    // Owner-scoped receipt check confirms the exact committed session.
+    await page.getByRole('button', { name: 'Review sync', exact: true }).first().click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Check save status' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Check save status' }).click();
+    await expect(sheet.getByText('Everything is saved on the server.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await sheet.locator('details summary').click();
+    await expect(
+      sheet.getByRole('link', { name: 'Review or correct saved session' }),
+    ).toHaveAttribute('href', /\/history\/[^/]+\/edit$/);
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    // Today now shows the confirmed partial session and offers an explicit
+    // second start only after confirmation.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Partial workout recorded' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start another in Train' })).toBeVisible();
+    const backup = (await (await page.request.get('/api/backup')).json()) as {
+      sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+    };
+    expect(
+      backup.sessions.filter((session) =>
+        session.sets.some((set) => set.exerciseName !== 'Walking'),
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+test('today: a walk is independently loggable on a lift day and partial walks sum without duplicates', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // Pick this week's Monday (a default lifting day) at a past/current timestamp.
+  const real = new Date();
+  const offset = (real.getDay() + 6) % 7;
+  const clockTime = new Date(real);
+  if (offset > 0) {
+    clockTime.setDate(real.getDate() - offset);
+    clockTime.setHours(9, 0, 0, 0);
+  }
+  await page.clock.install({ time: clockTime });
+  await signup(page);
+
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  for (const [miles, minutes, total] of [
+    ['0.5', '10', '0.50 / 1 mi today'],
+    ['0.5', '15', '1.00 / 1 mi today'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Log walk', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Miles').fill(miles);
+    await dialog.getByLabel('Minutes').fill(minutes);
+    await dialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(total).first()).toBeVisible({ timeout: 15_000 });
+  }
+  await expect
+    .poll(async () => {
+      const dump = (await (await page.request.get('/api/backup')).json()) as {
+        sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+      };
+      return dump.sessions.filter((session) =>
+        session.sets.some((set) => set.exerciseName === 'Walking'),
+      ).length;
+    })
+    .toBe(2);
+  await page.reload();
+  await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible();
+  await expect(page.getByTestId('today-week-summary')).toContainText('1.00 mi walked');
+
+  // Two separate walk operations, each stored once, never merged into one row.
+  const backup = (await (await page.request.get('/api/backup')).json()) as {
+    sessions: Array<{ sets: Array<{ exerciseName: string | null; distanceM: number | null }> }>;
+  };
+  const walks = backup.sessions.filter((session) =>
+    session.sets.some((set) => set.exerciseName === 'Walking'),
+  );
+  expect(walks).toHaveLength(2);
+  const totalMeters = walks.reduce((sum, session) => sum + (session.sets[0]?.distanceM ?? 0), 0);
+  expect(totalMeters).toBeGreaterThan(1609);
+  expect(totalMeters).toBeLessThan(1610);
+});
+
+test('preferences: custom training days and a disabled walk goal drive Today and Train', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // Tuesday 15 Dec 2026 (past, local calendar).
+  await page.clock.install({ time: new Date(2026, 11, 15, 9, 0, 0) });
+  await signup(page);
+  await page.goto('/more/preferences');
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('No unsaved changes');
+
+  // Default Mon/Wed/Fri -> only Tuesday; disable the walk goal.
+  for (const day of ['Mon', 'Wed', 'Fri']) {
+    await page.getByRole('checkbox', { name: new RegExp(day) }).click();
+  }
+  await page.getByRole('checkbox', { name: /Tue/ }).click();
+  await page.getByLabel('Track a daily walk goal').uncheck();
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Apply preferences' }).click();
+  await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('No unsaved changes');
+
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /Tue/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Mon/ })).not.toBeChecked();
+  await expect(page.getByLabel('Track a daily walk goal')).not.toBeChecked();
+
+  // Tuesday is now a chosen lifting day: Start workout primary, independent
+  // Log walk still available, walk goal explicitly off.
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.getByText('Walk goal off').first()).toBeVisible();
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 1 workouts');
+
+  // Wednesday is not scheduled and walk goal is off: calm optional start,
+  // independent walk, and no "walking day" pressure on Train.
+  await page.clock.setSystemTime(new Date(2026, 11, 16, 9, 0, 0));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await page.goto('/machines');
+  await expect(page.getByRole('heading', { name: 'Optional day', level: 1 })).toBeVisible();
+});
+
+test('account switch in another tab hides the previous account workout until sign-in', async ({
+  page,
+  context,
+}) => {
+  await page.clock.install({ time: LIFT_DAY });
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await logSet(page, 45, 11, false);
+  await skipRest(page);
+  await expect(page.getByText('Set 1 · 45 lb × 11')).toBeVisible();
+
+  const otherTab = await context.newPage();
+  await otherTab.goto('/more');
+  await otherTab.locator('main').getByRole('button', { name: 'Log out' }).click();
+  await expect(otherTab).toHaveURL(/\/login$/);
+  await otherTab.close();
+
+  // The still-open tab sees the shared account change and hides its workout.
+  await expect(page.getByRole('heading', { name: /Signed in to another account/ })).toBeVisible();
+  await expect(page.locator('#station-heading')).toHaveCount(0);
+  await expect(page.getByText('Set 1 · 45 lb × 11')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
+});
+
+test('watch mirror: opt-in from active session sends sparse read-only projection and stopping clears it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.clock.install({ time: LIFT_DAY });
+  await signup(page);
+  const userId = await page.evaluate(() =>
+    window.localStorage.getItem('gymcoach-signed-in-account'),
+  );
+  expect(userId).toBeTruthy();
+  const challengeRes = await page.request.post('/api/native/pairing/challenge', {
+    headers: { 'x-account': userId! },
+  });
+  expect(challengeRes.ok()).toBeTruthy();
+  const challenge = (await challengeRes.json()) as { challenge: string };
+  const sourceId = crypto.randomUUID();
+  const pairRes = await page.request.post('/api/native/pair', {
+    headers: {
+      'x-forwarded-for': `10.${220 + Math.floor(Math.random() * 20)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`,
+    },
+    data: {
+      protocolVersion: 2,
+      challenge: challenge.challenge,
+      sourceId,
+      deviceName: 'Synthetic Watch Test',
+      bodyMassOptIn: false,
+    },
+  });
+  expect(pairRes.ok()).toBeTruthy();
+  const grant = (await pairRes.json()) as { token: string; device: { id: string } };
+  const projection = async () => {
+    const res = await page.request.get('/api/native/watch/projection', {
+      headers: { authorization: `Bearer ${grant.token}` },
+    });
+    expect(res.ok()).toBeTruthy();
+    return (await res.json()) as { snapshot: Record<string, unknown> | null };
+  };
+
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const plan = page.getByRole('dialog');
+  const toggle = plan.getByTestId('watch-mirror-toggle');
+  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  await toggle.click();
+  await expect(plan.getByTestId('watch-mirror-status')).toContainText('Mirroring');
+  await expect.poll(async () => (await projection()).snapshot?.station).toBe('Leg press');
+  const stationSnapshot = (await projection()).snapshot!;
+  expect(stationSnapshot).toMatchObject({
+    v: 1,
+    mode: 'station',
+    done: 0,
+    total: 16,
+    station: 'Leg press',
+    restEndsAt: null,
+  });
+  expect(JSON.stringify(stationSnapshot)).not.toMatch(/lb|reps|kg|token|weight/);
+  await page.keyboard.press('Escape');
+  await expect(plan).toBeHidden();
+
+  // Logging a set updates the projection to rest with an absolute deadline.
+  await logSet(page, 50, 10, false);
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await expect.poll(async () => (await projection()).snapshot?.mode).toBe('rest');
+  const restSnapshot = (await projection()).snapshot!;
+  expect(restSnapshot.done).toBe(1);
+  expect(typeof restSnapshot.restEndsAt).toBe('number');
+
+  // Foreground opt-in lives in the Plan sheet; stopping clears immediately.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const stopToggle = page.getByRole('dialog').getByTestId('watch-mirror-toggle');
+  await expect(stopToggle).toContainText('Stop mirroring');
+  await stopToggle.click();
+  await expect.poll(async () => (await projection()).snapshot).toBeNull();
+});
+
+test('native reviews: overlap review appears in More and resolves from Settings without a duplicate walk', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signup(page);
+  const userId = await page.evaluate(() =>
+    window.localStorage.getItem('gymcoach-signed-in-account'),
+  );
+  expect(userId).toBeTruthy();
+  const now = Date.now();
+  const manualWalk = await page.request.post('/api/machines', {
+    headers: { 'x-account': userId! },
+    data: { kind: 'walk', id: crypto.randomUUID(), miles: 0.6, minutes: 12, at: now },
+  });
+  expect(manualWalk.ok()).toBeTruthy();
+
+  const challengeRes = await page.request.post('/api/native/pairing/challenge', {
+    headers: { 'x-account': userId! },
+  });
+  const challenge = (await challengeRes.json()) as { challenge: string };
+  const pairRes = await page.request.post('/api/native/pair', {
+    headers: {
+      'x-forwarded-for': `10.${230 + Math.floor(Math.random() * 20)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`,
+    },
+    data: {
+      protocolVersion: 2,
+      challenge: challenge.challenge,
+      sourceId: crypto.randomUUID(),
+      deviceName: 'Synthetic Review Test',
+      bodyMassOptIn: false,
+    },
+  });
+  expect(pairRes.ok()).toBeTruthy();
+  const grant = (await pairRes.json()) as {
+    token: string;
+    sourceId: string;
+    binding: { accountBinding: string };
+  };
+  const sourceId = (
+    await page.request
+      .get('/api/native/devices')
+      .then(async (r) => (await r.json()) as { devices: Array<{ id: string; sourceId: string }> })
+  ).devices[0]!.sourceId;
+  const sampleKey = await page.evaluate(async (seed) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+    return Array.from(new Uint8Array(bytes))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }, `sample:${sourceId}:e2e`);
+  const nativeEvent = {
+    version: 2,
+    operationId: crypto.randomUUID(),
+    source: 'apple-health',
+    sourceId,
+    kind: 'walk',
+    eventAt: new Date(now - 3 * 60_000).toISOString(),
+    sampleKey,
+    payload: { endAt: new Date(now + 5 * 60_000).toISOString(), distanceM: 1000 },
+  };
+  const ingest = await page.request.post('/api/native/health-events', {
+    headers: { authorization: `Bearer ${grant.token}` },
+    data: { event: nativeEvent, protocolVersion: 2 },
+  });
+  expect(ingest.ok()).toBeTruthy();
+  const ingestJson = (await ingest.json()) as {
+    receipt: { status: string; reason?: string; reviewId?: string };
+    reviewDurablyStored?: boolean;
+  };
+  expect(ingestJson.receipt).toMatchObject({ status: 'review-required', reason: 'overlap-review' });
+  expect(ingestJson.reviewDurablyStored).toBe(true);
+
+  await page.goto('/more');
+  const countLink = page.getByTestId('more-review-count');
+  await expect(countLink).toHaveText('1');
+  await page.getByRole('link', { name: /Imports to review/ }).click();
+  await expect(page).toHaveURL(/\/settings#health-reviews$/);
+  const item = page.getByTestId('native-review-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toHaveAttribute('data-reason', 'overlap-review');
+  await expect(item).toContainText('From Apple Health');
+  await expect(item).toContainText('Already in your log');
+  await item.getByRole('button', { name: 'Keep existing' }).click();
+  await expect(page.getByTestId('native-review-item')).toHaveCount(0);
+  await expect(page.getByText('Review resolved.')).toBeVisible();
+
+  // No duplicate imported walk; still just the original manual walk.
+  const backup = (await (await page.request.get('/api/backup')).json()) as {
+    sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+  };
+  expect(
+    backup.sessions.filter((session) => session.sets.some((set) => set.exerciseName === 'Walking')),
+  ).toHaveLength(1);
 });
 
 test.describe('upgrade with a synthetic outage', () => {
@@ -966,6 +1420,7 @@ test('correction: edit an unsubmitted set offline without changing current input
   context,
 }) => {
   test.setTimeout(90_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');

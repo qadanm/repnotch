@@ -197,3 +197,39 @@ Phase 2 shipped the working machine log, but the forensic audit found the signed
 - Bodyweight/measurements/photos and older upstream progress cards remain visible below the new machine-progress section on Progress rather than being fully collapsed, to preserve inherited workflows and tests; the default view of `/progress` leads with exact-machine data.
 - Preference snapshots freeze plan/display choices for new drafts; editing an old draft's order/unit still uses the existing draft actions (variant swap before set one, Do later, etc.), not the preferences form.
 - No native HealthKit integration exists in the browser. The optional iOS companion source is included as experimental with server pairing/ingest/receipt tests and a passing simulator build, but physical iPhone HealthKit/camera behavior remains unverified; no Watch writer is shipped.
+
+## Phase 4 — field-ready hardening and honest evidence
+
+Phase 4 started from the Phase 3 audit and focused on what the gym floor exposes: Today's primary action must match the account's real local state, in-progress work must survive lost responses and multiple tabs, machine setup must not be silently discarded, converted loads must remain readable, and the public evidence must be generated from the real production build.
+
+| Audit area                                               | Phase 4 response                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today mixed marketing, account identity and legacy forms | Compact day agenda projected by pure `projectDay`/`walkTotals`; account/legacy links moved to More; pending vs confirmed finish clearly separated; independent walk dialog on any day; previous-account workout hidden after logout.                                                                                                    |
+| Second tab could start after a pending finish            | Unresolved-finish guard moved inside the `startOrResumeDraft` IndexedDB transaction; E2E proves a stale idle tab is blocked with zero drafts created.                                                                                                                                                                                   |
+| Pending/queued work treated like saved                   | Lost-response receipt E2E/recording: Today shows "Workout saved on this device", no Start button, survives reload; owner receipt check confirms the exact session; recovery sheet exposes operation ID, error, retry, receipt check, recovery JSON and guarded discard.                                                                 |
+| Machine setup/identity edge cases                        | Combined label + setup save fixed; label/variant switch loads the target unit's setup; unknown legacy rows separated from exact-machine progress; exact chart uses points with reps and no misleading line.                                                                                                                             |
+| Blank/zoom/unit clipping and hidden actions              | W1/W5 baseline reproduced then fixed and recaptured; 24.95 kg load unclipped; Plan houses Finish/Undo during rest; sticky Apply bar visible above tab bar.                                                                                                                                                                              |
+| Native server/Swift integrity gaps                       | Protocol v2 bindings/instance identity, lock-ordered ingest, durable actionable reviews with revision/idempotency guards, legacy honest rows, partitioned checksummed Swift store, bounded HealthKit pages, exact-receipt guard, live Simulator synthetic test; physical/Watch runtime gates remain open and are labelled experimental. |
+| Public evidence                                          | Demo parity rebuild, landing rewrite, 30 measured production captures + Simulator connected capture, 44.60s H.264 walkthrough with title/end cards and captions, manifest build SHA, explicit cost/native/Watch/field limits.                                                                                                           |
+
+### Measured taps (Phase 4 production build `efcf77f1`, 390×844)
+
+`repnotch/checks/measure-flows.mjs` clicks real controls in Chromium against the disposable production stack on a deterministic Monday:
+
+| Flow                               | Taps       | Notes                                                                                                        |
+| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
+| Today → planned machine workout    | 1          | `Start workout`                                                                                              |
+| Log prefilled next-pin set         | 1          | load/reps are prefilled; effort optional input only                                                          |
+| Exit rest → Resume from Today      | 1          | deliberate single tap; draft kept                                                                            |
+| Swap before first set              | 1          | concise label, full accessible target                                                                        |
+| Defer station                      | 1          | inline Undo follows                                                                                          |
+| Undo defer                         | 1          | returns to station with set intact                                                                           |
+| Correct an earlier unsubmitted set | 3 + typing | Recorded sets → Edit → Save set; current inputs/rest preserved                                               |
+| Log a walk from Today              | 2 + typing | Log walk → Save walk                                                                                         |
+| Pending finish → confirmed receipt | 2          | Review sync → Check save status (details expand optional); after reload Today showed 0 Start workout buttons |
+
+### Phase 4 limitations (kept honest)
+
+- No physical iPhone Safari/PWA, real VoiceOver/TalkBack, real camera QR, real HealthKit samples/authorization, real Health export or paired Watch test; Watch runtime was unavailable (SDK compile + contract tests only). Web is `v0.3.0-beta.1` prerelease; native/Watch are experimental source.
+- Local Docker evidence is arm64 after resizing the disposable Colima VM; linux/amd64 CI Docker smoke is the release check for that architecture.
+- Standalone demo is static synthetic parity, not the production backend; all production claims come from the signed-in build captures/tests recorded in `docs/repnotch/testing.md`.

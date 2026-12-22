@@ -107,7 +107,7 @@ export function stepWeightValue(
   const value = current.trim() !== '' && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   const pins = [...new Set(validPins(config.stackPinsLb))].sort((a, b) => a - b);
   if (pins.length > 0) {
-    if (value === null) return formatStep(pins[0]!);
+    if (value === null) return direction > 0 ? formatStep(pins[0]!) : current;
     const exact = pins.find((pin) => Math.abs(pin - value) < 1e-9);
     if (exact !== undefined) {
       const index = pins.indexOf(exact) + direction;
@@ -124,8 +124,9 @@ export function stepWeightValue(
     typeof config.stepLb === 'number' && Number.isFinite(config.stepLb) && config.stepLb > 0
       ? config.stepLb
       : 5;
-  const base = value ?? 0;
-  const next = Math.min(1102, Math.max(0.01, base + direction * step));
+  // A configured increment is not evidence of a valid initial load.
+  if (value === null) return current;
+  const next = Math.min(1102, Math.max(0.01, value + direction * step));
   return formatStep(roundTo(next, 2));
 }
 

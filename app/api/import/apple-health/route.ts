@@ -16,6 +16,7 @@ import {
   resolveCardioExercise,
 } from '@/lib/import/cardio-session';
 import { mutateBodyweightHistory } from '@/lib/bodyweight-record';
+import { lockMachineUser } from '@/lib/machines-server';
 import type { Prisma } from '@/prisma/generated/client';
 
 // Streamed body cap. A full batch (500 workouts and 1000 body weight entries
@@ -36,7 +37,11 @@ interface WalkInterval {
 // own duration and completion time give its interval (manual daily walks and
 // Apple Health walks both store durationSec and completedAt), falling back to
 // the session window when a row has no duration.
-async function existingWalkIntervals(userId: string, workouts: Workout[]): Promise<WalkInterval[]> {
+async function existingWalkIntervals(
+  client: Prisma.TransactionClient | typeof db,
+  userId: string,
+  workouts: Workout[],
+): Promise<WalkInterval[]> {
   const walking = workouts.filter((w) => w.activityType === 'Walking');
   if (walking.length === 0) return [];
   let min = Infinity;
@@ -48,7 +53,7 @@ async function existingWalkIntervals(userId: string, workouts: Workout[]): Promi
     if (end > max) max = end;
   }
   const DAY = 24 * 60 * 60 * 1000;
-  const rows = await db.session.findMany({
+  const rows = await client.session.findMany({
     where: {
       userId,
       sets: { some: { exercise: { name: 'Walking', category: 'CARDIO' } } },
@@ -95,12 +100,17 @@ function intervalsOverlap(a: WalkInterval, b: WalkInterval): boolean {
 // once from an app that synced it. `overlaps` are fresh Walking workouts whose
 // time interval overlaps an existing walking workout (a manual daily walk for
 // example), offered for review before they could be counted twice.
-async function planWorkouts(userId: string, workouts: Workout[]) {
+async function planWorkouts(
+  client: Prisma.TransactionClient | typeof db,
+  userId: string,
+  workouts: Workout[],
+) {
   const sorted = [...workouts].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
   const known = (
     await findSessionStartsNear(
       userId,
       sorted.map((w) => w.startedAt),
+      client,
     )
   ).map((d) => d.getTime());
   const fresh: Workout[] = [];
@@ -114,7 +124,7 @@ async function planWorkouts(userId: string, workouts: Workout[]) {
       fresh.push(workout);
     }
   }
-  const intervals = await existingWalkIntervals(userId, fresh);
+  const intervals = await existingWalkIntervals(client, userId, fresh);
   const overlaps = fresh.filter((workout) => {
     if (workout.activityType !== 'Walking') return false;
     const start = workout.startedAt.getTime();
@@ -245,7 +255,7 @@ export async function POST(req: Request) {
       maxBytes: MAX_BODY_BYTES,
     });
 
-    const { fresh, duplicates, overlaps } = await planWorkouts(userId, data.workouts);
+    const { fresh, duplicates, overlaps } = await planWorkouts(db, userId, data.workouts);
     const names = [...new Set(fresh.map((w) => appleHealthExerciseName(w.activityType)))];
 
     if (data.mode === 'preview') {
@@ -286,84 +296,99 @@ export async function POST(req: Request) {
       });
     }
 
-    // Confirm. Resolve each exercise name once (created on first use); a name
-    // taken by a non-cardio exercise (ApiError 409) skips its workouts without
-    // failing the batch. A systemic error is re-thrown so the request fails
-    // honestly; sessions already created stay (each is its own atomic write),
-    // and a retry skips them as duplicates.
-    const exerciseIds = new Map<string, string | null>();
-    let createdExercises = 0;
-    for (const name of names) {
-      try {
-        const exercise = await resolveCardioExercise(
-          db,
-          userId,
-          name,
-          'Created by the Apple Health import.',
-        );
-        exerciseIds.set(name, exercise.id);
-        if (exercise.created) createdExercises += 1;
-      } catch (err) {
-        if (!(err instanceof ApiError)) throw err;
-        exerciseIds.set(name, null);
-      }
-    }
-
-    let createdSessions = 0;
-    let skippedConflicts = 0;
-    let skippedOverlaps = 0;
-    const overlapSet = new Set(overlaps);
-    for (const workout of fresh) {
-      if (data.skipWalkOverlaps && overlapSet.has(workout)) {
-        skippedOverlaps += 1;
-        continue;
-      }
-      const exerciseId = exerciseIds.get(appleHealthExerciseName(workout.activityType));
-      if (!exerciseId) {
-        skippedConflicts += 1;
-        continue;
-      }
-      await createCardioSession(
-        db,
-        userId,
-        exerciseId,
-        workout,
-        `Imported from Apple Health (${workout.activityType}).`,
-      );
-      createdSessions += 1;
-    }
-
-    // Body weight goes through the shared history mutation: it locks the user
-    // row (so the same-day check and the insert cannot race another write) and
-    // re-syncs User.bodyweight to the newest entry afterwards.
-    let bodyMass = { created: 0, duplicates: 0 };
-    if (data.bodyMass.length > 0) {
-      const { result } = await mutateBodyweightHistory(userId, async (tx) => {
-        const plan = await planBodyMass(tx, userId, data.bodyMass);
-        if (plan.fresh.length > 0) {
-          await tx.bodyweightEntry.createMany({
-            data: plan.fresh.map((entry) => ({
-              userId,
-              weightKg: entry.weightKg,
-              measuredAt: entry.measuredAt,
-              note: 'Imported from Apple Health.',
-            })),
-          });
+    // Confirm. The whole batch runs under the same User FOR UPDATE lock used by
+    // manual/native walk writes, and re-plans inside that lock, so a concurrent
+    // manual walk, native event or another XML import cannot slip between the
+    // overlap check and the writes. Each imported session stays idempotent.
+    const result = await db.$transaction(async (tx) => {
+      await lockMachineUser(tx, userId);
+      const plan = await planWorkouts(tx, userId, data.workouts);
+      const exerciseIds = new Map<string, string | null>();
+      let createdExercises = 0;
+      const namesInBatch = [
+        ...new Set(plan.fresh.map((w) => appleHealthExerciseName(w.activityType))),
+      ];
+      for (const name of namesInBatch) {
+        try {
+          const exercise = await resolveCardioExercise(
+            tx,
+            userId,
+            name,
+            'Created by the Apple Health import.',
+          );
+          exerciseIds.set(name, exercise.id);
+          if (exercise.created) createdExercises += 1;
+        } catch (err) {
+          if (!(err instanceof ApiError)) throw err;
+          exerciseIds.set(name, null);
         }
-        return { created: plan.fresh.length, duplicates: plan.duplicates };
-      });
-      bodyMass = result;
-    }
+      }
+
+      let createdSessions = 0;
+      let skippedConflicts = 0;
+      let skippedOverlaps = 0;
+      const overlapSet = new Set(plan.overlaps);
+      for (const workout of plan.fresh) {
+        if (data.skipWalkOverlaps && overlapSet.has(workout)) {
+          skippedOverlaps += 1;
+          continue;
+        }
+        const exerciseId = exerciseIds.get(appleHealthExerciseName(workout.activityType));
+        if (!exerciseId) {
+          skippedConflicts += 1;
+          continue;
+        }
+        await createCardioSession(
+          tx,
+          userId,
+          exerciseId,
+          workout,
+          `Imported from Apple Health (${workout.activityType}).`,
+        );
+        createdSessions += 1;
+      }
+
+      let bodyMass = { created: 0, duplicates: 0 };
+      if (data.bodyMass.length > 0) {
+        const { result: massResult } = await mutateBodyweightHistory(
+          userId,
+          async (btx) => {
+            const massPlan = await planBodyMass(btx, userId, data.bodyMass);
+            if (massPlan.fresh.length > 0) {
+              await btx.bodyweightEntry.createMany({
+                data: massPlan.fresh.map((entry) => ({
+                  userId,
+                  weightKg: entry.weightKg,
+                  measuredAt: entry.measuredAt,
+                  note: 'Imported from Apple Health.',
+                })),
+              });
+            }
+            return { created: massPlan.fresh.length, duplicates: massPlan.duplicates };
+          },
+          tx,
+        );
+        bodyMass = massResult;
+      }
+      return {
+        createdSessions,
+        createdExercises,
+        skippedDuplicates: plan.duplicates,
+        skippedConflicts,
+        skippedOverlaps,
+        bodyMass,
+      };
+    });
 
     return NextResponse.json({
       mode: 'confirm',
-      createdSessions,
-      createdSets: createdSessions,
-      createdExercises,
-      skippedDuplicates: duplicates,
-      skippedConflicts,
-      bodyMass,
-      ...(skippedOverlaps > 0 ? { skippedOverlaps } : {}),
+      createdSessions: result.createdSessions,
+      createdSets: result.createdSessions,
+      createdExercises: result.createdExercises,
+      skippedDuplicates: result.skippedDuplicates,
+      skippedConflicts: result.skippedConflicts,
+      bodyMass: result.bodyMass,
+      ...(result.skippedOverlaps > 0 ? { skippedOverlaps: result.skippedOverlaps } : {}),
     });
   } catch (err) {
     return handleApiError(err);

@@ -66,13 +66,9 @@ export function ProfileSection({ initial }: Props) {
   const [displayName, setDisplayName] = useState(initial.displayName ?? '');
   const [bodyweight, setBodyweight] = useState(numOrEmpty(initial.bodyweight));
   const [heightCm, setHeightCm] = useState(numOrEmpty(initial.heightCm));
-  const [weeklyFrequency, setWeeklyFrequency] = useState(
-    numOrEmpty(initial.weeklyFrequency),
-  );
+  const [weeklyFrequency, setWeeklyFrequency] = useState(numOrEmpty(initial.weeklyFrequency));
   const [sex, setSex] = useState<Sex | undefined>(initial.sex ?? undefined);
-  const [goal, setGoal] = useState<TrainingGoal | undefined>(
-    initial.goal ?? undefined,
-  );
+  const [goal, setGoal] = useState<TrainingGoal | undefined>(initial.goal ?? undefined);
   const [unit, setUnit] = useState<WeightUnit>(initial.unit);
   const [distanceUnit, setDistanceUnit] = useState<DistanceChoice>(
     initial.distanceUnit ?? DISTANCE_AUTO,
@@ -87,9 +83,7 @@ export function ProfileSection({ initial }: Props) {
   }
 
   const isValid =
-    rangeOk(bodyweight, 20, 300) &&
-    rangeOk(heightCm, 100, 250) &&
-    rangeOk(weeklyFrequency, 1, 14);
+    rangeOk(bodyweight, 20, 300) && rangeOk(heightCm, 100, 250) && rangeOk(weeklyFrequency, 1, 14);
 
   async function save() {
     if (!isValid) {
@@ -115,9 +109,12 @@ export function ProfileSection({ initial }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      // Always consume the response body (even on success) so the connection
+      // is released promptly and no body is left unread; the server sends
+      // Cache-Control: private, no-store on API responses.
+      const j = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(j.error ?? `Error ${res.status}`);
+        throw new Error(j?.error ?? `Error ${res.status}`);
       }
       toast.success(t('saved'));
     } catch {
@@ -134,9 +131,7 @@ export function ProfileSection({ initial }: Props) {
           <User className="size-5" />
           <h2 className="text-base font-semibold">{t('title')}</h2>
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t('description')}
-        </p>
+        <p className="text-xs text-muted-foreground">{t('description')}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="space-y-1.5">
@@ -265,19 +260,14 @@ export function ProfileSection({ initial }: Props) {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {t('unitDescription')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('unitDescription')}</p>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="distanceUnit" className="text-sm">
             {t('distanceUnit')}
           </Label>
-          <Select
-            value={distanceUnit}
-            onValueChange={(v) => setDistanceUnit(v as DistanceChoice)}
-          >
+          <Select value={distanceUnit} onValueChange={(v) => setDistanceUnit(v as DistanceChoice)}>
             <SelectTrigger id="distanceUnit" className="max-w-xs">
               <SelectValue />
             </SelectTrigger>
@@ -316,17 +306,8 @@ export function ProfileSection({ initial }: Props) {
         </div>
 
         <div>
-          <Button
-            type="button"
-            onClick={save}
-            disabled={pending || !isValid}
-            className="min-h-tap"
-          >
-            {pending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Save className="size-4" />
-            )}
+          <Button type="button" onClick={save} disabled={pending || !isValid} className="min-h-tap">
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
             <span className="ml-2">{common('actions.save')}</span>
           </Button>
         </div>

@@ -35,9 +35,21 @@ test('a lifter can import multiple FIT activities at once', async ({ page }) => 
 
   // Upload three binary files at once: the aggregated dry-run preview appears.
   await page.locator('input[type="file"][accept^=".fit"]').setInputFiles([
-    { name: 'run.fit', mimeType: 'application/octet-stream', buffer: Buffer.from(RUN_FIT_B64, 'base64') },
-    { name: 'ride.fit', mimeType: 'application/octet-stream', buffer: Buffer.from(BIKE_FIT_B64, 'base64') },
-    { name: 'run-hr.fit', mimeType: 'application/octet-stream', buffer: Buffer.from(RECORDS_FIT_B64, 'base64') },
+    {
+      name: 'run.fit',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(RUN_FIT_B64, 'base64'),
+    },
+    {
+      name: 'ride.fit',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(BIKE_FIT_B64, 'base64'),
+    },
+    {
+      name: 'run-hr.fit',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(RECORDS_FIT_B64, 'base64'),
+    },
   ]);
 
   const preview = page.getByTestId('import-preview');
@@ -53,12 +65,38 @@ test('a lifter can import multiple FIT activities at once', async ({ page }) => 
   await expect(page.getByRole('heading', { name: /March 15, 2026/i })).toBeVisible();
   await expect(page.getByText('Running')).toBeVisible();
 
-  await page.goto('/history?month=2025-12&day=2025-12-01');
-  await expect(page.getByRole('heading', { name: /December 1, 2025/i })).toBeVisible();
+  // The ride fixture starts at 2025-12-01T07:30:00Z. History groups sessions
+  // by the browser's local calendar day, so compute that local date instead of
+  // assuming UTC (in America/Los_Angeles the ride belongs to Nov 30, not Dec 1).
+  const rideLocal = await page.evaluate(() => {
+    const date = new Date('2025-12-01T07:30:00.000Z');
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const month = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+    const day = `${month}-${pad(date.getDate())}`;
+    const label = new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(date);
+    return { month, day, label };
+  });
+  await page.goto(`/history?month=${rideLocal.month}&day=${rideLocal.day}`);
+  await expect(
+    page.getByRole('heading', { name: new RegExp(rideLocal.label.replace(',', '\\,'), 'i') }),
+  ).toBeVisible();
   await expect(page.getByText('Cycling')).toBeVisible();
 
-  // The records run (April 10) shows a heart-rate-over-time chart (#254).
-  await page.goto('/history?month=2026-04&day=2026-04-10');
+  // The records run starts at 2026-04-10T06:00:00Z, which is still April 9 in
+  // America/Los_Angeles (PDT). History groups by the browser's local calendar
+  // day, so compute that local date rather than assuming the UTC day.
+  const runLocal = await page.evaluate(() => {
+    const date = new Date('2026-04-10T06:00:00.000Z');
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const month = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+    const day = `${month}-${pad(date.getDate())}`;
+    return { month, day };
+  });
+  await page.goto(`/history?month=${runLocal.month}&day=${runLocal.day}`);
   await page.getByRole('link', { name: /Running/ }).click();
   await expect(page.getByRole('heading', { name: 'Running' })).toBeVisible();
   await expect(page.getByTestId('activity-track-chart')).toBeVisible();

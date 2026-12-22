@@ -1,156 +1,219 @@
 {
-  "buildSha": "46fc555f718b7b3402f11c5ff6abb5ff21658f7d",
-  "capturedAt": "2026-12-22T02:31:06.816Z",
-  "appUrl": "http://localhost:3032",
+  "buildSha": "efcf77f18df2c163528f640019ac654b8fae4c23",
+  "capturedAt": "2026-12-22T10:03:02.011Z",
+  "appUrl": "http://localhost:3033",
   "engine": "Chromium 148.0.7778.96 (Playwright)",
-  "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; synthetic 503/400 outage routing for pending/recovery states; no real person, gym, photo or health data.",
-  "notes": "Production build screenshots of the signed-in app. Standalone walkthrough screenshots remain under repnotch/showcase/. Physical iPhone and native companion coverage are tracked separately in docs/repnotch/testing.md.",
+  "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database (clock pinned to synthetic past local dates in America/Los_Angeles); synthetic 503/400/aborted responses for pending/recovery states; synthetic legacy backup row restored through the real backup API for the unknown-equipment bucket; synthetic native protocol v2 pairing/overlap event; pairing code/QR sanitized in the DOM to TEST-ONLY placeholders; no real person, gym, photo, account or health data.",
+  "notes": "Phase 4 production-build viewport captures of the signed-in app. Standalone walkthrough screenshots remain under repnotch/showcase/. The native iOS simulator connected capture is produced separately with xcrun simctl. Watch runtime captures are not included because no watchOS simulator runtime was installed; the watch target was compiled against the Simulator SDK only.",
   "shots": [
     {
       "file": "today-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Today, first use",
+      "surface": "Today (Monday, machine day): Full body start, independent Log walk, daily walk goal and week panel",
+      "theme": "light"
+    },
+    {
+      "file": "keyboard-focus-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today with keyboard focus on Log walk: visible focus ring and no keyboard trap (Tab traversal from page start)",
       "theme": "light"
     },
     {
       "file": "station-first-visit-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "First visit station, blank load, generic equipment art",
+      "surface": "First visit station: blank load placeholder, disabled steppers, original generic diagram, Details and Plan",
       "theme": "light"
     },
     {
       "file": "first-set-setup-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Machine details sheet (identity, setup, progression, private photo)",
-      "theme": "light"
-    },
-    {
-      "file": "station-dark-390.png",
-      "viewport": "390x844",
-      "capture": "viewport",
-      "surface": "Active station, dark theme",
-      "theme": "dark"
-    },
-    {
-      "file": "rest-390.png",
-      "viewport": "390x844",
-      "capture": "viewport",
-      "surface": "Focused rest mode with upcoming set",
+      "surface": "Machine details sheet: large generic diagram, identity, setup, pin progression and private-photo section",
       "theme": "light"
     },
     {
       "file": "pin-suggestion-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Returning station with real next pin",
+      "surface": "Returning station on the exact same machine: next real pin 55 lb with reason, last session and saved setup",
       "theme": "light"
     },
     {
-      "file": "deferred-390.png",
+      "file": "rest-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Deferred station with inline Undo",
+      "surface": "Focused rest mode: dark absolute timer, +30s, Ready early, Up next Chest press set 2 and plan link",
       "theme": "light"
     },
     {
       "file": "edit-set-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Recorded sets: editing an unsubmitted set",
+      "surface": "Recorded sets: editing the earlier Leg press set (stable localId) while Chest press rest is pending",
       "theme": "light"
     },
     {
       "file": "recorded-sets-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Recorded sets after local correction",
+      "surface": "Recorded sets after correcting an earlier set: updated load/reps/effort while current inputs and rest stay intact",
       "theme": "light"
     },
     {
-      "file": "station-alternative-390.png",
+      "file": "preferences-dirty-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Alternative leg press variant with generic diagram",
+      "surface": "Training preferences with unsaved changes: sticky Apply bar, weekday/walk/unit controls and explicit dirty status",
       "theme": "light"
     },
     {
-      "file": "cable-curl-390.png",
+      "file": "station-kg-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Cable variant with generic diagram",
+      "surface": "Known machine in kg display: prior 55 lb result shown as 24.95 kg, unit-aware steppers and saved setup",
       "theme": "light"
     },
     {
-      "file": "today-walk-390.png",
+      "file": "deferred-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Today on a walk-first day with default preferences",
-      "theme": "light"
-    },
-    {
-      "file": "today-complete-390.png",
-      "viewport": "390x844",
-      "capture": "viewport",
-      "surface": "Today after a completed workout",
+      "surface": "Deferred station with inline Undo and the next machine active; partial or current state kept",
       "theme": "light"
     },
     {
       "file": "zoom-200-320.png",
       "viewport": "320x568",
       "capture": "viewport",
-      "surface": "Active station at 320px with 200% root text",
+      "surface": "Active station top at 320x568 with 200% root text: header is static (not sticky), no horizontal overflow",
       "theme": "light"
     },
     {
-      "file": "pending-sync-390.png",
+      "file": "zoom-200-station-320.png",
+      "viewport": "320x568",
+      "capture": "viewport",
+      "surface": "Same 320x568 / 200% text session scrolled to the station: content and Log set remain reachable under the static header",
+      "theme": "light"
+    },
+    {
+      "file": "station-alternative-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Queued walk waiting to sync",
+      "surface": "Known exact alternative physical machine #2: prior 40 lb × 12 × 2, real next pin 44 lb, own setup and diagram",
+      "theme": "light"
+    },
+    {
+      "file": "plan-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Plan sheet: remaining machine list and order (watch mirror stays hidden without a paired device)",
+      "theme": "light"
+    },
+    {
+      "file": "station-dark-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Active known alternative machine in dark theme: large diagram, setup, next pin and disabled/active steppers",
+      "theme": "dark"
+    },
+    {
+      "file": "walk-dialog-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Log walk dialog opened from Today on a lift day: miles, minutes and editable local date",
+      "theme": "light"
+    },
+    {
+      "file": "walk-confirmed-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today after a manual walk syncs: 0.50 / 1 mi goal, confirmed walk card and saved status",
+      "theme": "light"
+    },
+    {
+      "file": "walk-pending-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today with a confirmed walk (0.50 mi) plus a separate offline queued walk (0.25 mi waiting to sync) and sync status",
+      "theme": "light"
+    },
+    {
+      "file": "walk-first-day-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today on a walk-first day (Tuesday): Log walk primary, optional workout secondary, walk card and week panel",
+      "theme": "light"
+    },
+    {
+      "file": "pending-finish-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today after reload: workout saved on this device and waiting to sync; no Start action; Review sync opens recovery",
+      "theme": "light"
+    },
+    {
+      "file": "receipt-sheet-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Sync and recovery sheet after owner receipt check: everything saved on server, saved operation and review/correct session link",
+      "theme": "light"
+    },
+    {
+      "file": "receipt-confirmed-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today after receipt reconciliation: confirmed partial session with View session and explicit second-start option",
       "theme": "light"
     },
     {
       "file": "recovery-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Sync and recovery sheet: permanent refusal, retry, receipt check, export, guarded discard",
-      "theme": "light"
-    },
-    {
-      "file": "progress-390.png",
-      "viewport": "390x844",
-      "capture": "viewport",
-      "surface": "Progress by machine (exact machine chart/table) and walking by local date",
-      "theme": "light"
-    },
-    {
-      "file": "progress-1440.png",
-      "viewport": "1440x900",
-      "capture": "viewport",
-      "surface": "Progress desktop with exact-machine section and data",
-      "theme": "light"
-    },
-    {
-      "file": "preferences-390.png",
-      "viewport": "390x844",
-      "capture": "viewport",
-      "surface": "Training preferences: weekdays, walk goal, units, order/variant/machine",
+      "surface": "Sync and recovery sheet: permanent synthetic refusal with operation ID, retry, receipt check, recovery download and guarded discard",
       "theme": "light"
     },
     {
       "file": "native-pairing-390.png",
       "viewport": "390x844",
       "capture": "viewport",
-      "surface": "Settings: optional Apple Health companion with one-time pairing QR and manual code (raw values synthetic, disposable account, expired after capture)",
+      "surface": "Settings: optional experimental Apple Health companion pairing block; live code/QR replaced in DOM with TEST-ONLY placeholders (expired disposable challenge)",
+      "theme": "light"
+    },
+    {
+      "file": "native-review-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Settings: durable Apple Health overlap review with existing/incoming walk comparison and explicit owner actions (synthetic v2 event)",
+      "theme": "light"
+    },
+    {
+      "file": "progress-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Progress by exact machine: recorded-load point chart and exact table for Leg press across local dates, walking section below",
+      "theme": "light"
+    },
+    {
+      "file": "progress-unknown-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Progress: legacy synthetic set without an exact machine key held in the separate Unrecognized equipment bucket (never a load suggestion)",
+      "theme": "light"
+    },
+    {
+      "file": "progress-1440.png",
+      "viewport": "1440x900",
+      "capture": "viewport",
+      "surface": "Progress desktop: exact-machine selector, chart/table and walking by local date",
       "theme": "light"
     },
     {
       "file": "today-1440.png",
       "viewport": "1440x900",
       "capture": "viewport",
-      "surface": "Today desktop with named rail",
+      "surface": "Today desktop with named rail and compact day agenda",
       "theme": "light"
     }
   ]

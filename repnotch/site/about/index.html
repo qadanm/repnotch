@@ -1,11 +1,393 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Repnotch | Training, one machine at a time</title><meta name="description" content="Repnotch is a free, self-hosted machine training log. Remember each machine’s setup, follow the real pins on your stack, adapt to busy equipment and keep recording offline."><meta name="theme-color" content="#f6f5ef"><link rel="canonical" href="https://qadanm.github.io/repnotch/about/"><style>
-@font-face{font-family:Space;src:url(../assets/brand/SpaceGrotesk_700Bold.ttf)}*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#141716;font:16px/1.55 system-ui,sans-serif}a{color:inherit}a:focus-visible{outline:3px solid #2454ca;outline-offset:4px}h1,h2,h3{font-family:Space,system-ui;line-height:1.03;letter-spacing:-.045em;margin:0}h1{font-size:clamp(48px,7.4vw,108px);max-width:12ch}h2{font-size:clamp(32px,5vw,58px)}h3{font-size:26px}.wrap{max-width:1220px;padding:0 32px;margin:auto}header{padding:22px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}header img{width:164px}nav{display:flex;gap:22px;align-items:center}nav a{font-weight:650;font-size:14px}section{padding:64px 0;border-top:1px solid #c9ccc5}.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:32px 0 70px;border:0}.hero p{font-size:20px;max-width:37ch;color:#454c47}.hero img{width:100%;height:min(60vw,490px);object-fit:cover;border-radius:12px}.tag{font-size:13px;letter-spacing:.11em;font-weight:750;text-transform:uppercase;color:#a8320b;display:block;margin:0 0 18px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.btn{background:#141716;color:#fff;border-radius:9px;text-decoration:none;font-weight:700;padding:14px 20px;display:inline-block}.btn.secondary{background:transparent;border:1px solid #141716;color:#141716}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:35px}.features article{border-top:3px solid #ff5527;padding-top:17px}.features p{color:#59615d}.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px}figure{margin:0;min-width:0}figure img{width:100%;height:auto;border:1px solid #c9ccc5;border-radius:12px;display:block}figcaption{font-size:14px;color:#59615d;margin-top:9px}.split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}.code{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace;background:#141716;color:#f6f5ef;border-radius:12px;padding:20px;font-size:13px}footer{padding:28px 0;border-top:1px solid #c9ccc5;color:#59615d;font-size:14px;display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}.skip{position:absolute;top:-50px}.skip:focus{top:0;background:white;padding:10px}footer a{text-decoration:underline;text-underline-offset:3px}@media(max-width:760px){nav a{padding:8px 2px}}@media(max-width:760px){.wrap{padding:0 18px}header img{width:129px}nav{gap:11px}nav a{font-size:12px}.hero{grid-template-columns:1fr;gap:24px;padding:22px 0 38px}.hero img{height:260px}section{padding:38px 0}.features,.split{grid-template-columns:1fr;gap:22px}.gallery{grid-template-columns:1fr 1fr;gap:11px}.gallery figure:last-child{display:none}h1{font-size:clamp(45px,11vw,75px)}.hero p{font-size:18px}} 
-</style></head><body><a href="#main" class="skip">Skip to content</a><div class="wrap"><header><a href="./" aria-label="Repnotch home"><img src="../assets/brand/repnotch-ink.svg" alt=""></a><nav aria-label="Site"><a href="#features">Features</a><a href="#host">Self-host</a><a href="../">Demo</a><a href="https://github.com/qadanm/repnotch">GitHub</a></nav></header><main id="main"><section class="hero"><div><span class="tag">Free · Open source · Self-hosted</span><h1>One machine at a time.</h1><p>Keep your workout simple. Repnotch remembers your machine setup, works around occupied equipment, and keeps your training log yours.</p><div class="actions"><a class="btn" href="../">Try the demo</a><a class="btn secondary" href="#host">Run it yourself</a></div></div><img src="../assets/brand/gym-editorial.jpg" alt="Illustrative photograph of selectorized gym equipment in a quiet training space"></section><section id="features"><span class="tag">Built for the gym floor</span><h2>Less to figure out between sets.</h2><div class="features"><article><h3>Know your machine.</h3><p>Save the seat, pad, notes and real pin positions for each physical unit. Generic recognition diagrams help you pick the right equipment without pretending to know your model.</p></article><article><h3>Stay moving.</h3><p>Start in one tap, defer occupied equipment, swap to a suitable variant before the first set, and come back to the same set without losing your place.</p></article><article><h3>Keep it yours.</h3><p>Record offline, correct any unsubmitted set, track progress by exact machine, back up your data and self-host with Docker. No ads, tracking, billing or required AI.</p></article></div></section><section><span class="tag">Inside the current beta</span><h2>Designed around the next set.</h2><div class="gallery"><figure><img src="../assets/screenshots/today-390.png" alt="Repnotch Today screen with one primary Start workout action, weekly strip and daily walk" loading="lazy" width="780" height="1688"><figcaption>Today · Phase 3 production capture</figcaption></figure><figure><img src="../assets/screenshots/pin-suggestion-390.png" alt="Repnotch station showing last session, real next pin and one primary Log set action" loading="lazy" width="780" height="1688"><figcaption>Next pin on the real station · Phase 3 production capture</figcaption></figure><figure><img src="../assets/screenshots/station-dark-390.png" alt="Repnotch active station in dark mode with original generic equipment diagram" loading="lazy" width="780" height="1688"><figcaption>Dark mode · Phase 3 production capture</figcaption></figure></div></section><section id="host" class="split"><div><span class="tag">Your infrastructure</span><h2>Run Repnotch yourself.</h2><p>Docker Compose with PostgreSQL. No required subscription or paid API. See the repository for backup, migrations, network security, and full installation instructions.</p><div class="actions"><a class="btn" href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/self-host.md">Read the guide</a><a class="btn secondary" href="https://github.com/qadanm/repnotch/releases">Releases</a></div></div><div><p><strong>Quick start</strong></p><pre class="code">git clone https://github.com/qadanm/repnotch.git
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repnotch | A self-hosted tracker for machine workouts and walks</title>
+<meta name="description" content="Repnotch is a free, open-source, self-hosted tracker for machine workouts and walks. Remember each physical machine, follow real stack pins, log walks on any day, recover offline work and own your data.">
+<meta name="theme-color" content="#f6f5ef">
+<link rel="canonical" href="https://qadanm.github.io/repnotch/about/">
+<style>
+@font-face{font-family:Space;src:url(../assets/brand/SpaceGrotesk_700Bold.ttf) format('truetype');font-weight:700;font-display:swap}
+:root{--paper:#f6f5ef;--ink:#141716;--signal:#ff5527;--oxide:#a8320b;--quiet:#59615d;--rule:#c9ccc5;--panel:#fff;--focus:#2454ca}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+h1,h2,h3{font-family:Space,system-ui,sans-serif;line-height:1.02;letter-spacing:-.04em;margin:0}
+h1{font-size:clamp(40px,5.6vw,70px);line-height:.99;letter-spacing:-.05em;max-width:14ch}
+h2{font-size:clamp(30px,4.1vw,48px)}
+h3{font-size:20px;letter-spacing:-.025em;line-height:1.15}
+p{margin:0}
+code{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:8px;z-index:100;font-weight:650}
+.skip:focus{left:14px;top:14px}
+header.site{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;padding:20px 0}
+.brand{display:inline-flex;align-items:center}
+.brand img{width:156px;height:auto;display:block}
+nav.site{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px}
+nav.site a{font-weight:650;font-size:14px;text-decoration:none;padding:8px 2px;min-height:40px;display:inline-flex;align-items:center}
+nav.site a:hover{text-decoration:underline;text-decoration-color:var(--signal);text-decoration-thickness:2px;text-underline-offset:4px}
+nav.site a.nav-cta{border:1px solid var(--ink);border-radius:9px;padding:8px 13px;min-height:44px}
+.hero{display:grid;grid-template-columns:1.04fr .96fr;gap:46px;align-items:center;padding:36px 0 58px}
+.tag{display:block;font-size:12px;letter-spacing:.11em;font-weight:750;text-transform:uppercase;color:var(--oxide);margin-bottom:14px}
+.hero .lede{font-size:19px;line-height:1.5;color:#3e4541;max-width:47ch;margin-top:20px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;border:1px solid var(--ink);background:var(--ink);color:var(--paper)}
+.btn:hover{background:#000}
+.btn.secondary{background:transparent;color:var(--ink)}
+.btn.secondary:hover{background:var(--panel)}
+.hero-meta{font-size:13px;color:var(--quiet);margin-top:16px;line-height:1.5}
+.hero-meta code{font-size:12px;background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:1px 5px}
+.hero-shot{display:grid;justify-items:center;gap:10px;min-width:0}
+.phone{margin:0;background:var(--panel);border:1px solid var(--rule);border-radius:22px;padding:10px;box-shadow:0 22px 44px -30px rgba(20,23,22,.55);width:min(100%,336px)}
+.phone img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--rule)}
+.shot-note{font-size:12.5px;color:var(--quiet);text-align:center;max-width:38ch;line-height:1.45}
+section{padding:56px 0;border-top:1px solid var(--rule)}
+.lead{font-size:17px;line-height:1.55;color:#3e4541;max-width:62ch;margin-top:14px}
+.feature-layout{display:grid;grid-template-columns:1.08fr .92fr;gap:42px;align-items:start;margin-top:8px}
+.features{display:grid;gap:22px;margin-top:26px}
+.features article{border-top:1px solid var(--rule);padding-top:14px}
+.features article:first-child{border-top:2px solid var(--signal)}
+.features p{font-size:15.5px;color:var(--quiet);margin-top:6px;max-width:56ch}
+.editorial{margin:4px 0 0}
+.editorial img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--rule)}
+.editorial figcaption{font-size:13px;color:var(--quiet);margin-top:9px}
+.shots-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 28px}
+.build-line{font-size:13px;color:var(--quiet);max-width:44ch;line-height:1.5}
+.build-line code{font-size:12px;background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:1px 5px}
+.build-line a{text-underline-offset:3px}
+.gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px;margin-top:30px;align-items:start}
+.gallery-grid figure{margin:0;min-width:0}
+.shot-link{display:block;border:1px solid var(--rule);border-radius:14px;background:var(--panel);overflow:hidden}
+.shot-link:hover{border-color:var(--ink)}
+.shot-link img{display:block;width:100%;height:auto}
+.gallery-grid figcaption{font-size:12.5px;line-height:1.45;color:var(--quiet);margin-top:8px}
+.gallery-grid figcaption strong{display:block;color:var(--ink);font-size:13px;font-weight:650;margin-bottom:2px}
+.shot-meta{display:block;font-size:12px;color:var(--quiet);margin-top:4px}
+.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}
+.status-grid article{border-top:2px solid var(--rule);padding-top:14px}
+.status-grid article:first-child{border-top-color:var(--signal)}
+.status-grid p{font-size:15px;line-height:1.55;color:var(--quiet);margin-top:8px}
+.status-label{display:inline-block;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--oxide);margin-bottom:8px}
+.docs-links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:24px;font-size:14px;font-weight:650}
+.docs-links a{padding:6px 0;text-underline-offset:4px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:42px;align-items:start}
+.cost{font-size:15px;line-height:1.6;color:var(--quiet);margin-top:16px;max-width:54ch}
+.install{background:var(--ink);color:var(--paper);border-radius:16px;padding:16px;min-width:0}
+.install-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.install-head span{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#c9d0cc}
+.install button{font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #8a938d;background:transparent;color:var(--paper);cursor:pointer}
+.install button:hover{background:rgba(255,255,255,.09)}
+.install button:focus-visible{outline:3px solid #91b8ff;outline-offset:2px}
+.install pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:12.5px;line-height:1.68;max-width:100%}
+.install code{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}
+.copy-status{font-size:12.5px;color:#c9d0cc;margin-top:10px;min-height:1.4em}
+.install-foot{font-size:12px;color:#c9d0cc;margin-top:6px}
+footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--quiet);font-size:13.5px}
+.footer-inner{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-start}
+.footer-links{display:flex;flex-wrap:wrap;gap:4px 16px}
+.footer-links a{display:inline-block;padding:5px 0;text-underline-offset:3px}
+@media(max-width:900px){
+  .hero{grid-template-columns:1fr;gap:26px;padding:24px 0 42px}
+  .hero .lede{max-width:56ch}
+  .phone{width:min(100%,320px)}
+  .feature-layout,.split{grid-template-columns:1fr;gap:28px}
+  .status-grid{grid-template-columns:1fr;gap:18px}
+}
+@media(max-width:640px){
+  .wrap{padding:0 18px}
+  header.site{padding:14px 0}
+  .brand img{width:132px}
+  nav.site{gap:4px 12px}
+  nav.site a{font-size:13px;padding:8px 2px}
+  nav.site a.nav-section{display:none}
+  main{padding-bottom:12px}
+  section{padding:38px 0}
+  h1{font-size:clamp(37px,10.4vw,56px)}
+  .hero .lede{font-size:17.5px}
+  .lead{font-size:16px}
+  .gallery-grid{gap:22px 12px}
+}
+@media(max-width:359px){.gallery-grid{grid-template-columns:1fr}}
+@media(min-width:640px){
+  .gallery-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:28px 20px}
+  .gallery-grid figcaption{font-size:13.5px;line-height:1.5;margin-top:9px}
+  .gallery-grid figcaption strong{font-size:14.5px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<div class="wrap">
+  <header class="site">
+    <a class="brand" href="./" aria-label="Repnotch home"><img src="../assets/brand/repnotch-ink.svg" alt="" width="312" height="88"></a>
+    <nav class="site" aria-label="Site">
+      <a href="./" class="nav-section">About</a>
+      <a href="#features" class="nav-section">Features</a>
+      <a href="#host" class="nav-section">Self-host</a>
+      <a href="../">Demo</a>
+      <a href="https://github.com/qadanm/repnotch" class="nav-cta">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <span class="tag">Free and open source · Self-hosted · 0.3.0-beta.1</span>
+        <h1 id="hero-title">A self-hosted tracker for machine workouts and walks.</h1>
+        <p class="lede">Repnotch remembers the seat, pads and real pins for each physical machine. Log sets and walks from one calm screen, keep moving when equipment is busy, and recover offline work without duplicates — on a server you run.</p>
+        <div class="actions">
+          <a class="btn" href="../">Try the demo</a>
+          <a class="btn secondary" href="https://github.com/qadanm/repnotch">View GitHub</a>
+        </div>
+        <p class="hero-meta">No account is needed for the static synthetic demo. The signed-in app below is shown from production build <code>efcf77f1</code> with synthetic accounts and disposable data.</p>
+      </div>
+      <div class="hero-shot">
+        <figure class="phone">
+          <img src="../assets/screenshots/today-390.png" alt="Repnotch Today screen: Full body machine day with Start workout and Log walk, Daily walk goal and This week strip" width="780" height="1688">
+        </figure>
+        <p class="shot-note">Today · production build, synthetic account, 390×844 viewport</p>
+      </div>
+    </section>
+
+    <section id="features" aria-labelledby="features-title">
+      <div class="feature-layout">
+        <div>
+          <span class="tag">Built for the gym floor</span>
+          <h2 id="features-title">Less to figure out between sets.</h2>
+          <p class="lead">The web app is usable on its own. Optional native helpers are separate, experimental source projects — not a requirement for lifting, walking, history, backup or self-hosting.</p>
+          <div class="features">
+            <article>
+              <h3>Know the exact machine.</h3>
+              <p>Each variant and numbered unit keeps its own setup notes, real stack pins and history. Generic diagrams help you recognise equipment; they never pretend to know your model. After two 12+ rep sets with at least two reps left, Repnotch offers only the next real pin, and only when it is at most 10% heavier.</p>
+            </article>
+            <article>
+              <h3>Keep moving when it is busy.</h3>
+              <p>Defer occupied equipment with an inline Undo, swap variants before the first set, correct any unsubmitted set by its stable ID, and keep your place through focused rest with a real deadline. Reaching zero announces readiness once and never logs a set for you.</p>
+            </article>
+            <article>
+              <h3>Walks count on any day.</h3>
+              <p>Log a walk straight from Today, including a past date when you need to. Walk totals, lifting days and units are separate controls under Training preferences, and changing them never rewrites an unfinished session or past history.</p>
+            </article>
+            <article>
+              <h3>Own your log, including the offline parts.</h3>
+              <p>Workouts, walks and setup changes are immutable local operations with one ID and payload. Pending is never shown as saved: the Sync and recovery sheet exposes the operation ID, retry, an owner-only receipt check, a recovery copy and guarded discard. Backups are portable JSON; no ads, tracking or required AI.</p>
+            </article>
+          </div>
+        </div>
+        <figure class="editorial">
+          <img src="../assets/brand/gym-editorial.jpg" alt="Illustrative photograph of selectorized gym equipment in a quiet training space" width="1200" height="675" loading="lazy">
+          <figcaption>Illustrative gym-floor image, kept from the original Repnotch identity. Product screenshots are actual captures of the app, not illustrations.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="screens" aria-labelledby="screens-title">
+      <div class="shots-head">
+        <div>
+          <span class="tag">Actual product, not a mockup</span>
+          <h2 id="screens-title">From first visit to a saved session.</h2>
+          <p class="lead">Every image below is a full-page link to the original PNG. Captures come from the signed-in production web app with synthetic accounts, a disposable PostgreSQL database and invented native fixtures.</p>
+        </div>
+        <p class="build-line">Production build <code>efcf77f1</code> · captured 22 Dec 2026 · <a href="https://github.com/qadanm/repnotch/commit/efcf77f183ed773bfb3bd97751efea1c59bfa76a">commit</a> · <a href="https://github.com/qadanm/repnotch/tree/main/docs/repnotch/screenshots">manifest and evidence</a></p>
+      </div>
+      <div class="gallery-grid">
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/today-390.png" aria-label="Open full-size screenshot: Today, machine day and walk goal">
+            <img src="../assets/screenshots/today-390.png" alt="Today screen with Full body machine day, Log walk, Daily walk goal and week strip" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Today: two goals, one calm screen.</strong> A planned machine day starts with Start workout; a walk is always one tap away on the same screen. <span class="shot-meta">390×844 · first use · synthetic account</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/station-first-visit-390.png" aria-label="Open full-size screenshot: first visit on a machine with blank load">
+            <img src="../assets/screenshots/station-first-visit-390.png" alt="Leg press station on a first visit: blank load placeholder, disabled steppers, generic equipment diagram and Log set wait for a load" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>First visit: no invented load.</strong> The load stays blank until you enter what is on the machine; both steppers wait for a real stack or value. <span class="shot-meta">390×844 · blank load and disabled log</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/pin-suggestion-390.png" aria-label="Open full-size screenshot: returning to a known machine with next pin">
+            <img src="../assets/screenshots/pin-suggestion-390.png" alt="Returning Leg press screen showing last session 50 lb by 12, Try 55 lb reason, Seat 4 setup and a prefilled load of 55" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Known machine: the next real pin.</strong> After two 12+ rep sets with reps left, only the next available pin within 10% is offered, with the reason and saved setup visible. <span class="shot-meta">390×844 · 55 lb next pin</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/station-alternative-390.png" aria-label="Open full-size screenshot: exact alternative machine number 2">
+            <img src="../assets/screenshots/station-alternative-390.png" alt="Horizontal leg press machine number 2 showing its own previous session, 44 lb next pin, seat 2 setup and its own diagram" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Same model, second unit: its own log.</strong> Horizontal leg press #2 has separate setup, history and a 44 lb next pin; nothing is shared by display name. <span class="shot-meta">390×844 · exact machine variant + number</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/rest-390.png" aria-label="Open full-size screenshot: focused rest timer">
+            <img src="../assets/screenshots/rest-390.png" alt="Focused rest screen with 1:30 remaining, plus 30 seconds, Ready early, and Up next Chest press set 2 of 2" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Rest is optional and never auto-logs.</strong> An absolute deadline drives the timer; +30s and Ready early return to the exact next set, and nothing is recorded until you log it. <span class="shot-meta">390×844 · focused rest · a set corrected earlier</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/walk-pending-390.png" aria-label="Open full-size screenshot: walking with one confirmed and one pending walk">
+            <img src="../assets/screenshots/walk-pending-390.png" alt="Today offline with 0.50 of 1 mile confirmed, a 0.25 mile walk waiting to sync, and a status bar reading Saved on this device, 1 waiting to sync, Offline" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Walking: pending is not counted as saved.</strong> A confirmed 0.50 mi walk stays separate from a queued 0.25 mi walk; totals update only when each operation is confirmed. <span class="shot-meta">390×844 · offline synthetic walk</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/recovery-390.png" aria-label="Open full-size screenshot: sync and recovery sheet with a refused walk">
+            <img src="../assets/screenshots/recovery-390.png" alt="Sync and recovery sheet showing a walk needing attention, operation ID, Synthetic refused payload, Retry save, Check save status, Download recovery copy and Discard unsaved copy" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Offline recovery you can inspect.</strong> A permanent refusal shows the operation ID, error, retry, receipt check and recovery copy before any guarded discard. <span class="shot-meta">390×844 · synthetic refused response</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/progress-390.png" aria-label="Open full-size screenshot: progress by exact machine with chart and table">
+            <img src="../assets/screenshots/progress-390.png" alt="Progress by machine for Leg press: point chart with two recorded sets and a table listing both dates, loads and reps" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Progress by exact machine.</strong> Each point is a recorded set with its actual load and reps; the table and walking-by-local-date section sit below. Unknown legacy rows stay in a separate bucket. <span class="shot-meta">390×844 · two synthetic sessions across dates</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/station-dark-390.png" aria-label="Open full-size screenshot: active station in dark theme">
+            <img src="../assets/screenshots/station-dark-390.png" alt="Horizontal leg press machine number 2 in dark theme with generic equipment diagram, last session, Try 44 lb reason and prefilled load" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Dark theme on the active station.</strong> Paper-and-ink contrast adapts without hiding setup, prior loads or the one primary Log set action. <span class="shot-meta">390×844 · dark theme</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/zoom-200-320.png" aria-label="Open full-size screenshot: active station at 320 pixels with 200 percent text">
+            <img src="../assets/screenshots/zoom-200-320.png" alt="Active station at 320 by 568 with 200 percent root text: large static Exit and Plan controls and no horizontal overflow" loading="lazy" width="640" height="1136">
+          </a>
+          <figcaption><strong>320px wide at 200% text.</strong> The session header stops being sticky when it would take over the viewport, so the station remains reachable instead of being covered. <span class="shot-meta">320×568 · 200% root text</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/zoom-200-station-320.png" aria-label="Open full-size screenshot: 200 percent station scrolled into view">
+            <img src="../assets/screenshots/zoom-200-station-320.png" alt="The same 200 percent session scrolled to the Leg press station heading, diagram and setup card, with controls still reachable" loading="lazy" width="640" height="1136">
+          </a>
+          <figcaption><strong>The same 200% session, scrolled to the station.</strong> Content stays in normal flow with no horizontal scrolling and no missing primary action. <span class="shot-meta">320×568 · 200% root text</span></figcaption>
+        </figure>
+        <figure>
+          <a class="shot-link" href="../assets/screenshots/keyboard-focus-390.png" aria-label="Open full-size screenshot: keyboard focus on Log walk">
+            <img src="../assets/screenshots/keyboard-focus-390.png" alt="Today screen with a visible blue keyboard focus ring around the Log walk button" loading="lazy" width="780" height="1688">
+          </a>
+          <figcaption><strong>Keyboard focus is visible.</strong> Tabbing from the top reaches the independent Log walk action with a clear focus ring; every control is a real button or link. <span class="shot-meta">390×844 · Chromium keyboard traversal</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="status" aria-labelledby="status-title">
+      <span class="tag">Release status</span>
+      <h2 id="status-title">What is verified, and what is not.</h2>
+      <p class="lead">Repnotch is an independent derivative with upstream attribution retained. The web app is a beta; the optional native and watch pieces are explicitly experimental source and do not block using the web app.</p>
+      <div class="status-grid">
+        <article>
+          <span class="status-label">Web app · v0.3.0-beta.1</span>
+          <h3>The core tracker is the supported surface.</h3>
+          <p>Machine sessions, independent walks, offline drafts and receipts, exact-machine progress, backups and Docker self-hosting are implemented and covered by automated checks. Physical iPhone Safari/PWA, real camera input and screen-reader sessions still need manual field confirmation, so this remains a prerelease.</p>
+        </article>
+        <article>
+          <span class="status-label">iPhone companion · experimental</span>
+          <h3>Source-only Apple Health helper, not a shipped app.</h3>
+          <p>An optional SwiftUI source companion builds and runs in the iOS Simulator; its pairing, queue and receipt protocol were exercised on the Simulator against a local synthetic server fixture. It is not signed or distributed, and real HealthKit samples, camera QR scanning and physical iPhone use are unverified. The web app never reads HealthKit directly; the Apple Health export file import still works without it.</p>
+        </article>
+        <article>
+          <span class="status-label">Watch mirror · experimental</span>
+          <h3>Read-only source target, no runtime claim.</h3>
+          <p>A read-only watchOS target is included as source and compiles against the Simulator SDK, sharing a tested snapshot contract. No watchOS simulator runtime or paired Watch hardware was available, so its screens are not shown here. It cannot log or change a workout; the web app stays the only writer.</p>
+        </article>
+      </div>
+      <nav class="docs-links" aria-label="Documentation and project links">
+        <a href="https://github.com/qadanm/repnotch#readme">README</a>
+        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/self-host.md">Self-host guide</a>
+        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/native.md">Native companion notes</a>
+        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/testing.md">Testing evidence</a>
+        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/architecture.md">Architecture</a>
+        <a href="https://github.com/qadanm/repnotch/releases">Releases</a>
+      </nav>
+    </section>
+
+    <section id="host" aria-labelledby="host-title">
+      <div class="split">
+        <div>
+          <span class="tag">Your infrastructure</span>
+          <h2 id="host-title">Run Repnotch yourself.</h2>
+          <p class="lead">Docker Compose with PostgreSQL, served on loopback by default. No subscription, ads, tracking or paid API is required for the web app.</p>
+          <p class="cost">The app is free and open source; you provide the server. A VPS or home machine, domain and TLS can cost money. Building the optional experimental iPhone companion needs Xcode, and installing it on a physical device may require Apple developer provisioning. Those costs are yours to choose and none are needed for the web tracker.</p>
+          <div class="actions">
+            <a class="btn" href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/self-host.md">Read the self-host guide</a>
+            <a class="btn secondary" href="https://github.com/qadanm/repnotch/releases">Releases</a>
+          </div>
+        </div>
+        <div class="install">
+          <div class="install-head">
+            <span>Quick start · Docker Compose</span>
+            <button id="copy-install" type="button">Copy install commands</button>
+          </div>
+          <pre id="install-code" tabindex="0" aria-label="Install commands"><code>git clone https://github.com/qadanm/repnotch.git
 cd repnotch
 printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nLLM_PROVIDER=demo\n' \
   "$(openssl rand -hex 24)" \
-  "$(openssl rand -base64 48)" &gt; .env
+  "$(openssl rand -base64 48)" > .env
 chmod 600 .env
 docker compose -f docker-compose.selfhost.yml \
   -f compose.repnotch.yml -p repnotch up -d --build
-# open http://127.0.0.1:3000</pre></div></section></main><footer><span>Repnotch · Maintained by qadanm · MIT code</span><span><a href="../">Try the demo</a> · <a href="https://github.com/qadanm/repnotch">Source and attribution</a> · <a href="https://github.com/qadanm/repnotch/issues">Issues</a></span></footer></div></body></html>
+# open http://127.0.0.1:3000</code></pre>
+          <p id="copy-status" role="status" aria-live="polite" class="copy-status"></p>
+          <p class="install-foot">Requires Docker Compose 2.24.4+ for the local build override. Private HTTPS, backups and rollback are in the self-host guide.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site">
+    <div class="footer-inner">
+      <span>Repnotch · independent derivative maintained by qadanm · MIT code; upstream notices retained</span>
+      <div class="footer-links">
+        <a href="../">Try the demo</a>
+        <a href="https://github.com/qadanm/repnotch">Source and attribution</a>
+        <a href="https://github.com/qadanm/repnotch/releases">Releases</a>
+        <a href="https://github.com/qadanm/repnotch/issues">Issues</a>
+      </div>
+    </div>
+  </footer>
+</div>
+<script>
+(() => {
+  const button = document.getElementById('copy-install');
+  const code = document.getElementById('install-code');
+  const status = document.getElementById('copy-status');
+  if (!button || !code || !status) return;
+  button.addEventListener('click', async () => {
+    const text = code.innerText;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand('copy');
+        area.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      button.textContent = 'Copied';
+      status.textContent = 'Install commands copied to clipboard.';
+      setTimeout(() => {
+        button.textContent = 'Copy install commands';
+      }, 2500);
+    } else {
+      status.textContent = 'Copy failed — select the commands above and copy manually.';
+    }
+  });
+})();
+</script>
+</body>
+</html>

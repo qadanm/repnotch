@@ -18,6 +18,22 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/logout',
 ]);
 
+// Native companion routes authenticated by their own one-time pairing
+// challenge or bearer token instead of the browser session cookie. These must
+// bypass the cookie middleware or a cookie-less companion can never pair,
+// verify, read receipts/projections or post events. They never accept the
+// session cookie as authorization; each route enforces its own credential.
+function isNativeBearerOrPairingPath(pathname: string): boolean {
+  return (
+    pathname === '/api/native/pair' ||
+    pathname === '/api/native/connection' ||
+    pathname === '/api/native/health-events' ||
+    pathname === '/api/native/device' ||
+    pathname.startsWith('/api/native/receipts/') ||
+    pathname === '/api/native/watch/projection'
+  );
+}
+
 // Query parameters the login and signup pages accept: none, neither page reads
 // any. A parameter added to these pages later must be listed here. Next.js's
 // own `_rsc` key (on its client-side page requests) needs no entry: it is
@@ -49,7 +65,7 @@ function withoutForeignQuery(req: NextRequest): URL | null {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const isPublic = PUBLIC_PATHS.has(pathname);
+  const isPublic = PUBLIC_PATHS.has(pathname) || isNativeBearerOrPairingPath(pathname);
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
 

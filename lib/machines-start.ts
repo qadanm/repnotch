@@ -12,6 +12,7 @@ import {
   type MachineDraft,
 } from '@/lib/machines-state';
 import { newOperationId, startOrResumeDraft, hasSecureCrypto } from '@/lib/machines-store';
+import { MachineStorageError } from '@/lib/machines-legacy';
 import { STATION_IDS, type MachineSnapshot } from '@/lib/machines';
 import type { MachineDraftRecord } from '@/lib/indexeddb';
 import { newDraftWithPlan, type MachinePlanPreferences } from '@/lib/machines-preferences';
@@ -20,7 +21,7 @@ import { getMachineTabId } from '@/lib/machines-tab';
 
 export type StartMachineResult =
   | { ok: true; record: MachineDraftRecord; created: boolean }
-  | { ok: false; reason: 'insecure' | 'account' | 'storage' };
+  | { ok: false; reason: 'insecure' | 'account' | 'storage' | 'unresolved' };
 
 export function machineDraftPrefill(
   draft: MachineDraft,
@@ -65,7 +66,10 @@ export async function startOrResumeMachineWorkout(
       now,
     );
     return { ok: true, record: result.record, created: result.created };
-  } catch {
+  } catch (err) {
+    if (err instanceof MachineStorageError && err.code === 'unresolved-finish') {
+      return { ok: false, reason: 'unresolved' };
+    }
     return { ok: false, reason: 'storage' };
   }
 }

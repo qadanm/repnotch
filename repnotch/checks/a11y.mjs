@@ -8,16 +8,42 @@ const browser = process.env.BROWSER_MODULE
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(new URL('../showcase/index.html', import.meta.url).href);
+  await page.evaluate(() => document.fonts.ready);
   await page.addScriptTag({ path: process.env.AXE_PATH || require.resolve('axe-core/axe.min.js') });
-  for (const action of [
-    'initial',
-    '#theme',
-    '[data-do=log]',
-    '[data-do=Plan]',
-    '[data-do=Walk]',
-    '#theme',
-  ]) {
-    if (action !== 'initial') await page.click(action);
+  const click = async (selector) => {
+    for (const el of await page.locator(selector).all()) {
+      if (await el.isVisible()) {
+        await el.click();
+        return;
+      }
+    }
+    throw new Error('No visible element for ' + selector);
+  };
+  const states = [
+    ['today', async () => {}],
+    ['station', async () => click('[data-do="start"]')],
+    ['rest', async () => click('[data-do="log"]')],
+    ['plan', async () => click('[data-do="plan"]')],
+    [
+      'history',
+      async () => {
+        await click('.sheet [data-do="close"]');
+        await click('[data-do="ready"]');
+        await click('[data-do="tab:History"]');
+      },
+    ],
+    ['more', async () => click('[data-do="tab:More"]')],
+    [
+      'dark-today',
+      async () => {
+        await page.locator('#theme').click();
+        await click('[data-do="tab:Today"]');
+      },
+    ],
+  ];
+  for (const [name, action] of states) {
+    await action();
+    await page.waitForTimeout(50);
     const result = await page.evaluate(async () =>
       (
         await window.axe.run(document, {
@@ -25,7 +51,7 @@ try {
         })
       ).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
     );
-    console.log(action, JSON.stringify(result));
+    console.log(name, JSON.stringify(result));
     if (result.length) process.exitCode = 1;
   }
 } finally {

@@ -10,7 +10,13 @@ const { headers, securityHeaders } = require('./security-headers.cjs') as {
 describe('security headers', () => {
   it('apply to every path', async () => {
     const rules = await headers();
-    expect(rules).toEqual([{ source: '/:path*', headers: securityHeaders }]);
+    expect(rules).toEqual([
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
+    ]);
   });
 
   it('set the expected values', () => {
