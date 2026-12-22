@@ -44,7 +44,7 @@ export function freshMachineDraft(
   const base = preferences
     ? newDraftWithPlan(newOperationId(), now, preferences)
     : newDraft(newOperationId(), now);
-  const first = STATION_IDS[0]!;
+  const first = base.current;
   const entry = machineDraftPrefill(base, first, snapshot);
   return { ...base, entry, entryStation: first };
 }

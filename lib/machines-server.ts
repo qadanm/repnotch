@@ -421,6 +421,7 @@ export async function loadMachineSnapshot(
         id: true,
         startedAt: true,
         finishedAt: true,
+        gymId: true,
         importKey: true,
         notes: true,
         sets: {
@@ -507,6 +508,7 @@ export async function loadMachineSnapshot(
     if (record) setups.push(record);
   }
 
+  const activeEquipment = new Map(setups.map((setup) => [setup.equipmentId, setup.key]));
   const previousByKey = new Map<string, PreviousResult>();
   const weekSessions: WeekSessionData[] = [];
   const finishedImportKeys: string[] = [];
@@ -514,6 +516,8 @@ export async function loadMachineSnapshot(
   for (const session of machineSessions) {
     if (session.importKey) finishedImportKeys.push(session.importKey);
     const lifts: Lift[] = [];
+    const exactActiveGymLifts: Lift[] = [];
+    let latestWalkAt: number | null = null;
     let walkMeters = 0;
     let walkCount = 0;
     let missingWalkDistance = 0;
@@ -521,6 +525,7 @@ export async function loadMachineSnapshot(
       if (set.exercise.category === 'CARDIO') {
         if (set.exercise.name === 'Walking') {
           walkCount += 1;
+          latestWalkAt = Math.max(latestWalkAt ?? 0, set.completedAt.getTime());
           if (typeof set.distanceM === 'number' && set.distanceM > 0) {
             walkMeters += set.distanceM;
           } else {
@@ -530,7 +535,22 @@ export async function loadMachineSnapshot(
         continue;
       }
       const lift = liftFromSetRow(set as RawSetRow);
-      if (lift) lifts.push(lift);
+      if (lift) {
+        lifts.push(lift);
+        // Labels and station keys are only unique inside a gym. An exercise
+        // key or a different gym's equipment is not proof of this machine.
+        if (
+          gym &&
+          session.gymId === gym.id &&
+          set.gymEquipmentId &&
+          set.gymEquipment &&
+          activeEquipment.get(set.gymEquipmentId) ===
+            machineKey(lift.station, lift.variant, lift.machineNumber) &&
+          set.gymEquipment.machineKey === machineKey(lift.station, lift.variant, lift.machineNumber)
+        ) {
+          exactActiveGymLifts.push(lift);
+        }
+      }
     }
 
     // Previous finished-session result per physical machine. One or two valid
@@ -543,7 +563,7 @@ export async function loadMachineSnapshot(
       { variant: 'standard' | 'alternative'; machineNumber: string; sets: LiftSummary[] }
     >();
     for (const station of stations) {
-      const stationSets = lifts.filter((s) => s.station === station.id);
+      const stationSets = exactActiveGymLifts.filter((s) => s.station === station.id);
       if (stationSets.length === 0 || stationSets.length > SETS_PER_STATION) continue;
       const check = validateLiftSets(stationSets, { allowPartial: true });
       if (!check.ok) continue;
@@ -569,11 +589,15 @@ export async function loadMachineSnapshot(
       }
     }
 
-    if (session.startedAt.getTime() >= cutoff.getTime()) {
+    // Manual walk records use the completion instant supplied by the form.
+    // A walk ending just after midnight belongs to the chosen completion day.
+    const eventAt =
+      !lifts.length && latestWalkAt !== null ? latestWalkAt : session.startedAt.getTime();
+    if (eventAt >= cutoff.getTime()) {
       weekSessions.push({
         key: session.importKey,
         sessionId: session.id,
-        at: session.startedAt.getTime(),
+        at: eventAt,
         sets: lifts,
         walkMeters,
         walkCount,
