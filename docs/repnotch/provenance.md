@@ -108,3 +108,8 @@ kit folder and its ZIP are not committed.
 - **Product site:** `repnotch/site/about/index.html` is adapted from the supplied Phase 3 `website/index.html` with the existing Repnotch logo/wordmark, bundled Space Grotesk Bold (SIL OFL 1.1) and exact Phase 3 production screenshots. The existing demo root URL is preserved; `/about/` is added beside it.
 - **Production screenshots:** all PNGs under `docs/repnotch/screenshots/` were recaptured from the signed-in Phase 3 production build with `capture-app.mjs` on a disposable database and synthetic accounts. The supplied `audit/screenshots/` Phase 2 evidence and kit reference HTML are not used as production screenshots or production runtime.
 - **Removed upstream frames:** the 164 `free-exercise-db` frames remain blocked; `public/exercise-media/` is absent and `data/exercise-media.json` retains the removal manifest and SHA-256 digests. No Phase 3 asset reintroduces them.
+
+## Phase 3 public review
+
+- Topic branch `phase3/gym-floor` was pushed to `https://github.com/qadanm/repnotch` and reviewed as PR #1 against `main` (`496e6fc` base), then merged normally (no force push, no history rewrite). The beta.2 tag/release stayed untouched.
+- Release `v0.2.0-beta.1` is cut from the merged main commit with package/lock version `0.2.0-beta.1`, static landing at `/about/`, preserved demo root at `/`, and release assets staged by `scripts/repnotch-release.sh` (walkthrough ZIP, product-site ZIP, experimental native source ZIP, notices, SBOM, licenses, OFL, SHA256SUMS).

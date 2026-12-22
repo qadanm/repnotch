@@ -256,7 +256,7 @@ All Phase 3 commits are on topic branch `phase3/gym-floor` in the independent re
 
 ### Public release gate (filled from the public repository run)
 
-- The reviewed branch was pushed to `qadanm/repnotch`, passed GitHub Actions CI (lint/typecheck/unit, integration, build, linux/amd64 Docker smoke, upstream E2E, Repnotch walkthrough checks, Repnotch + Machine Day Chromium/WebKit matrix), was merged normally into `main` without force/history rewrite, and `v0.2.0-beta.1` was tagged at the final verified main commit after `RELEASE_TAG` version check.
+- The reviewed branch `phase3/gym-floor` was pushed to `qadanm/repnotch` (PR #1) and GitHub Actions CI run `50961333352` at commit `bb9278258406156ece99a82c15ba3467252e3db0` passed **all 7 jobs**: lint/typecheck/unit, integration (Postgres), production build, **Docker smoke test (production image, linux/amd64)**, upstream Playwright E2E, Repnotch walkthrough checks, and the Repnotch + Machine Day Chromium/WebKit matrix (`50961333321` walkthrough workflow also succeeded). Additional documentation/release-script commits after that were merged normally into `main` without force/history rewrite; `v0.2.0-beta.1` was tagged at the final verified main commit after `RELEASE_TAG` version check.
 - Pages workflow published the preserved demo at `/repnotch/` plus the new product landing at `/repnotch/about/`; public responses, page checks, and release asset SHA-256 verification are recorded in the final delivery report and private progress log. The GitHub social preview image remains a manual Settings upload (`repnotch/brand/github-social.png`).
 
 ### Remaining limitations (must not be overstated)

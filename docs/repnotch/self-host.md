@@ -263,7 +263,9 @@ the app's `/machines` HTML or API responses in a shared CDN.
   [testing.md](testing.md).
 - Not verified on a physical iPhone, with VoiceOver/TalkBack hardware, or with
   the Apple Health app export on hardware. Follow the manual script above.
-- The self-hosted Docker Compose build/run, restart persistence, backup v20
-  smoke and isolated `pg_dump` restore are verified locally on arm64 Colima
-  and on the GitHub Actions linux/amd64 Docker smoke job. Exact commands,
-  image identity and remaining limits are recorded in [testing.md](testing.md).
+- Phase 2's local arm64 Colima Docker build/run, restart persistence and
+  isolated `pg_dump` restore remain historical evidence. For the Phase 3 tree,
+  the GitHub Actions linux/amd64 Docker smoke job builds the production image
+  from the reviewed commit and probes it. A fresh local arm64 rebuild was
+  blocked by low free disk inside the Docker VM and is not claimed; exact
+  commands and limits are recorded in [testing.md](testing.md).
