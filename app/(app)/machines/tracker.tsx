@@ -16,8 +16,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { MachineDraftRecord, MachineOutboxRecord } from '@/lib/indexeddb';
 import {
-  INCH_CM,
-  POUND_KG,
   STATION_IDS,
   isStationId,
   isSuggestedLiftDay,
@@ -25,10 +23,8 @@ import {
   localDay,
   machineKey,
   machineNumberPattern,
-  metersToMiles,
   normalizeMachineNumber,
   stationCounts,
-  stations,
   variantName,
   weeklySummary,
   type MachineGymData,
@@ -54,7 +50,6 @@ import {
   isDraftStale,
   machineReducer,
   machineSetupFor,
-  newDraft,
   parseEntry,
   prefillEntry,
   previousFor,
@@ -72,13 +67,13 @@ import {
   forceClearDraft,
   getMachinePhoto,
   hasSecureCrypto,
+  confirmOutboxOp,
   listMachinePhotos,
   listOutbox,
   loadDraftRecord,
   migrateLegacyMachineDay,
   mutateDraft,
   newOperationId,
-  outboxKey,
   photoBlobOf,
   pruneMachineOutbox,
   putMachinePhoto,
@@ -94,19 +89,31 @@ import {
   parseOperationBody,
 } from '@/lib/machines-sync';
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
+import { getMachineTabId } from '@/lib/machines-tab';
 import { RestTimer } from './components/rest-timer';
 import { ReviewCard } from './components/review-card';
 import { StationCard } from './components/station-card';
-import { TrendsCard } from './components/trends-card';
 import { WalkCard } from './components/walk-card';
-import { WeekStrip } from './components/week-strip';
 import { WeeklyMachineLoads } from './components/weekly-loads';
-import type { PhotoActionResult, SetupFormValues } from './components/machine-setup';
+import { MachineDetailsSheet } from './components/machine-details';
+import {
+  PlanSheet,
+  RecordedSetsSheet,
+  type SetCorrectionInput,
+  type SetCorrectionResult,
+} from './components/session-sheets';
+import { SyncSheet, SyncStatusBar, type ReceiptResult } from './components/sync-status';
+import type { PhotoActionResult, SetupFormValues } from './components/machine-details';
+import { freshMachineDraft } from '@/lib/machines-start';
+import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
+import { MobileTabBar } from '@/components/shared/mobile-tab-bar';
+import { RepnotchLogo } from '@/components/shared/repnotch-logo';
 import styles from './tracker.module.css';
 
 interface Props {
   userId: string;
   snapshot: MachineSnapshot;
+  preferences?: MachinePlanPreferences;
 }
 
 type StorageIssue = {
@@ -148,8 +155,13 @@ function setupRecordFromPayload(payload: Record<string, unknown>): MachineSetupR
   };
 }
 
-export default function Tracker({ userId, snapshot }: Props) {
+export default function Tracker({
+  userId,
+  snapshot,
+  preferences = defaultMachinePreferences(),
+}: Props) {
   const t = useTranslations('machines');
+  const s = useTranslations('machines.session');
   const router = useRouter();
   const locale = useLocale();
 
@@ -163,12 +175,11 @@ export default function Tracker({ userId, snapshot }: Props) {
   const [finishing, setFinishing] = useState(false);
   const [confirmPartialOpen, setConfirmPartialOpen] = useState(false);
   const [discardDraftOpen, setDiscardDraftOpen] = useState(false);
-  const [discardOpKey, setDiscardOpKey] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [accountChanged, setAccountChanged] = useState(false);
   const [outbox, setOutbox] = useState<MachineOutboxRecord[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [occupiedNotice, setOccupiedNotice] = useState<string | null>(null);
+  const [, setOccupiedNotice] = useState<string | null>(null);
   const [deferSnapshot, setDeferSnapshot] = useState<{
     name: string;
     order: StationId[];
@@ -178,8 +189,12 @@ export default function Tracker({ userId, snapshot }: Props) {
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [nowMs, setNowMs] = useState(0);
   const [online, setOnline] = useState(true);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [recordedOpen, setRecordedOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [receipts, setReceipts] = useState<Record<string, ReceiptResult>>({});
 
-  const tabIdRef = useRef<string | null>(null);
   const pageInstanceRef = useRef<string | null>(null);
   const loggingRef = useRef(false);
   const undoRef = useRef(false);
@@ -190,32 +205,7 @@ export default function Tracker({ userId, snapshot }: Props) {
   const mountedRef = useRef(true);
   const recordRef = useRef<MachineDraftRecord | null>(null);
 
-  const getTabId = useCallback((): string => {
-    if (tabIdRef.current) return tabIdRef.current;
-    // Stored per browser tab (sessionStorage survives a reload of this tab,
-    // while a second tab gets its own id). Without this, reloading a tab
-    // within the short lease would look like another tab editing.
-    const storageKey = 'gymcoach-machine-tab';
-    try {
-      const existing = window.sessionStorage.getItem(storageKey);
-      if (existing) {
-        tabIdRef.current = existing;
-        return existing;
-      }
-    } catch {
-      // Session storage unavailable; fall back to an in-memory id.
-    }
-    const fresh = hasSecureCrypto()
-      ? crypto.randomUUID()
-      : `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    tabIdRef.current = fresh;
-    try {
-      window.sessionStorage.setItem(storageKey, fresh);
-    } catch {
-      // In-memory id still separates this tab for its lifetime.
-    }
-    return fresh;
-  }, []);
+  const getTabId = useCallback((): string => getMachineTabId(), []);
 
   // Unique per page load, combined with the persistent per-tab id for outbox
   // claims so a reloaded tab can immediately recover its own abandoned claim.
@@ -353,6 +343,22 @@ export default function Tracker({ userId, snapshot }: Props) {
             mergeSetupResponse(saved.response);
             await applySetupEntry(saved.response);
           }
+        }
+        // Only a server-confirmed save earns the saved message; queued items
+        // stay under the single sync status bar as pending.
+        const savedKind = result.savedOps.some((saved) => saved.op.kind === 'lift')
+          ? 'lift'
+          : result.savedOps.some((saved) => saved.op.kind === 'walk')
+            ? 'walk'
+            : 'setup';
+        if (mountedRef.current) {
+          setNotice(
+            savedKind === 'lift'
+              ? t('status.saved')
+              : savedKind === 'walk'
+                ? t('walk.saved')
+                : t('setup.saved'),
+          );
         }
         router.refresh();
       }
@@ -592,11 +598,6 @@ export default function Tracker({ userId, snapshot }: Props) {
     if (heading) heading.scrollIntoView({ block: 'start' });
   }, [loading, activeDraft]);
 
-  const activeOps = outbox.filter((op) => op.status !== 'saved');
-  const actionRequiredOps = activeOps.filter((op) => op.status === 'action-required');
-  const syncingOps = activeOps.filter((op) => op.status === 'syncing');
-  const queuedOps = activeOps.filter((op) => op.status === 'queued');
-
   function ensureCanWrite(): boolean {
     if (!isSignedInAccount(userId)) {
       setAccountChanged(true);
@@ -652,10 +653,7 @@ export default function Tracker({ userId, snapshot }: Props) {
       return;
     }
     const now = Date.now();
-    const base = newDraft(newOperationId(), now);
-    const first = STATION_IDS[0]!;
-    const firstEntry = prefillEntry(base, first, 'standard', contextFor(base, first, 'standard'));
-    const startDraft: MachineDraft = { ...base, entry: firstEntry, entryStation: first };
+    const startDraft: MachineDraft = freshMachineDraft(snap, now, preferences);
     try {
       const result = await startOrResumeDraft(userId, getTabId(), startDraft, now);
       setRecord(result.record);
@@ -695,8 +693,14 @@ export default function Tracker({ userId, snapshot }: Props) {
     setNowMs(Date.now());
   }
 
-  function onEntryChange(field: keyof Entry, value: string | boolean) {
-    setEntry((prev) => ({ ...prev, [field]: value }) as Entry);
+  function onEntryChange(field: keyof Entry, value: string | boolean | null) {
+    setEntry((prev) => {
+      const next = { ...prev, [field]: value } as Entry;
+      if (field === 'effort') {
+        (next as { easy: boolean }).easy = value === true;
+      }
+      return next;
+    });
     if (formError) setFormError(null);
   }
 
@@ -714,6 +718,10 @@ export default function Tracker({ userId, snapshot }: Props) {
     }
     const parsed = parseEntry(entry);
     if (!parsed) return;
+    // Explicit optional effort: new entries carry it; legacy entries without
+    // an effort field only count as easy when the old confirmation was true.
+    const effort: boolean | null =
+      entry.effort !== undefined ? entry.effort : entry.easy ? true : null;
     const now = Date.now();
     if (isDraftStale(draft, now) || !canLogAt(draft, now)) {
       setFormError(t('draft.olderThanDay'));
@@ -736,7 +744,8 @@ export default function Tracker({ userId, snapshot }: Props) {
         machineNumber,
         lb: parsed.lb,
         reps: parsed.reps,
-        easy: entry.easy,
+        easy: effort === true,
+        effort,
         at: now,
         localId,
         nextEntry: null,
@@ -761,7 +770,8 @@ export default function Tracker({ userId, snapshot }: Props) {
             machineNumber,
             lb: parsed.lb,
             reps: parsed.reps,
-            easy: entry.easy,
+            easy: effort === true,
+            effort,
             at: now,
             localId,
             nextEntry,
@@ -786,7 +796,11 @@ export default function Tracker({ userId, snapshot }: Props) {
       if (changed) {
         window.setTimeout(() => {
           const element = document.getElementById(
-            draftComplete(nextRecord.draft) ? 'review-heading' : 'station-heading',
+            draftComplete(nextRecord.draft)
+              ? 'review-heading'
+              : nextRecord.draft.restEndsAt != null
+                ? 'rest-heading'
+                : 'station-heading',
           );
           if (element) {
             (element as HTMLElement).focus({ preventScroll: true });
@@ -799,6 +813,67 @@ export default function Tracker({ userId, snapshot }: Props) {
     } finally {
       loggingRef.current = false;
       if (mountedRef.current) setLogging(false);
+    }
+  }
+
+  // Revision- and lease-safe correction of one unsubmitted set. The original
+  // displayed values guard against a stale row; the reducer changes only
+  // lb/reps/effort and preserves order, current station, typed entry and the
+  // absolute rest deadline. Conflicts never overwrite: the sheet tells the
+  // user to reload the latest and retry.
+  async function editSet(input: SetCorrectionInput): Promise<SetCorrectionResult> {
+    if (!record) return 'error';
+    if (!ensureCanWrite()) return 'error';
+    const current = record.draft.sets.find((set) => set.localId === input.localId);
+    if (!current) return 'stale';
+    const currentEffort =
+      current.effort !== undefined ? current.effort : current.easy === true ? true : null;
+    if (
+      current.lb !== input.original.lb ||
+      current.reps !== input.original.reps ||
+      currentEffort !== input.original.effort
+    ) {
+      return 'stale';
+    }
+    if (current.lb === input.lb && current.reps === input.reps && currentEffort === input.effort) {
+      return 'noop';
+    }
+    try {
+      const nextRecord = await mutateDraft(
+        userId,
+        getTabId(),
+        record.revision,
+        (draft) =>
+          machineReducer(draft, {
+            type: 'EDIT_SET',
+            localId: input.localId,
+            lb: input.lb,
+            reps: input.reps,
+            easy: input.effort === true,
+            effort: input.effort,
+          }),
+        Date.now(),
+      );
+      if (nextRecord === record) {
+        return nextRecord.draft.sets.some((set) => set.localId === input.localId)
+          ? 'noop'
+          : 'stale';
+      }
+      setRecord(nextRecord);
+      setConflict(false);
+      setFormError(null);
+      return 'ok';
+    } catch (err) {
+      if (err instanceof MachineStorageError && err.code === 'conflict') {
+        setConflict(true);
+        return 'conflict';
+      }
+      if (err instanceof MachineStorageError && err.code === 'lease') {
+        setConflict(true);
+        return 'conflict';
+      }
+      handleStoreError(err);
+      return 'error';
     }
   }
 
@@ -861,6 +936,16 @@ export default function Tracker({ userId, snapshot }: Props) {
         Date.now(),
       );
       setRecord(nextRecord);
+      setNowMs(Date.now());
+      // Returning from rest focuses the machine heading, never a numeric input
+      // (which would raise the on-screen keyboard at the gym).
+      window.setTimeout(() => {
+        const heading = document.getElementById('station-heading');
+        if (heading) {
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: 'nearest' });
+        }
+      }, 50);
     } catch (err) {
       handleStoreError(err);
     }
@@ -887,19 +972,25 @@ export default function Tracker({ userId, snapshot }: Props) {
       setDeferSnapshot(null);
       setConflict(false);
       setFormError(null);
+      window.setTimeout(() => {
+        const heading = document.getElementById('station-heading');
+        if (heading) {
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: 'nearest' });
+        }
+      }, 50);
     } catch (err) {
       handleStoreError(err);
     }
   }
 
-  async function swapVariant() {
+  async function selectVariant(variant: Variant) {
     if (!record) return;
     if (!ensureCanWrite()) return;
     const draft = record.draft;
     const station = draft.current;
     if (stationSetsOf(draft, station).length > 0) return;
-    const current = chosenVariant(draft, station);
-    const variant: Variant = current === 'standard' ? 'alternative' : 'standard';
+    if (chosenVariant(draft, station) === variant) return;
     const nextEntry = prefillEntry(draft, station, variant, contextFor(draft, station, variant));
     try {
       const nextRecord = await mutateDraft(
@@ -919,14 +1010,10 @@ export default function Tracker({ userId, snapshot }: Props) {
     }
   }
 
-  function otherUnfinishedStation(draft: MachineDraft): StationId | null {
-    const counts = stationCounts(draft.sets);
-    const position = draft.order.indexOf(draft.current);
-    for (let step = 1; step < draft.order.length; step++) {
-      const candidate = draft.order[(position + step) % draft.order.length]!;
-      if (candidate !== draft.current && (counts[candidate] ?? 0) < 2) return candidate;
-    }
-    return null;
+  async function swapVariant() {
+    if (!record) return;
+    const current = chosenVariant(record.draft, record.draft.current);
+    await selectVariant(current === 'standard' ? 'alternative' : 'standard');
   }
 
   async function moveToEnd() {
@@ -1006,15 +1093,6 @@ export default function Tracker({ userId, snapshot }: Props) {
     }
   }
 
-  async function chooseAnother() {
-    if (!record) return;
-    const next = otherUnfinishedStation(record.draft);
-    if (next) await selectStation(next);
-  }
-
-  // Switches the session's physical machine for this station variant without
-  // copying any setup values across; the target machine keeps its own config
-  // and progression history.
   async function switchMachine(
     machineNumber: string,
   ): Promise<'ok' | 'invalid' | 'conflict' | 'error'> {
@@ -1196,37 +1274,6 @@ export default function Tracker({ userId, snapshot }: Props) {
     }
   }
 
-  async function saveMeasurement(
-    metric: 'weight' | 'waist',
-    value: number,
-  ): Promise<string | null> {
-    if (!ensureCanWrite()) return t('errors.accountChanged');
-    const path = metric === 'weight' ? '/api/bodyweight' : '/api/measurements';
-    const body =
-      metric === 'weight'
-        ? { weightKg: value * POUND_KG }
-        : { site: 'WAIST', valueCm: value * INCH_CM };
-    try {
-      const res = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-account': userId },
-        body: JSON.stringify(body),
-      });
-      const json = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          setAccountChanged(true);
-          return t('errors.forbidden');
-        }
-        return json?.error ?? t('errors.generic');
-      }
-      router.refresh();
-      return null;
-    } catch {
-      return t('errors.generic');
-    }
-  }
-
   function requestFinish() {
     if (!record) return;
     if (draftComplete(record.draft)) void commitFinish();
@@ -1249,7 +1296,8 @@ export default function Tracker({ userId, snapshot }: Props) {
           machineNumber: set.machineNumber,
           lb: set.lb,
           reps: set.reps,
-          easy: set.easy === true ? true : set.easy === false ? false : null,
+          easy: set.effort !== undefined ? set.effort : set.easy === true ? true : null,
+          ...(set.effort !== undefined ? { effort: set.effort } : {}),
           at: set.at,
         })),
       );
@@ -1296,7 +1344,46 @@ export default function Tracker({ userId, snapshot }: Props) {
     }
   }
 
+  async function checkReceipt(op: MachineOutboxRecord) {
+    if (!ensureCanWrite()) return;
+    setReceipts((prev) => ({ ...prev, [op.key]: { status: 'checking' } }));
+    try {
+      const res = await fetch(`/api/machines/receipt?opId=${encodeURIComponent(op.opId)}`, {
+        headers: { 'x-account': userId },
+      });
+      const json = (await res.json().catch(() => null)) as {
+        status?: string;
+        sessionId?: string;
+      } | null;
+      if (!res.ok) throw new Error('receipt failed');
+      if (json?.status === 'confirmed' && typeof json.sessionId === 'string') {
+        setReceipts((prev) => ({
+          ...prev,
+          [op.key]: { status: 'confirmed', sessionId: json.sessionId },
+        }));
+        await confirmOutboxOp(userId, op.opId, json.sessionId, Date.now());
+        await refreshOutbox();
+        router.refresh();
+      } else {
+        setReceipts((prev) => ({ ...prev, [op.key]: { status: 'not-found' } }));
+      }
+    } catch {
+      setReceipts((prev) => ({ ...prev, [op.key]: { status: 'error' } }));
+    }
+  }
+
+  async function confirmFromReceipt(op: MachineOutboxRecord, sessionId: string) {
+    await confirmOutboxOp(userId, op.opId, sessionId, Date.now());
+    await refreshOutbox();
+    router.refresh();
+  }
+
   async function retryOperation(op: MachineOutboxRecord) {
+    setReceipts((prev) => {
+      const next = { ...prev };
+      delete next[op.key];
+      return next;
+    });
     await retryOutboxOp(userId, op.opId, Date.now());
     await refreshOutbox();
     void runFlush();
@@ -1304,13 +1391,14 @@ export default function Tracker({ userId, snapshot }: Props) {
 
   async function discardOperation(op: MachineOutboxRecord) {
     await discardOutboxOp(userId, op.opId);
-    setDiscardOpKey(null);
+    setReceipts((prev) => {
+      const next = { ...prev };
+      delete next[op.key];
+      return next;
+    });
     await refreshOutbox();
   }
 
-  const completedStations = activeDraft
-    ? stations.filter((s) => stationSetsOf(activeDraft, s.id).length >= 2).length
-    : 0;
   const canDefer = activeDraft
     ? activeDraft.order.some(
         (id) => id !== activeDraft.current && stationSetsOf(activeDraft, id).length < 2,
@@ -1337,14 +1425,6 @@ export default function Tracker({ userId, snapshot }: Props) {
   const restSetNumber =
     activeDraft && restStation ? stationSetsOf(activeDraft, restStation).length + 1 : 1;
   const restName = restStation ? variantName(restStation, restVariant) : '';
-  function focusNextSet() {
-    if (!restStation) return;
-    const input = document.getElementById('weight-' + restStation);
-    if (input) {
-      input.scrollIntoView({ block: 'center' });
-      input.focus({ preventScroll: true });
-    }
-  }
   const storageErrorMessage =
     storageIssue?.code === 'malformed'
       ? t('draft.storageMalformed')
@@ -1354,27 +1434,34 @@ export default function Tracker({ userId, snapshot }: Props) {
           ? t('draft.storageUnavailable')
           : '';
 
-  return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <p className={styles.date}>{displayDate}</p>
-        <h1 className={styles.title}>{title}</h1>
-        <WeekStrip summary={summary} now={displayNow} />
-        <p className={styles.totals}>
-          {t('header.strengthTotals', {
-            sets: summary.strengthSets,
-            volume: Math.round(summary.strengthVolumeLb).toLocaleString(locale),
-            miles: metersToMiles(summary.walkMeters).toFixed(2),
-          })}
-        </p>
-      </header>
+  const setCount = activeDraft?.sets.length ?? 0;
+  // A draft freezes its display unit at creation; old drafts default to lb.
+  const activeWeightUnit = activeDraft?.plan?.weightUnit ?? 'LB';
+  const currentStation = activeDraft?.current ?? STATION_IDS[0]!;
+  const currentVariant = activeDraft ? chosenVariant(activeDraft, currentStation) : 'standard';
+  const currentMachineNumber = activeDraft
+    ? chosenMachineNumber(activeDraft, currentStation, currentVariant)
+    : '';
+  const currentSetup = activeDraft
+    ? machineSetupFor(effectiveSetups, currentStation, currentVariant, currentMachineNumber)
+    : null;
+  const currentPrevious = activeDraft
+    ? previousFor(snap.previous, currentStation, currentVariant, currentMachineNumber)
+    : null;
+  const currentPhotoUrl = activeDraft
+    ? (photoUrls[photoKey(userId, currentStation, currentVariant, currentMachineNumber)] ?? null)
+    : null;
+  const hasRest = Boolean(activeDraft && !isComplete && !stale && activeDraft.restEndsAt != null);
+  const currentStationSets = activeDraft ? stationSetsOf(activeDraft, currentStation).length : 0;
+  const busy = logging || finishing || conflict;
 
+  const alerts = (
+    <>
       {accountChanged && (
         <p role="alert" className={styles.alert}>
           {t('draft.accountChanged')}
         </p>
       )}
-
       {conflict && (
         <div role="alert" className={styles.alert}>
           <p>{t('draft.anotherTabChanged')}</p>
@@ -1387,7 +1474,6 @@ export default function Tracker({ userId, snapshot }: Props) {
           </button>
         </div>
       )}
-
       {storageIssue && (
         <div role="alert" className={styles.alert}>
           <p>{storageErrorMessage}</p>
@@ -1402,258 +1488,276 @@ export default function Tracker({ userId, snapshot }: Props) {
           )}
         </div>
       )}
+    </>
+  );
 
-      {notice && (
-        <p role="status" className={styles.statusOk}>
-          {notice}
-        </p>
-      )}
-
-      {actionRequiredOps.length > 0 && (
-        <div className={styles.statusError} role="alert">
-          {actionRequiredOps.map((op) => (
-            <div key={op.key} className={styles.statusRow}>
-              <p>
-                {t('status.actionRequired', {
-                  error: op.lastError ?? t('errors.generic'),
-                })}
-              </p>
-              <div className={styles.buttonRow}>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => void retryOperation(op)}
-                >
-                  {t('status.retry')}
-                </button>
-                <Link href="/history" className={styles.secondaryLink}>
-                  {t('status.viewHistory')}
-                </Link>
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={() => setDiscardOpKey(outboxKey(userId, op.opId))}
-                >
-                  {t('status.discard')}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {actionRequiredOps.length === 0 && syncingOps.length > 0 && (
-        <p role="status" className={styles.statusQueued}>
-          {t('status.syncing')}
-        </p>
-      )}
-
-      {actionRequiredOps.length === 0 && syncingOps.length === 0 && queuedOps.length > 0 && (
-        <div role="status" className={styles.statusQueued}>
-          <p>
-            {t('status.queued', { count: queuedOps.length })}. {t('status.queuedHint')}
-          </p>
-          {!online && <p>{t('status.offline')}</p>}
-          {queuedOps.some((op) => op.lastError) && (
-            <p className={styles.small}>{queuedOps.find((op) => op.lastError)?.lastError}</p>
+  const activeFooter =
+    activeDraft && !isComplete && !stale ? (
+      <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            onClick={() => setRecordedOpen(true)}
+            disabled={finishing}
+          >
+            {s('recordedSets', { count: setCount })}
+          </button>
+          {setCount > 0 ? (
+            <button
+              type="button"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+              onClick={requestFinish}
+              disabled={logging || finishing}
+            >
+              {s('finishEarly')}
+            </button>
+          ) : (
+            <span />
           )}
         </div>
-      )}
+        {setCount > 0 && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center justify-center self-start rounded-lg px-2 text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+            onClick={() => void undoLast()}
+            disabled={logging || finishing}
+          >
+            {s('undoLast')}
+          </button>
+        )}
+      </div>
+    ) : null;
 
-      {loading ? (
-        <p role="status" className={styles.loading}>
-          {t('draft.opening')}
-        </p>
+  const rail = (
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={16}
+      aria-valuenow={setCount}
+      aria-label={s('setsCount', { done: setCount })}
+      className="mx-auto flex w-full max-w-2xl gap-1 px-4 pb-2 sm:px-6"
+    >
+      {Array.from({ length: 16 }, (_, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          className={[
+            'h-1.5 flex-1 rounded-sm',
+            index < setCount
+              ? 'bg-foreground'
+              : index === setCount
+                ? 'bg-[hsl(var(--signal))]'
+                : 'bg-border',
+          ].join(' ')}
+        />
+      ))}
+    </div>
+  );
+
+  const staleCard =
+    activeDraft && stale ? (
+      <section
+        className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
+        aria-labelledby="stale-heading"
+      >
+        <h2
+          id="stale-heading"
+          tabIndex={-1}
+          className="font-display text-2xl font-bold tracking-tight"
+        >
+          {t('draft.staleTitle', {
+            date: new Intl.DateTimeFormat(locale, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }).format(new Date(activeDraft.startedAt)),
+          })}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t('draft.staleBody')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {activeDraft.sets.length > 0 && (
+            <button
+              type="button"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
+              onClick={requestFinish}
+              disabled={finishing}
+            >
+              {t('draft.staleFinish')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            onClick={() => setDiscardDraftOpen(true)}
+            disabled={finishing}
+          >
+            {t('draft.staleDiscard')}
+          </button>
+        </div>
+      </section>
+    ) : null;
+
+  return (
+    <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      {activeDraft ? (
+        <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur">
+          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary"
+            >
+              {s('exit')}
+            </Link>
+            <p
+              className="mx-auto text-center font-mono text-xs font-bold text-muted-foreground"
+              aria-live="polite"
+            >
+              {s('setsCount', { done: setCount })}
+            </p>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+              onClick={() => setPlanOpen(true)}
+              disabled={stale}
+            >
+              {s('plan')}
+            </button>
+          </div>
+          {rail}
+        </header>
       ) : (
-        <div className={styles.stack}>
-          {showWalkFirst && (
-            <WalkCard
-              todayMeters={todayMeters}
-              missingDistanceCount={missingWalkDistance}
-              disabled={accountChanged}
-              onAddWalk={addWalk}
-              onImported={() => {
-                router.refresh();
-                setNotice(t('health.imported'));
-              }}
+        <>
+          <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-2 backdrop-blur lg:hidden">
+            <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2">
+              <RepnotchLogo href="/" linkLabel="Repnotch" />
+              <Link
+                href="/"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm font-semibold hover:bg-secondary"
+              >
+                {s('exit')}
+              </Link>
+            </div>
+          </header>
+          <div className="mx-auto hidden w-full max-w-2xl px-4 pt-5 sm:px-6 lg:block">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+            >
+              ← {s('exit')}
+            </Link>
+          </div>
+        </>
+      )}
+
+      <main className="mx-auto flex w-full min-w-0 max-w-2xl flex-1 flex-col gap-4 px-4 pb-8 pt-4 sm:px-6 sm:pt-6">
+        {loading ? (
+          <p role="status" className={styles.loading}>
+            {t('draft.opening')}
+          </p>
+        ) : activeDraft ? (
+          <>
+            <SyncStatusBar
+              ops={outbox}
+              notice={notice}
+              online={online}
+              onOpenDetails={() => setSyncOpen(true)}
             />
-          )}
-          {activeDraft && stale ? (
-            <section className={styles.card} aria-labelledby="stale-heading">
-              <h2 id="stale-heading" className={styles.sectionTitle}>
-                {t('draft.staleTitle', {
-                  date: new Intl.DateTimeFormat(locale, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  }).format(new Date(activeDraft.startedAt)),
-                })}
-              </h2>
-              <p className={styles.hint}>{t('draft.staleBody')}</p>
-              <div className={styles.buttonRow}>
-                {activeDraft.sets.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={requestFinish}
-                    disabled={finishing}
-                  >
-                    {t('draft.staleFinish')}
-                  </button>
-                )}
+            {alerts}
+            {deferSnapshot && !stale ? (
+              <div role="status" className={styles.deferNotice}>
+                <p>{t('workout.movedToEnd', { name: deferSnapshot.name })}</p>
                 <button
                   type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => setDiscardDraftOpen(true)}
-                  disabled={finishing}
+                  className={styles.inlineButton}
+                  onClick={() => void undoDefer()}
+                  disabled={busy}
                 >
-                  {t('draft.staleDiscard')}
+                  {t('workout.undoDefer')}
                 </button>
               </div>
-            </section>
-          ) : activeDraft && isComplete ? (
-            <>
+            ) : null}
+            {staleCard}
+            {!stale && isComplete ? (
               <ReviewCard
                 draft={activeDraft}
                 headingRef={headingRef}
                 busy={finishing}
+                weightUnit={activeWeightUnit}
                 onUndo={() => void undoLast()}
                 onFinish={requestFinish}
               />
-            </>
-          ) : activeDraft ? (
-            <>
-              {deferSnapshot && (
-                <div role="status" className={styles.deferNotice}>
-                  <p>{t('workout.movedToEnd', { name: deferSnapshot.name })}</p>
-                  <button
-                    type="button"
-                    className={styles.inlineButton}
-                    onClick={() => void undoDefer()}
-                    disabled={logging || finishing}
-                  >
-                    {t('workout.undoDefer')}
-                  </button>
-                </div>
-              )}
-              {activeDraft.restEndsAt != null && (
+            ) : !stale && hasRest ? (
+              <>
                 <RestTimer
-                  endsAt={activeDraft.restEndsAt}
+                  endsAt={activeDraft.restEndsAt!}
                   nextName={restName}
                   nextSetNumber={restSetNumber}
                   nextSetupText={restSetupText}
                   onExtend={() => void extendRest()}
-                  onSkip={() => void skipRest()}
-                  onReturn={focusNextSet}
-                  disabled={logging || finishing}
+                  onReturn={() => void skipRest()}
+                  disabled={busy}
                 />
-              )}
-              <StationCard
-                draft={activeDraft}
-                station={activeDraft.current}
-                variant={chosenVariant(activeDraft, activeDraft.current)}
-                machineNumber={chosenMachineNumber(
-                  activeDraft,
-                  activeDraft.current,
-                  chosenVariant(activeDraft, activeDraft.current),
-                )}
-                setup={machineSetupFor(
-                  effectiveSetups,
-                  activeDraft.current,
-                  chosenVariant(activeDraft, activeDraft.current),
-                  chosenMachineNumber(
-                    activeDraft,
-                    activeDraft.current,
-                    chosenVariant(activeDraft, activeDraft.current),
-                  ),
-                )}
-                previous={previousFor(
-                  snap.previous,
-                  activeDraft.current,
-                  chosenVariant(activeDraft, activeDraft.current),
-                  chosenMachineNumber(
-                    activeDraft,
-                    activeDraft.current,
-                    chosenVariant(activeDraft, activeDraft.current),
-                  ),
-                )}
-                photoUrl={
-                  photoUrls[
-                    photoKey(
-                      userId,
-                      activeDraft.current,
-                      chosenVariant(activeDraft, activeDraft.current),
-                      chosenMachineNumber(
-                        activeDraft,
-                        activeDraft.current,
-                        chosenVariant(activeDraft, activeDraft.current),
-                      ),
-                    )
-                  ] ?? null
-                }
-                entry={entry}
-                formError={formError}
-                logging={logging}
-                disabled={finishing || conflict}
-                canDefer={canDefer}
-                occupiedNotice={occupiedNotice}
-                headingRef={headingRef}
-                onEntryChange={onEntryChange}
-                onLog={() => void logSet()}
-                onSwap={() => void swapVariant()}
-                onChooseAnother={() => void chooseAnother()}
-                onMoveToEnd={() => void moveToEnd()}
-                onSaveSetup={saveSetup}
-                onSwitchMachine={switchMachine}
-                onPickPhoto={pickPhoto}
-                onRotatePhoto={rotatePhoto}
-                onRemovePhoto={removePhoto}
+                {activeFooter}
+              </>
+            ) : !stale ? (
+              <>
+                <StationCard
+                  key={`${currentStation}:${currentVariant}:${currentMachineNumber}`}
+                  draft={activeDraft}
+                  station={currentStation}
+                  variant={currentVariant}
+                  machineNumber={currentMachineNumber}
+                  setup={currentSetup}
+                  previous={currentPrevious}
+                  photoUrl={currentPhotoUrl}
+                  artUrl={`/repnotch/machines/${currentStation}-${currentVariant}.svg`}
+                  entry={entry}
+                  formError={formError}
+                  logging={logging}
+                  disabled={finishing || conflict}
+                  canDefer={canDefer}
+                  weightUnit={activeWeightUnit}
+                  headingRef={headingRef}
+                  onEntryChange={onEntryChange}
+                  onLog={() => void logSet()}
+                  onSwap={() => void swapVariant()}
+                  onMoveToEnd={() => void moveToEnd()}
+                  onOpenDetails={() => setDetailsOpen(true)}
+                />
+                {activeFooter}
+              </>
+            ) : null}
+          </>
+        ) : (
+          <div className="grid gap-4">
+            <SyncStatusBar
+              ops={outbox}
+              notice={notice}
+              online={online}
+              onOpenDetails={() => setSyncOpen(true)}
+            />
+            {alerts}
+            <header className="grid gap-1">
+              <p className="rn-label">{displayDate}</p>
+              <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
+                {title}
+              </h1>
+            </header>
+            {showWalkFirst && (
+              <WalkCard
+                todayMeters={todayMeters}
+                missingDistanceCount={missingWalkDistance}
+                goalEnabled={preferences.walkGoalEnabled}
+                goalMeters={preferences.walkGoalMeters}
+                disabled={accountChanged}
+                onAddWalk={addWalk}
+                onImported={() => {
+                  router.refresh();
+                  setNotice(t('health.imported'));
+                }}
               />
-              <div className={styles.footerActions}>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => void undoLast()}
-                  disabled={activeDraft.sets.length === 0 || logging || finishing}
-                >
-                  {t('workout.undoSet')}
-                </button>
-                {activeDraft.sets.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={requestFinish}
-                    disabled={logging || finishing}
-                  >
-                    {t('workout.finishEarly')}
-                  </button>
-                )}
-              </div>
-              <details className={styles.listDetails} open={activeDraft.sets.length === 0}>
-                <summary>{t('workout.listTitle', { done: completedStations })}</summary>
-                <div className={styles.stationList}>
-                  {activeDraft.order.map((stationId) => {
-                    const variant = chosenVariant(activeDraft, stationId);
-                    const name = variantName(stationId, variant);
-                    const count = stationSetsOf(activeDraft, stationId).length;
-                    return (
-                      <button
-                        key={stationId}
-                        type="button"
-                        className={styles.listButton}
-                        aria-current={stationId === activeDraft.current ? 'step' : undefined}
-                        aria-label={t('workout.listStationAria', { name, count })}
-                        disabled={count >= 2 || logging || finishing}
-                        onClick={() => void selectStation(stationId)}
-                      >
-                        {t('workout.listStation', { name, count })}
-                      </button>
-                    );
-                  })}
-                </div>
-              </details>
-            </>
-          ) : (
+            )}
             <section className={styles.card} aria-labelledby="plan-heading">
               <h2 id="plan-heading" className={styles.sectionTitle}>
                 {t('header.todayLabel')}
@@ -1681,36 +1785,82 @@ export default function Tracker({ userId, snapshot }: Props) {
                 {t('plan.historyLink')}
               </Link>
             </section>
-          )}
-
-          {!showWalkFirst && (
-            <WalkCard
-              todayMeters={todayMeters}
-              missingDistanceCount={missingWalkDistance}
-              disabled={accountChanged}
-              onAddWalk={addWalk}
-              onImported={() => {
-                router.refresh();
-                setNotice(t('health.imported'));
-              }}
+            {!showWalkFirst && (
+              <WalkCard
+                todayMeters={todayMeters}
+                missingDistanceCount={missingWalkDistance}
+                goalEnabled={preferences.walkGoalEnabled}
+                goalMeters={preferences.walkGoalMeters}
+                disabled={accountChanged}
+                onAddWalk={addWalk}
+                onImported={() => {
+                  router.refresh();
+                  setNotice(t('health.imported'));
+                }}
+              />
+            )}
+            <WeeklyMachineLoads
+              weekSessions={snap.weekSessions}
+              now={displayNow}
+              weightUnit={preferences.weightUnit}
             />
-          )}
+          </div>
+        )}
+      </main>
 
-          <WeeklyMachineLoads weekSessions={snap.weekSessions} now={displayNow} />
+      {!activeDraft && <MobileTabBar />}
 
-          <TrendsCard
-            weights={snap.weights}
-            waists={snap.waists}
-            disabled={accountChanged}
-            onSaveMeasurement={saveMeasurement}
+      <SyncSheet
+        open={syncOpen}
+        onOpenChange={setSyncOpen}
+        ops={outbox}
+        receipts={receipts}
+        online={online}
+        disabled={accountChanged}
+        onRetry={(op) => void retryOperation(op)}
+        onCheckReceipt={(op) => void checkReceipt(op)}
+        onConfirmed={(op, sessionId) => void confirmFromReceipt(op, sessionId)}
+        onDiscard={(op) => void discardOperation(op)}
+      />
+
+      {activeDraft && (
+        <>
+          <PlanSheet
+            open={planOpen}
+            onOpenChange={setPlanOpen}
+            draft={activeDraft}
+            disabled={busy || stale}
+            onSelect={(station) => {
+              if (station === activeDraft.current) return;
+              void selectStation(station);
+            }}
           />
-
-          <p className={styles.footerLinkRow}>
-            <Link href="/history" className={styles.inlineLink}>
-              {t('status.viewHistory')}
-            </Link>
-          </p>
-        </div>
+          <RecordedSetsSheet
+            open={recordedOpen}
+            onOpenChange={setRecordedOpen}
+            draft={activeDraft}
+            disabled={busy}
+            weightUnit={activeWeightUnit}
+            onEditSet={editSet}
+          />
+          <MachineDetailsSheet
+            open={detailsOpen}
+            onOpenChange={setDetailsOpen}
+            station={currentStation}
+            variant={currentVariant}
+            machineNumber={currentMachineNumber}
+            setup={currentSetup}
+            photoUrl={currentPhotoUrl}
+            hasSets={currentStationSets > 0}
+            weightUnit={activeWeightUnit}
+            disabled={busy || stale}
+            onSelectVariant={selectVariant}
+            onSaveSetup={saveSetup}
+            onPickPhoto={pickPhoto}
+            onRotatePhoto={rotatePhoto}
+            onRemovePhoto={removePhoto}
+          />
+        </>
       )}
 
       <AlertDialog open={confirmPartialOpen} onOpenChange={setConfirmPartialOpen}>
@@ -1753,35 +1903,6 @@ export default function Tracker({ userId, snapshot }: Props) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <AlertDialog
-        open={discardOpKey != null}
-        onOpenChange={(open) => {
-          if (!open) setDiscardOpKey(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('status.discard')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('status.discardConfirm')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('draft.discardConfirmKeep')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                const target = actionRequiredOps.find(
-                  (op) => outboxKey(userId, op.opId) === discardOpKey,
-                );
-                if (target) void discardOperation(target);
-                else setDiscardOpKey(null);
-              }}
-            >
-              {t('draft.discardConfirmDiscard')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </main>
+    </div>
   );
 }

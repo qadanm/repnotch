@@ -138,6 +138,7 @@ export const history = {
     setSaved: 'Seria zapisana.',
     setDeleted: 'Seria usunięta.',
     setError: 'Nie udało się zapisać serii.',
+    staleSet: 'Inna karta zmieniła tę serię. Odśwież edytor i spróbuj ponownie.',
     deleteError: 'Nie udało się usunąć serii.',
     addExercise: 'Dodaj ćwiczenie',
     empty: 'Nie ma jeszcze ćwiczeń. Dodaj ćwiczenie, aby wpisać jego serie.',

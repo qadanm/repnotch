@@ -25,14 +25,14 @@ output{flex:1;text-align:center;font:700 28px var(--rn-display);letter-spacing:-
 .primary{width:100%;min-height:56px;background:var(--rn-signal);color:var(--rn-ink);font:700 18px var(--rn-display);letter-spacing:-.02em;border-radius:10px}
 .primary:hover{background:#ff714d}label{display:flex;gap:10px;align-items:center;font-size:15px;min-height:56px}
 input{accent-color:var(--rn-ink);width:20px;height:20px;margin:0}.actions button{font-size:14px}
-nav{border-top:1px solid var(--rn-rule);margin-top:14px;padding-top:10px;font-size:14px}nav [aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--rn-signal);text-decoration-thickness:3px}footer{font-size:12px;color:var(--rn-quiet);margin-top:12px;text-align:center}
+nav{border-top:1px solid var(--rn-rule);margin-top:14px;padding-top:10px;font-size:14px}nav [aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--rn-signal);text-decoration-thickness:3px}footer{font-size:12px;color:var(--rn-quiet);margin-top:12px;text-align:center}footer a{color:inherit;display:inline-block;padding:10px 4px}
 .list{margin:18px 0}.line{padding:13px 0;border-bottom:1px solid var(--rn-rule);gap:10px;display:flex;justify-content:space-between;align-items:center}.line div{flex:1}.line em{font:600 13px var(--rn-mono);color:var(--rn-quiet);font-style:normal}
 .clock{background:var(--rn-ink);color:var(--rn-paper);padding:22px;border-radius:14px;margin:18px 0}.clock strong{display:block;font:700 70px/1.2 var(--rn-display);letter-spacing:-.05em}.clock small{color:#ddd}.clock button{border:1px solid #888;min-width:80px}.notice{padding:12px 0;font-weight:600;color:var(--rn-oxide)}
 @media(max-width:850px){.layout{display:block}.poster{display:none}main{padding:12px 18px 22px}header{margin-bottom:18px;padding-bottom:6px}}
 @media(max-width:365px){.step button{min-width:40px}main{padding-inline:12px}output{font-size:23px}.setup{padding:12px}.setup b{font-size:19px}.actions button,nav button{padding-inline:4px}header img{width:112px}}
 </style></head><body><div class="layout"><aside class="poster"><img src="PAPERLOGO" alt="Repnotch"><div><small>Machine training log</small><strong>Remember<br>your settings.</strong></div></aside>
 <main><header><img id="brand" src="INKLOGO" alt="Repnotch"><button id="theme">Dark</button><button id="reset">Reset</button></header>
-<div id="screen"></div><nav aria-label="Sections"></nav><footer>Interactive demo · Sample data · Resets on reload</footer></main></div>
+<div id="screen"></div><nav aria-label="Sections"></nav><footer>Interactive demo · Sample data · Resets on reload · <a href="https://qadanm.github.io/repnotch/about/">About Repnotch</a></footer></main></div>
 <script>
 /*CORE*/
 const inventory=[

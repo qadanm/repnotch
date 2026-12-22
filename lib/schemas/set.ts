@@ -22,7 +22,10 @@ export const setInputSchema = z.object({
   setNumber: z.coerce.number().int().min(1).max(50),
   weight: z.coerce.number().min(0).max(500),
   reps: z.coerce.number().int().min(0).max(100),
-  rir: z.union([z.coerce.number().int().min(0).max(5), z.null()]).optional().nullable(),
+  rir: z
+    .union([z.coerce.number().int().min(0).max(5), z.null()])
+    .optional()
+    .nullable(),
   // Cardio fields (issue #133): only valid on CARDIO exercises - the API
   // enforces that with validateSetForCategory below, since the category lives
   // on the exercise row, not in the payload. Bounds: 1 second to 24 hours,
@@ -73,12 +76,14 @@ export const setInputSchema = z.object({
 
 export type SetInput = z.infer<typeof setInputSchema>;
 
-export const setUpdateSchema = setInputSchema.pick({
-  weight: true,
-  reps: true,
-}).extend({
-  rir: z.union([z.null(), z.coerce.number().int().min(0).max(5)]),
-});
+export const setUpdateSchema = setInputSchema
+  .pick({
+    weight: true,
+    reps: true,
+  })
+  .extend({
+    rir: z.union([z.null(), z.coerce.number().int().min(0).max(5)]),
+  });
 
 export type SetUpdateInput = z.infer<typeof setUpdateSchema>;
 
@@ -105,12 +110,39 @@ export const setCreateSchema = setInputSchema.extend({
 
 export type SetCreateInput = z.infer<typeof setCreateSchema>;
 
+// Phase 3 stale-edit guard: optional expected values captured when the history
+// editor last read the row. The PATCH route compares them under the existing
+// session/set locks and answers 409 when another tab changed the set first.
+// Legacy callers that omit it still work.
+export const strengthExpectedSchema = z.object({
+  weight: z.number().min(0).max(500),
+  reps: z.number().int().min(0).max(100),
+  rir: z.number().int().min(0).max(5).nullable(),
+});
+
+export const cardioExpectedSchema = z.object({
+  durationSec: z.number().int().min(1).max(MAX_DURATION_SEC),
+  distanceM: z.number().min(0).max(MAX_DISTANCE_M).nullable(),
+  avgHr: z.number().int().min(AVG_HR_MIN).max(AVG_HR_MAX).nullable(),
+  maxHr: z.number().int().min(MAX_HR_MIN).max(MAX_HR_MAX).nullable(),
+  speedKmh: z.number().positive().max(MACHINE_SPEED_KMH_MAX).nullable().optional(),
+  inclinePct: machineInclinePctSchema.nullable().optional(),
+  resistanceLevel: z
+    .number()
+    .int()
+    .min(MACHINE_RESISTANCE_MIN)
+    .max(MACHINE_RESISTANCE_MAX)
+    .nullable()
+    .optional(),
+});
+
 // PATCH /api/sets/[id] on a strength set. The set type is only applied to a
 // finished session; the live table sends none.
 export const strengthSetPatchSchema = setUpdateSchema.extend({
   isWarmup: z.boolean().optional(),
   isDropSet: z.boolean().optional(),
   amend: amendFlag,
+  expected: strengthExpectedSchema.optional(),
 });
 
 // PATCH /api/sets/[id] on a cardio set of a finished session: the fields a
@@ -131,6 +163,7 @@ export const cardioSetPatchSchema = setInputSchema
     durationSec: z.coerce.number().int().min(1).max(MAX_DURATION_SEC),
     isWarmup: z.boolean().optional(),
     amend: amendFlag,
+    expected: cardioExpectedSchema.optional(),
   });
 
 // A body with a weight and reps is a strength edit; one without is read as a

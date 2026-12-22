@@ -3,6 +3,15 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const navigation = {
   home: 'Start',
+  today: 'Dziś',
+  train: 'Trenuj',
+  more: 'Więcej',
+  moreTitle: 'Więcej',
+  moreSubtitle: 'Trening, konto i preferencje.',
+  moreTraining: 'Trening',
+  moreAccount: 'Konto',
+  morePreferences: 'Preferencje',
+  morePrivacy: 'Bez analityki, reklam i śledzenia. Zdjęcia maszyn zostają na tym urządzeniu.',
   history: 'Historia',
   progress: 'Postępy',
   coach: 'Trener',

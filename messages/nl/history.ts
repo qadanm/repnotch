@@ -136,6 +136,8 @@ export const history = {
     setSaved: 'Set opgeslagen.',
     setDeleted: 'Set verwijderd.',
     setError: 'Kon de set niet opslaan.',
+    staleSet:
+      'Een ander tabblad heeft deze set gewijzigd. Herlaad de editor en probeer het opnieuw.',
     deleteError: 'Kon de set niet verwijderen.',
     addExercise: 'Oefening toevoegen',
     empty: 'Nog geen oefening. Voeg er een toe om de sets in te vullen.',

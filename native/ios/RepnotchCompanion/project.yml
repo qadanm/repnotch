@@ -1,0 +1,66 @@
+name: RepnotchCompanion
+options:
+  bundleIdPrefix: app.repnotch
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+targets:
+  RepnotchCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    resources:
+      - path: Resources
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Repnotch
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        NSCameraUsageDescription: "Repnotch Companion uses the camera only when you choose to scan the one-time pairing QR code from your self-hosted Repnotch settings. No photos or videos are stored."
+        NSHealthShareUsageDescription: "Repnotch Companion reads only the walking workouts and optional body mass you choose to preview and import into your self-hosted Repnotch log. It never writes to Apple Health."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: app.repnotch.companion.pairing
+            CFBundleURLSchemes:
+              - repnotch
+    entitlements:
+      path: Resources/RepnotchCompanion.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.repnotch.companion
+        PRODUCT_NAME: RepnotchCompanion
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+  RepnotchCompanionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: RepnotchCompanion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.repnotch.companion.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  RepnotchCompanion:
+    build:
+      targets:
+        RepnotchCompanion: all
+        RepnotchCompanionTests: [test]
+    test:
+      targets:
+        - RepnotchCompanionTests

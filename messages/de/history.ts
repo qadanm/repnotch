@@ -137,6 +137,8 @@ export const history = {
     setSaved: 'Satz gespeichert.',
     setDeleted: 'Satz gelöscht.',
     setError: 'Satz konnte nicht gespeichert werden.',
+    staleSet:
+      'Dieser Satz wurde in einem anderen Tab geändert. Lade den Editor neu und versuche es erneut.',
     deleteError: 'Satz konnte nicht gelöscht werden.',
     addExercise: 'Übung hinzufügen',
     empty: 'Noch keine Übung. Füge eine hinzu, um ihre Sätze einzutragen.',

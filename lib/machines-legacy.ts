@@ -117,6 +117,28 @@ export function isValidMachineDraft(value: unknown): value is MachineDraft {
   }
   if (!validEntry(value.entry)) return false;
   if (value.entryStation !== null && !isStationId(value.entryStation)) return false;
+  if (value.plan !== undefined) {
+    if (!isRecord(value.plan)) return false;
+    if (value.plan.schemaVersion !== 1) return false;
+    if (
+      !Array.isArray(value.plan.trainingDays) ||
+      value.plan.trainingDays.length > 7 ||
+      !value.plan.trainingDays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+      new Set(value.plan.trainingDays).size !== value.plan.trainingDays.length
+    ) {
+      return false;
+    }
+    if (typeof value.plan.walkGoalEnabled !== 'boolean') return false;
+    if (
+      typeof value.plan.walkGoalMeters !== 'number' ||
+      !Number.isFinite(value.plan.walkGoalMeters) ||
+      value.plan.walkGoalMeters <= 0 ||
+      value.plan.walkGoalMeters > 1_000_000
+    ) {
+      return false;
+    }
+    if (value.plan.weightUnit !== 'LB' && value.plan.weightUnit !== 'KG') return false;
+  }
   return true;
 }
 

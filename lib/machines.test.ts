@@ -16,6 +16,7 @@ import {
   parseExerciseMachineKey,
   parseMachineKey,
   rirForEffort,
+  rirForStoredEffort,
   stationCounts,
   stationVariantByName,
   stations,
@@ -454,5 +455,34 @@ describe('weekly progress', () => {
         now,
       ).mileDays,
     ).toBe(0);
+  });
+});
+
+describe('Phase 3 optional effort encoding', () => {
+  it('keeps legacy easy=false unknown and stores explicit hard effort separately', () => {
+    const base = {
+      station: 'leg-press',
+      variant: 'standard',
+      machineNumber: '',
+      lb: 50,
+      reps: 10,
+      at: 1000,
+    } as const;
+    const legacy = normalizeLiftSets([{ ...base, easy: false }]);
+    expect(legacy[0]?.easy).toBe(false);
+    expect(legacy[0]?.effort).toBeUndefined();
+    expect(canonicalMachinePayload({ kind: 'lift', id: 'x', sets: legacy })).not.toContain(
+      'effort',
+    );
+    const explicit = normalizeLiftSets([{ ...base, easy: false, effort: false }]);
+    expect(explicit[0]?.effort).toBe(false);
+    expect(canonicalMachinePayload({ kind: 'lift', id: 'x', sets: explicit })).toContain(
+      '"effort":false',
+    );
+    expect(rirForStoredEffort({ easy: false })).toBeNull();
+    expect(rirForStoredEffort({ easy: true })).toBe(2);
+    expect(rirForStoredEffort({ easy: false, effort: false })).toBe(1);
+    expect(rirForStoredEffort({ easy: true, effort: true })).toBe(2);
+    expect(rirForStoredEffort({ easy: false, effort: null })).toBeNull();
   });
 });

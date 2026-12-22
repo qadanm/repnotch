@@ -1,13 +1,11 @@
 'use client';
 
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   MAX_LB,
   MAX_REPS,
-  getVariant,
   machineKey,
-  stationIndex,
   variantName,
   type MachineSetupRecord,
   type PreviousResult,
@@ -20,8 +18,19 @@ import {
   stepWeightValue,
   type LoadProposal,
 } from '@/lib/machines-proposal';
-import { formatEntryNumber, type Entry, type MachineDraft } from '@/lib/machines-state';
-import { MachineSetup, type PhotoActionResult, type SetupFormValues } from './machine-setup';
+import {
+  entryValidationError,
+  formatEntryNumber,
+  type Entry,
+  type MachineDraft,
+} from '@/lib/machines-state';
+import {
+  displayInputFromLb,
+  displayWeightUnitLabel,
+  formatDisplayWeight,
+  parseDisplayWeightToLb,
+} from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import styles from '../tracker.module.css';
 
 interface Props {
@@ -32,27 +41,24 @@ interface Props {
   setup: MachineSetupRecord | null;
   previous: PreviousResult | null;
   photoUrl: string | null;
+  artUrl?: string | null;
   entry: Entry;
   formError: string | null;
   logging: boolean;
   disabled?: boolean;
   canDefer?: boolean;
-  occupiedNotice: string | null;
+  weightUnit?: MachineWeightUnit;
   headingRef: RefObject<HTMLHeadingElement | null>;
-  onEntryChange: (field: keyof Entry, value: string | boolean) => void;
+  onEntryChange: (field: keyof Entry, value: string | boolean | null) => void;
   onLog: () => void;
   onSwap: () => void;
-  onChooseAnother: () => void;
   onMoveToEnd: () => void;
-  onSaveSetup: (values: SetupFormValues) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
-  onSwitchMachine: (machineNumber: string) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
-  onPickPhoto: (file: File) => Promise<PhotoActionResult>;
-  onRotatePhoto: () => Promise<PhotoActionResult>;
-  onRemovePhoto: () => Promise<PhotoActionResult>;
+  onOpenDetails: () => void;
 }
 
-const TOTAL_SLOTS = 16;
-
+// One machine, one decision: log the next set. Setup and previous history stay
+// visible in a compact row; the primary button is disabled with a readable
+// reason when the load is missing or invalid, never on a guessed weight.
 export function StationCard({
   draft,
   station,
@@ -61,31 +67,26 @@ export function StationCard({
   setup,
   previous,
   photoUrl,
+  artUrl = null,
   entry,
   formError,
   logging,
   disabled = false,
   canDefer = true,
-  occupiedNotice,
+  weightUnit = 'LB',
   headingRef,
   onEntryChange,
   onLog,
   onSwap,
-  onChooseAnother,
   onMoveToEnd,
-  onSaveSetup,
-  onSwitchMachine,
-  onPickPhoto,
-  onRotatePhoto,
-  onRemovePhoto,
+  onOpenDetails,
 }: Props) {
   const t = useTranslations('machines.workout');
+  const s = useTranslations('machines.session');
   const setupT = useTranslations('machines.setup');
-  const [occupiedOpen, setOccupiedOpen] = useState(false);
-  const variantDef = getVariant(station, variant);
-  const name = variantDef.name;
-  const stationSets = draft.sets.filter((s) => s.station === station);
-  const totalLogged = draft.sets.length;
+  const name = variantName(station, variant);
+  const unitLabel = displayWeightUnitLabel(weightUnit);
+  const stationSets = draft.sets.filter((set) => set.station === station);
   const otherVariant: Variant = variant === 'standard' ? 'alternative' : 'standard';
   const otherName = variantName(station, otherVariant);
   const setupKey = machineKey(station, variant, machineNumber);
@@ -95,21 +96,57 @@ export function StationCard({
   };
   const proposal = previous ? loadProposal(previous.sets, setupConfig, setupKey) : null;
   const previousText = previous
-    ? previous.sets.map((s) => `${formatEntryNumber(s.lb)} ${t('lbUnit')} × ${s.reps}`).join(', ')
+    ? previous.sets
+        .map((item) => `${formatEntryNumber(item.lb)} ${t('lbUnit')} × ${item.reps}`)
+        .join(', ')
     : '';
   const summaryParts: string[] = [];
   if (setup?.seat) summaryParts.push(setupT('seatValue', { value: setup.seat }));
   if (setup?.adjustments) summaryParts.push(setup.adjustments);
   if (machineNumber) summaryParts.push(setupT('machineValue', { value: machineNumber }));
   const setNumber = stationSets.length + 1;
+  const busy = logging || disabled;
+  const hasPins = (setup?.stackPinsLb.length ?? 0) > 0;
   const weightId = `weight-${station}`;
   const repsId = `reps-${station}`;
-  const easyId = `easy-${station}`;
-  const hasPins = (setup?.stackPinsLb.length ?? 0) > 0;
-  const busy = logging || disabled;
+  const effortId = `effort-${station}`;
+  const reasonId = `log-reason-${station}`;
+
+  // The input may receive a converted display value (kg) from slice 3; keep a
+  // local text so typing intermediate decimals never snaps while editing.
+  const [loadText, setLoadText] = useState(() => displayInputFromLb(entry.lb, weightUnit));
+  const [loadFocused, setLoadFocused] = useState(false);
+  useEffect(() => {
+    if (!loadFocused) setLoadText(displayInputFromLb(entry.lb, weightUnit));
+  }, [entry.lb, weightUnit, loadFocused]);
+
+  const validation = entryValidationError(entry);
+  const invalidReason =
+    validation === 'weight' ? s('loadRequired') : validation === 'reps' ? s('repsRequired') : null;
 
   function reasonText(p: LoadProposal): string {
     const lb = p.lb != null ? formatEntryNumber(p.lb) : '';
+    const load = p.lb != null ? formatDisplayWeight(p.lb, weightUnit) : '';
+    if (weightUnit === 'KG' || unitLabel === 'kg') {
+      switch (p.reason) {
+        case 'one-notch':
+          return s('suggestPinUnit', { load, unit: unitLabel });
+        case 'step':
+          return s('suggestUpUnit', { load, unit: unitLabel });
+        case 'top':
+          return s('suggestTopUnit', { load, unit: unitLabel });
+        case 'gap':
+          return s('suggestGapUnit', { load, unit: unitLabel });
+        case 'check-stack':
+          return t('suggestCheckStack');
+        case 'repeat':
+          return hasPins
+            ? s('suggestRepeatUnit', { load, unit: unitLabel })
+            : s('suggestRepeatNoPinsUnit', { load, unit: unitLabel });
+        default:
+          return s('suggestHoldUnit');
+      }
+    }
     switch (p.reason) {
       case 'one-notch':
         return t('suggestPin', { lb });
@@ -128,105 +165,147 @@ export function StationCard({
     }
   }
 
+  const effortValue = entry.effort === true ? 'easy' : entry.effort === false ? 'hard' : 'unknown';
+
   return (
-    <section className={styles.card} aria-labelledby="station-heading">
-      <div className={styles.railHead}>
-        <p className={styles.eyebrow}>
-          <span aria-hidden="true" className={styles.dot} />
-          {t('stationOf', { current: stationIndex(station) + 1 })} ·{' '}
-          {t('setsLogged', { count: totalLogged })}
+    <div className="grid min-w-0 gap-3">
+      <div className="flex items-center gap-3">
+        <p className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          {s('setOfTwo', { number: setNumber })}
         </p>
       </div>
-      <div className={styles.rail} aria-hidden="true">
-        {Array.from({ length: TOTAL_SLOTS }, (_, i) => (
-          <i
-            key={i}
-            className={
-              i < totalLogged ? styles.railOn : i === totalLogged ? styles.railNext : undefined
-            }
+
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1
+            id="station-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-24 font-display text-[2.125rem] leading-[1.05] tracking-tight [overflow-wrap:anywhere] focus-visible:outline-none sm:text-[2.5rem]"
+          >
+            {name}
+          </h1>
+        </div>
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- device-local blob URL, not optimizable by next/image
+          <img
+            src={photoUrl}
+            alt={setupT('photoAlt', { name })}
+            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-secondary object-cover"
           />
-        ))}
+        ) : artUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- original local vector artwork
+          <img
+            src={artUrl}
+            alt=""
+            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          />
+        ) : null}
       </div>
-      <h2 id="station-heading" ref={headingRef} tabIndex={-1} className={styles.stationTitle}>
-        {name}
-      </h2>
-      <h3 className={styles.setLine}>{t('setLabel', { number: setNumber })}</h3>
 
-      {photoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- device-local blob URL, not optimizable by next/image
-        <img src={photoUrl} alt={setupT('photoAlt', { name })} className={styles.photo} />
-      )}
-      <p className={styles.cue}>{variantDef.cue}</p>
-
-      <div className={styles.setupGrid}>
-        <div>
-          <p className={styles.metaLabel}>{t('setupLabel')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            {s('setupTitle')}
+          </p>
           {summaryParts.length > 0 ? (
-            <p className={styles.setupValue}>{summaryParts.join(' · ')}</p>
+            <p className="mt-0.5 break-words text-base font-bold leading-tight">
+              {summaryParts.join(' · ')}
+            </p>
           ) : (
-            <p className={styles.setupEmpty}>{t('setupNotSet')}</p>
+            <p className="mt-0.5 text-[15px] text-muted-foreground">{s('setupEmpty')}</p>
           )}
         </div>
-        <div>
-          <p className={styles.metaLabel}>{t('lastTimeLabel')}</p>
-          {previous ? (
-            <p className={styles.lastValue}>{previousText}</p>
-          ) : (
-            <p className={styles.lastEmpty}>{t('firstVisit')}</p>
-          )}
-        </div>
+        <button
+          type="button"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+          onClick={onOpenDetails}
+          disabled={disabled}
+        >
+          {s('details')}
+        </button>
       </div>
-
-      {previous && stationSets.length === 0 && proposal && (
-        <p className={proposal.up ? styles.reasonUp : styles.reason}>{reasonText(proposal)}</p>
-      )}
-
-      {stationSets.length > 0 && (
-        <ul className={styles.doneSets} aria-label={setupT('summary')}>
-          {stationSets.map((set, i) => (
-            <li key={set.localId} className={styles.doneSet}>
-              <strong>
-                {t('setDone', {
-                  number: i + 1,
-                  lb: formatEntryNumber(set.lb),
-                  reps: set.reps,
-                })}
-              </strong>
-              {set.easy === true && (
-                <span className={styles.effortTag}>{t('effortConfirmed')}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
 
       <form
-        className={styles.logForm}
+        className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           onLog();
         }}
       >
-        <div className={styles.fieldsGrid}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.metaLabel} htmlFor={weightId}>
-              {t('weightLabel')}
+        <div className="grid gap-1">
+          {previous ? (
+            <p className="text-sm text-muted-foreground">
+              {s('lastSession', { sets: previousText })}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">{s('firstVisit')}</p>
+          )}
+        </div>
+
+        {previous && stationSets.length === 0 && proposal && (
+          <p
+            className={[
+              'border-l-2 pl-3 text-[15px] leading-snug',
+              proposal.up
+                ? 'border-[hsl(var(--signal))] font-semibold text-foreground'
+                : 'border-border text-muted-foreground',
+            ].join(' ')}
+          >
+            {reasonText(proposal)}
+          </p>
+        )}
+
+        {stationSets.length > 0 && (
+          <ul className="grid gap-1.5" aria-label={setupT('summary')}>
+            {stationSets.map((set, index) => (
+              <li
+                key={set.localId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-semibold"
+              >
+                <span>
+                  {t('setDoneUnit', {
+                    number: index + 1,
+                    load: formatDisplayWeight(set.lb, weightUnit),
+                    unit: unitLabel,
+                    reps: set.reps,
+                  })}
+                </span>
+                {set.easy === true && (
+                  <span className="text-xs text-muted-foreground">{t('effortConfirmed')}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <div className="grid min-w-0 gap-1.5">
+            <label
+              className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+              htmlFor={weightId}
+            >
+              {s('loadLabel', { unit: unitLabel })}
             </label>
-            <div className={styles.stepper}>
+            <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-background">
               <button
                 type="button"
-                className={styles.stepButton}
+                className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('decreaseWeight')}
                 disabled={busy}
-                onClick={() => onEntryChange('lb', stepWeightValue(entry.lb, -1, setupConfig))}
+                onClick={() => {
+                  const next = stepWeightValue(entry.lb, -1, setupConfig);
+                  setLoadText(displayInputFromLb(next, weightUnit));
+                  onEntryChange('lb', next);
+                }}
               >
                 −
               </button>
               <input
                 id={weightId}
                 name="lb"
-                className={styles.stepInput}
+                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 type="number"
                 inputMode="decimal"
                 step="any"
@@ -235,29 +314,49 @@ export function StationCard({
                 required
                 autoComplete="off"
                 enterKeyHint="done"
-                value={entry.lb}
-                onChange={(e) => onEntryChange('lb', e.target.value)}
+                placeholder={s('loadPlaceholder')}
+                aria-describedby={invalidReason ? reasonId : undefined}
+                value={loadText}
+                onFocus={() => setLoadFocused(true)}
+                onBlur={() => setLoadFocused(false)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setLoadText(raw);
+                  if (raw.trim() === '') {
+                    onEntryChange('lb', '');
+                    return;
+                  }
+                  const lb = parseDisplayWeightToLb(raw, weightUnit);
+                  onEntryChange('lb', lb == null ? '' : formatEntryNumber(lb));
+                }}
                 disabled={busy}
               />
               <button
                 type="button"
-                className={styles.stepButton}
+                className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('increaseWeight')}
                 disabled={busy}
-                onClick={() => onEntryChange('lb', stepWeightValue(entry.lb, 1, setupConfig))}
+                onClick={() => {
+                  const next = stepWeightValue(entry.lb, 1, setupConfig);
+                  setLoadText(displayInputFromLb(next, weightUnit));
+                  onEntryChange('lb', next);
+                }}
               >
                 +
               </button>
             </div>
           </div>
-          <div className={styles.fieldGroup}>
-            <label className={styles.metaLabel} htmlFor={repsId}>
-              {t('repsLabel')}
+          <div className="grid min-w-0 gap-1.5">
+            <label
+              className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+              htmlFor={repsId}
+            >
+              {s('repsLabel')}
             </label>
-            <div className={styles.stepper}>
+            <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-background">
               <button
                 type="button"
-                className={styles.stepButton}
+                className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('decreaseReps')}
                 disabled={busy}
                 onClick={() => onEntryChange('reps', stepRepsValue(entry.reps, -1))}
@@ -267,7 +366,7 @@ export function StationCard({
               <input
                 id={repsId}
                 name="reps"
-                className={styles.stepInput}
+                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 type="number"
                 inputMode="numeric"
                 step="1"
@@ -282,7 +381,7 @@ export function StationCard({
               />
               <button
                 type="button"
-                className={styles.stepButton}
+                className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('increaseReps')}
                 disabled={busy}
                 onClick={() => onEntryChange('reps', stepRepsValue(entry.reps, 1))}
@@ -292,106 +391,79 @@ export function StationCard({
             </div>
           </div>
         </div>
-        <label className={styles.checkRow} htmlFor={easyId}>
-          <input
-            id={easyId}
-            name="easy"
-            type="checkbox"
-            checked={entry.easy}
-            onChange={(e) => onEntryChange('easy', e.target.checked)}
+
+        <div className="grid gap-1.5">
+          <label
+            className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+            htmlFor={effortId}
+          >
+            {s('effortLabel')}
+          </label>
+          <select
+            id={effortId}
+            name="effort"
+            className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-medium"
+            value={effortValue}
+            onChange={(e) =>
+              onEntryChange(
+                'effort',
+                e.target.value === 'easy' ? true : e.target.value === 'hard' ? false : null,
+              )
+            }
             disabled={busy}
-          />
-          <span>{t('easyLabel')}</span>
-        </label>
+          >
+            <option value="unknown">{s('effortUnknown')}</option>
+            <option value="easy">{s('effortEasy')}</option>
+            <option value="hard">{s('effortHard')}</option>
+          </select>
+        </div>
+
         {formError && (
           <p role="alert" className={styles.errorText}>
             {formError}
           </p>
         )}
-        <button type="submit" className={styles.primaryButton} disabled={busy}>
-          {logging ? t('logging') : t('logSet', { number: setNumber })}
+        {invalidReason && !formError && (
+          <p id={reasonId} className="text-sm text-muted-foreground">
+            {invalidReason}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          className="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-5 font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+          disabled={busy || invalidReason != null}
+          aria-describedby={invalidReason ? reasonId : undefined}
+        >
+          {logging ? s('logging') : s('logSet', { number: setNumber })}
         </button>
       </form>
 
-      <div className={styles.actionsRow}>
+      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
         {stationSets.length === 0 ? (
-          <button type="button" className={styles.secondaryButton} onClick={onSwap} disabled={busy}>
-            {t('swapTo', { name: otherName })}
-          </button>
-        ) : (
-          <p className={styles.hint}>{t('swapLocked')}</p>
-        )}
-        {canDefer && (
           <button
             type="button"
-            className={styles.secondaryButton}
-            onClick={onMoveToEnd}
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            onClick={onSwap}
             disabled={busy}
           >
-            {t('doLater')}
+            {s('swapTo', { name: otherName })}
           </button>
-        )}
-      </div>
-
-      <div className={styles.occupiedBlock}>
-        <button
-          type="button"
-          className={styles.linkButton}
-          aria-expanded={occupiedOpen}
-          aria-controls="occupied-actions"
-          onClick={() => setOccupiedOpen((open) => !open)}
-        >
-          {t('occupied')}
-        </button>
-        {occupiedOpen && (
-          <div id="occupied-actions" className={styles.buttonRow}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                setOccupiedOpen(false);
-                onChooseAnother();
-              }}
-              disabled={busy}
-            >
-              {t('occupiedChoose')}
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                setOccupiedOpen(false);
-                onMoveToEnd();
-              }}
-              disabled={busy}
-            >
-              {t('occupiedMoveEnd')}
-            </button>
-          </div>
-        )}
-        {occupiedNotice && (
-          <p role="status" className={styles.hint}>
-            {occupiedNotice}
+        ) : (
+          <p className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+            {t('swapLocked')}
           </p>
         )}
+        <button
+          type="button"
+          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+          onClick={onMoveToEnd}
+          disabled={busy || !canDefer}
+        >
+          {s('doLater')}
+        </button>
       </div>
-
-      <details className={styles.setupDetails}>
-        <summary>{setupT('summary')}</summary>
-        <MachineSetup
-          key={setupKey}
-          machineNumber={machineNumber}
-          setup={setup}
-          photoUrl={photoUrl}
-          hasSets={stationSets.length > 0}
-          disabled={disabled}
-          onSaveSetup={onSaveSetup}
-          onSwitchMachine={onSwitchMachine}
-          onPickPhoto={onPickPhoto}
-          onRotatePhoto={onRotatePhoto}
-          onRemovePhoto={onRemovePhoto}
-        />
-      </details>
-    </section>
+      {!canDefer && <p className="text-sm text-muted-foreground">{s('deferUnavailable')}</p>}
+    </div>
   );
 }

@@ -137,6 +137,7 @@ export const history = {
     setSaved: 'Série salva.',
     setDeleted: 'Série excluída.',
     setError: 'Não foi possível salvar a série.',
+    staleSet: 'Outra aba alterou esta série. Recarregue o editor e tente novamente.',
     deleteError: 'Não foi possível excluir a série.',
     addExercise: 'Adicionar um exercício',
     empty: 'Ainda não há exercícios. Adicione um para informar as séries.',

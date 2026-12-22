@@ -41,8 +41,7 @@ const COVERED_ELSEWHERE: Record<string, string> = {
   'app/api/sessions/[id]/save-as-workout/route.ts': 'tests/integration/program-copy.test.ts',
   // Freestyle list (issue #388). Also body-addressed: the exerciseId is checked there too.
   'app/api/sessions/[id]/exercises/route.ts': 'tests/integration/freestyle-session.test.ts',
-  'app/api/sessions/[id]/exercises/[rowId]/route.ts':
-    'tests/integration/freestyle-session.test.ts',
+  'app/api/sessions/[id]/exercises/[rowId]/route.ts': 'tests/integration/freestyle-session.test.ts',
   // Attach a watch file (issue #562): stranger and unknown ids are 404 there.
   'app/api/sessions/[id]/watch-file/route.ts': 'tests/integration/session-watch-file.test.ts',
   // Log a past workout (issue #389): a stranger's workoutId is 404 there.
@@ -53,6 +52,9 @@ const COVERED_ELSEWHERE: Record<string, string> = {
   'app/api/coach/today/route.ts': 'tests/integration/coach-today-route.test.ts',
   // Start a drafted session (issue #611): a stranger's gymId is 404 there.
   'app/api/coach/today/start/route.ts': 'tests/integration/coach-today-route.test.ts',
+  // Optional native companion (Phase 3): cross-account revoke and device-scoped receipts are tested there.
+  'app/api/native/devices/[id]/route.ts': 'tests/integration/native-health.test.ts',
+  'app/api/native/receipts/[opId]/route.ts': 'tests/integration/native-health.test.ts',
 };
 
 // Routes that take a resource id in the request body AND are not already

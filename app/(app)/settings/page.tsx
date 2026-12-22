@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { SettingsClient } from '@/components/settings/settings-client';
 import { ProfileSection } from '@/components/settings/profile-section';
 import { ImportSection } from '@/components/settings/import-section';
+import { NativeHealthSection } from '@/components/settings/native-health-section';
 import { cardioDistanceUnit } from '@/lib/cardio';
 import { GymProfilesSection } from '@/components/settings/gym-profiles-section';
 import { McpSection } from '@/components/settings/mcp-section';
@@ -94,6 +95,8 @@ export default async function SettingsPage() {
           activeGymId={user?.activeGymId ?? null}
           exercises={exercises}
         />
+
+        <NativeHealthSection userId={auth.userId} />
 
         <ImportSection distanceUnit={cardioDistanceUnit(user)} />
 

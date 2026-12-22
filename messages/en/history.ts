@@ -134,6 +134,7 @@ export const history = {
     setSaved: 'Set saved.',
     setDeleted: 'Set deleted.',
     setError: 'Could not save the set.',
+    staleSet: 'This set changed in another tab. Reload the editor, then try again.',
     deleteError: 'Could not delete the set.',
     addExercise: 'Add an exercise',
     empty: 'No exercise yet. Add one to enter its sets.',

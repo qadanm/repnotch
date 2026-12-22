@@ -5,6 +5,7 @@ import { machines as en } from '../en/machines';
 export const machines = {
   ...en,
   today: {
+    ...en.today,
     eyebrow: 'Journal d’entraînement sur machines',
     headline: 'Ta dernière série, exactement là où tu l’as laissée.',
     body: 'Retiens l’assise, le coussin et la goupille de chaque machine. Contourne le matériel occupé sans perdre une série.',

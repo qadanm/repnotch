@@ -6,6 +6,7 @@ import { AppleHealthImport } from '@/components/settings/apple-health-import';
 import {
   MAX_WALK_MILES,
   MAX_WALK_MINUTES,
+  MILE_M,
   MIN_WALK_MILES,
   localDateInputValue,
   metersToMiles,
@@ -16,6 +17,8 @@ import styles from '../tracker.module.css';
 interface Props {
   todayMeters: number;
   missingDistanceCount: number;
+  goalEnabled?: boolean;
+  goalMeters?: number;
   disabled?: boolean;
   onAddWalk: (miles: number, minutes: number, at: number) => Promise<string | null>;
   onImported: () => void;
@@ -24,6 +27,8 @@ interface Props {
 export function WalkCard({
   todayMeters,
   missingDistanceCount,
+  goalEnabled = true,
+  goalMeters = MILE_M,
   disabled = false,
   onAddWalk,
   onImported,
@@ -37,7 +42,13 @@ export function WalkCard({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const todayMiles = metersToMiles(todayMeters);
-  const progressLabel = t('progress', { miles: todayMiles.toFixed(2) });
+  const goalMiles = metersToMiles(goalMeters);
+  const goalLabel = goalMiles.toFixed(goalMiles % 1 === 0 ? 0 : 2);
+  const progressLabel = !goalEnabled
+    ? t('goalOff')
+    : goalMiles >= 0.999 && goalMiles <= 1.001
+      ? t('progress', { miles: todayMiles.toFixed(2) })
+      : t('progressCustom', { miles: todayMiles.toFixed(2), goal: goalLabel });
   const todayDate = localDateInputValue(Date.now());
 
   async function submit(e: React.FormEvent) {
@@ -84,12 +95,14 @@ export function WalkCard({
         {t('title')}
       </h2>
       <p className={styles.walkProgressText}>{progressLabel}</p>
-      <progress
-        className={styles.progress}
-        max={1}
-        value={Math.min(1, todayMeters / 1609.344)}
-        aria-label={progressLabel}
-      />
+      {goalEnabled && (
+        <progress
+          className={styles.progress}
+          max={Math.max(0.01, goalMiles)}
+          value={Math.min(Math.max(0.01, goalMiles), todayMiles)}
+          aria-label={progressLabel}
+        />
+      )}
       <p className={styles.hint}>{t('manualHint')}</p>
       <form className={styles.walkForm} onSubmit={submit} noValidate>
         <div className={styles.pair}>

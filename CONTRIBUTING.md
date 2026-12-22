@@ -1,60 +1,52 @@
 # Contributing to Repnotch
 
-Repnotch is an independent, self-hosted machine training log built on GymCoach
-(MIT). Contributions are welcome through GitHub issues and pull requests on
-`qadanm/repnotch`. Please do not open pull requests against the upstream
-GymCoach repository on behalf of Repnotch.
+Repnotch is an independent, self-hosted machine training log built on GymCoach (MIT). Contributions are welcome through GitHub issues and pull requests on `qadanm/repnotch`. Please do not open pull requests against the upstream GymCoach repository on behalf of Repnotch.
 
-## Local checks
+## Local setup
 
-Use Node 22+ and a disposable PostgreSQL database. Never point tests at a live
-server or personal data.
+Requires Node 22+ (CI pins Node 22) and PostgreSQL 16 for integration/browser tests. Use a **disposable** database; never point tests at a live server or personal data.
 
 ```bash
 npm ci
 npm run db:generate
 npm run typecheck
 npm run lint
-npm test
-npm run checks:repnotch
 npm run build
+npm run checks:repnotch
 ```
 
-With a disposable test database on `localhost:5434` named `gymcoach_test`
-(the repository's `.github/actions/start-postgres` creates one in CI):
+`checks:repnotch` runs the version-integrity gate, shared decision/read-model Node tests, showcase build + walkthrough + axe, and the staged public site check (`build-site.mjs` + `site.mjs`; install Chromium with `npx playwright install chromium`). It needs no database.
+
+With a disposable test database on `localhost:5434` named `gymcoach_test` (CI uses `.github/actions/start-postgres`; see `docs/repnotch/self-host.md` for a local Postgres):
 
 ```bash
+export DATABASE_URL='postgresql://gymcoach_test:gymcoach_test@localhost:5434/gymcoach_test'
+export JWT_SECRET='integration-secret-at-least-32-characters'
 npm run db:migrate:deploy
 npm run test:integration
+npm run test                  # unit/component (set TMPDIR to the real macOS path if needed)
 npx playwright install chromium webkit
-npx playwright test --config playwright.machines.config.ts
-npx playwright test --config playwright.repnotch.config.ts
+npx playwright test --config playwright.machines.config.ts   # Chromium + WebKit
+npx playwright test --config playwright.repnotch.config.ts   # Chromium + WebKit
 ```
 
-Format the files you change with `npx prettier --write <paths>`. The whole-repo
-`npm run format:check` currently reports pre-existing formatting drift in
-untouched inherited files; see `docs/repnotch/testing.md`.
+Format only the files you change: `npx prettier --write -- $(git diff --name-only -- '*.ts' '*.tsx' '*.css' '*.md' '*.mjs')` (or pass explicit paths). Whole-repo `npm run format:check` still reports inherited formatting drift in untouched files; do not mass-format unrelated files in a feature PR.
 
 ## Ground rules
 
-- Keep the product free and self-hosted; no paid service or AI key may become
-  required, and no tracking, billing or medical claims.
-- Preserve existing account, database, IndexedDB (`GymCoachDB`), cookie,
-  service-worker, session `importKey` and backup identifiers unless a versioned
-  migration covers them.
-- Never add shared exercise images or other assets with unclear ownership.
-  Update `data/exercise-media.json` for any removed asset.
-- Do not commit `.env` files, credentials, real personal data, real photos or
-  health exports. Tests and screenshots use synthetic data only.
-- Keep the standalone walkthrough (`repnotch/showcase/`) free of backend calls
-  and production profile data. Regenerate it with
-  `node repnotch/showcase/build.mjs`; the generated `index.html` is ignored by
-  Git.
-- Add tests with behaviour changes and keep the Chromium + WebKit matrix green.
+- Keep the product free and self-hosted; no paid service or AI key may become required, and no tracking, billing or medical claims. Optional AI/health integrations must remain opt-in.
+- Preserve existing users, drafts, history and offline sync. Do not casually change IndexedDB database/schema names (`GymCoachDB`), outbox/session `importKey` prefixes (`machines:<uuid>`), cookies, service-worker cache names or backup compatibility. Additive Prisma migrations only; bump backup `VERSION` for new persistent fields and keep older imports working.
+- Exact machine identity is `station:variant:machineNumber`. Never infer equipment/setup/load from a display name, photo, body metrics or demographics; never silently raise load or start/log a session.
+- Set changes go through the existing revision/lease/IndexedDB/outbox contracts. Never mutate an immutable finished-operation body or recompute its creation fingerprint after a history amendment.
+- Never add shared exercise images or other assets with unclear ownership. The 16 SVGs under `public/repnotch/machines/` are original CC0 artwork; update their manifest/tests if changed. Do not reintroduce removed upstream frames.
+- No secrets, `.env` files, credentials, real personal data, real photos, health exports or real device logs in commits, tests, issues or screenshots. Screenshots use synthetic accounts on a disposable database.
+- Keep the standalone walkthrough (`repnotch/showcase/`) synthetic and backend-free. Regenerate it with `node repnotch/showcase/build.mjs`; generated HTML is ignored by Git.
+- For UI changes, run the relevant Chromium + WebKit tests, check 320px/200% text and light/dark contrast, and update screenshots only with `repnotch/checks/capture-app.mjs` from a production build (never hand-edit production captures). The kit reference/reference screenshots are not production evidence.
+
+## Release integrity
+
+`package.json`, `package-lock.json` and the root lock package must carry the same `repnotch` version. When checking a release tag, run `RELEASE_TAG=vX.Y.Z-beta.N node scripts/repnotch-version-check.mjs`; CI and the release script enforce this. Do not overwrite an existing release/tag.
 
 ## License
 
-By contributing you agree your original contributions are licensed under the
-MIT License (see `LICENSE-REPNOTCH`), alongside the preserved upstream GymCoach
-MIT notice in `LICENSE`. Third-party assets keep their own licenses in
-`LICENSES/`.
+By contributing you agree your original contributions are licensed under the MIT License (see `LICENSE-REPNOTCH`), alongside the preserved upstream GymCoach MIT notice in `LICENSE`. Third-party assets and fonts keep their own licenses in `LICENSES/` and `public/repnotch/machines/manifest.json` (CC0-1.0).

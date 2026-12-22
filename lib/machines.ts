@@ -481,6 +481,9 @@ export interface LiftInput {
   readonly lb: number;
   readonly reps: number;
   readonly easy?: Effort;
+  // Phase 3 explicit optional effort (true/false/null). Absent on older
+  // callers; easy=false without it stays unknown.
+  readonly effort?: Effort;
   readonly at: number;
 }
 
@@ -540,6 +543,9 @@ export function validateLiftSets(
       return { ok: false, code: 'reps' };
     }
     if (easy !== undefined && easy !== null && typeof easy !== 'boolean') {
+      return { ok: false, code: 'effort' };
+    }
+    if (raw.effort !== undefined && raw.effort !== null && typeof raw.effort !== 'boolean') {
       return { ok: false, code: 'effort' };
     }
     if (typeof at !== 'number' || !Number.isFinite(at) || !Number.isInteger(at)) {
@@ -838,6 +844,15 @@ export function rirForEffort(easy: Effort | undefined): number | null {
   return easy === true ? 2 : null;
 }
 
+// Server-side persistence of optional effort. Older callers send easy=false
+// for "not confirmed"; that stays unknown (null RIR). Only an explicit Phase 3
+// effort=false means "fewer than 2 reps left" and is stored as 1 RIR.
+export function rirForStoredEffort(set: { easy?: Effort; effort?: Effort }): number | null {
+  if (set.effort === false) return 1;
+  if (set.effort === true || set.easy === true) return 2;
+  return null;
+}
+
 export interface CanonicalLiftSet {
   readonly station: StationId;
   readonly variant: Variant;
@@ -845,6 +860,9 @@ export interface CanonicalLiftSet {
   readonly lb: number;
   readonly reps: number;
   readonly easy: boolean | null;
+  // Present only when the caller sent Phase 3 explicit effort; omitted on
+  // older payloads so their canonical fingerprint stays byte-identical.
+  readonly effort?: boolean | null;
   readonly at: number;
 }
 
@@ -872,6 +890,9 @@ export function normalizeLiftSets(sets: readonly LiftInput[]): CanonicalLiftSet[
     lb: set.lb,
     reps: set.reps,
     easy: set.easy === true ? true : set.easy === false ? false : null,
+    ...(set.effort !== undefined
+      ? { effort: set.effort === true ? true : set.effort === false ? false : null }
+      : {}),
     at: set.at,
   }));
 }
@@ -899,6 +920,7 @@ export function canonicalMachinePayload(data: NormalizedMachineInput): string {
       lb: set.lb,
       reps: set.reps,
       easy: set.easy,
+      ...(set.effort !== undefined ? { effort: set.effort } : {}),
       at: set.at,
     })),
   });

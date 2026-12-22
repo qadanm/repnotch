@@ -39,6 +39,12 @@ import {
 } from '@/lib/cardio-machine';
 import { machineInclinePctSchema } from '@/lib/schemas/cardio-machine';
 import { parseExerciseMachineKey, parseMachineKey } from '@/lib/machines';
+import {
+  defaultMachinePreferences,
+  parseMachinePreferencesInput,
+  preferencesFromRow,
+  preferencesToRow,
+} from '@/lib/machines-preferences';
 import { MAX_SUPERSET_GROUP, MIN_SUPERSET_GROUP } from '@/lib/supersets';
 import { sorenessSchema } from '@/lib/schemas/readiness';
 import {
@@ -105,7 +111,7 @@ import { IMPORT_KEY_PATTERN, MCP_IMPORT_KEY_MAX_CHARS } from '@/lib/mcp/limits';
 // - Program.createdAt / Program.updatedAt and Exercise.createdAt (server-side
 //   bookkeeping with no user-facing meaning; reset to the import time).
 
-const VERSION = 19;
+const VERSION = 20;
 
 // Hard cap on the import body size, enforced while reading the stream (the
 // Content-Length header is attacker-controlled). Generous: a decade of daily
@@ -140,6 +146,7 @@ export async function GET() {
       readinessCheckins,
       conversations,
       gyms,
+      machinePreference,
     ] = await Promise.all([
       db.user.findUnique({
         where: { id: userId },
@@ -217,6 +224,7 @@ export async function GET() {
           exerciseConfigs: { include: { exercise: { select: { name: true } } } },
         },
       }),
+      db.machinePreference.findUnique({ where: { userId } }),
     ]);
 
     if (!user) throw new ApiError(404, 'User not found.');
@@ -243,6 +251,11 @@ export async function GET() {
         deloadUntil: user.deloadUntil?.toISOString() ?? null,
         activeGymName: gyms.find((gym) => gym.id === user.activeGymId)?.name ?? null,
       },
+      // New in v20: machine plan/display preferences; absent from older backups
+      // and restored to defaults when missing. No pairing tokens live here.
+      machinePreferences: machinePreference
+        ? preferencesFromRow(machinePreference)
+        : defaultMachinePreferences(),
       exercises: exercises.map((e) => ({
         name: e.name,
         muscleGroup: e.muscleGroup,
@@ -499,6 +512,8 @@ const exerciseMachineKeySchema = z
 
 const importSchema = z.object({
   version: z.number().int().min(1).max(VERSION),
+  // New in v20; absent in v1-v19 backups. Validated strictly below.
+  machinePreferences: z.unknown().optional(),
   exercises: z
     .array(
       z.object({
@@ -904,12 +919,20 @@ export async function POST(req: Request) {
       preparedEquipmentByGymName.set(gym.name, prepared);
     }
 
+    let importedPreferences = null;
+    if (payload.machinePreferences !== undefined) {
+      const parsedPreferences = parseMachinePreferencesInput(payload.machinePreferences);
+      if (!parsedPreferences.ok) throw new ApiError(400, parsedPreferences.reason);
+      importedPreferences = parsedPreferences.value;
+    }
+
     await db.$transaction(
       async (tx) => {
         // 1. Purge the user's existing data. Order matters where there is no
         //    cascade: sets before sessions and exercises, goals before
         //    exercises. Conversations cascade their messages; programs
         //    cascade workouts and program exercises.
+        await tx.machinePreference.deleteMany({ where: { userId } });
         await tx.set.deleteMany({ where: { session: { userId } } });
         // The restore recreates every set under a new id, so the MCP backfill
         // audits of the purged sets could never be undone again: drop them.
@@ -1070,6 +1093,11 @@ export async function POST(req: Request) {
           : null;
         if (payload.gyms) {
           await tx.user.update({ where: { id: userId }, data: { activeGymId } });
+          if (importedPreferences) {
+            await tx.machinePreference.create({
+              data: { userId, ...preferencesToRow(importedPreferences) },
+            });
+          }
         }
 
         // 5. Recreate programs / workouts / programExercises.

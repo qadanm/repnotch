@@ -266,12 +266,107 @@ see [provenance.md](provenance.md) for the commit mapping and tradeoff.
 
 ## Configuration identifiers kept for compatibility
 
-| Identifier                | Value / path                                                           | Why it is unchanged                                 |
-| ------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
-| IndexedDB database        | `GymCoachDB` (Dexie v2)                                                | existing drafts/outbox/photos upgrade in place      |
-| Service-worker caches     | `pages`, `api-get`, `static-assets`, `start-url`, `workbox-expiration` | old installs update without losing offline data     |
-| Session import key prefix | `machines:<uuid>`                                                      | idempotent server replay across upgrades            |
-| Backup file version       | now 19 (was 18)                                                        | v19 adds machine fields; older backups still import |
-| Auth cookie / auth routes | existing GymCoach paths                                                | existing sessions and bookmarks                     |
-| Import routes             | `/api/import/gymcoach` etc.                                            | historical format names and links kept              |
-| localStorage/session keys | `gymcoach.*`, `gymcoach-machine-tab`                                   | tab leases and PWA reload guard survive             |
+| Identifier                | Value / path                                                           | Why it is unchanged                                                          |
+| ------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| IndexedDB database        | `GymCoachDB` (Dexie v2)                                                | existing drafts/outbox/photos upgrade in place                               |
+| Service-worker caches     | `pages`, `api-get`, `static-assets`, `start-url`, `workbox-expiration` | old installs update without losing offline data                              |
+| Session import key prefix | `machines:<uuid>`                                                      | idempotent server replay across upgrades                                     |
+| Backup file version       | now 20 (was 19; 18 before Phase 2)                                     | v19 added machine fields; v20 adds account preferences; older backups import |
+| Auth cookie / auth routes | existing GymCoach paths                                                | existing sessions and bookmarks                                              |
+| Import routes             | `/api/import/gymcoach` etc.                                            | historical format names and links kept                                       |
+| localStorage/session keys | `gymcoach.*`, `gymcoach-machine-tab`                                   | tab leases and PWA reload guard survive                                      |
+
+## Phase 3 additions (implemented)
+
+### Shell, navigation and read model
+
+- `components/shared/app-shell.tsx` replaces the old horizontal header for
+  signed-in pages: desktop named rail (`nav-links.tsx`), mobile brand bar and
+  four bottom destinations (`Today / Train / History / More`), and a `/more`
+  page listing Progress, Programs, Coach, Chat, Catalog, Settings, Training
+  preferences and theme/language/logout. `/machines` is excluded from the
+  standard shell; the tracker renders its own immersive chrome (Exit, count,
+  Plan, 16-segment rail) while a draft exists, and a small brand bar + bottom
+  tabs when idle.
+- `lib/machines-read-model.mjs` is the shared pure contract for Today's primary
+  action, sync status precedence and correction routing, re-exported by
+  `repnotch/engineering/read-model.mjs` and tested by
+  `repnotch/engineering/read-model.test.mjs`. `TodayDashboard`
+  (`components/shared/today-dashboard.tsx`) adapts account-scoped Dexie live
+  queries, snapshot week sessions and account preferences into that contract;
+  it refreshes on focus, visibility, online and a 60-second clock, and calls
+  the same guarded `startOrResumeMachineWorkout` as the tracker's idle Start.
+- `components/shared/today-week.tsx` shows the week summary, planned lifting
+  dots, recorded/partial marks, walk goal dots and today's ring with text
+  labels (not colour alone).
+
+### Active session and correction
+
+- `StationCard` (`station-card.tsx`): one station, art/private photo, compact
+  setup row + Details trigger, last-session line and concise pin/step reason,
+  load/reps steppers, explicit effort select, disabled-log reason and primary
+  Log button. `MachineDetailsSheet` (`machine-details.tsx`) edits identity
+  (variant/machine label; locked after sets), setup notes, one progression mode
+  (real pins / fixed increment / no rule; mutually exclusive payload fields) and
+  a secondary collapsible private photo section.
+- `RestTimer` (`rest-timer.tsx`) is now a focused rest mode replacing the
+  station form: absolute deadline, dark clock, +30s, Ready early, up-next
+  station/set/setup, one polite ready announcement, heading focus at zero and
+  explicit Return; no auto-log and no input focus/keyboard.
+- `PlanSheet` and `RecordedSetsSheet` (`session-sheets.tsx`) show the draft's
+  real order and every unsubmitted set. Editing uses `EDIT_SET` keyed by
+  `localId`; the controller verifies the displayed original values, applies
+  through `mutateDraft` at the latest revision/lease, and never changes the
+  current entry, rest deadline, order or equipment. Conflicts leave a reload
+  banner instead of overwriting.
+- `SyncStatusBar` / `SyncSheet` (`sync-status.tsx`) consolidate status into one
+  region: action-required > pending/queued > syncing > saved notice. The sheet
+  shows operation IDs, retry, `GET /api/machines/receipt` check (which settles
+  the local row via `confirmOutboxOp` only when the owner receipt exists),
+  download of a JSON recovery copy, saved-session edit links and a guarded
+  discard only for action-required rows.
+- Finished-history amendments (`PATCH /api/sets/[id]`) accept an optional
+  `expected` token captured by `SessionEditor`; the server compares it under the
+  existing session→set→goal lock order and returns 409 on stale content.
+  Creation `importFingerprint` is never recomputed after an amendment.
+
+### Preferences, units and progress
+
+- `MachinePreference` (`prisma/migrations/20261221120000_add_machine_preferences`)
+  stores versioned per-account plan/display defaults. Pure parsing/normalizing
+  lives in `lib/machines-preferences.ts`; Prisma access in
+  `lib/machines-preferences-server.ts`; `GET/PUT /api/machines/preferences`
+  enforces strict validation. `/more/preferences` holds the explicit Apply form.
+- `newDraftWithPlan` freezes `plan` (`trainingDays`, `walkGoalEnabled`,
+  `walkGoalMeters`, `weightUnit`) and seeds `order`, `variants`, `machines` on a
+  new draft. `normalize`/draft validation accept older drafts with no `plan`
+  (they default to lb and keep their existing order). `lib/machines-start.ts`
+  is the shared creation adapter for Today and idle Tracker.
+- `lib/machines-units.ts` converts display load ↔ canonical pounds; entry,
+  suggestions, recorded set list/edit, details pins/step, review and weekly
+  loads render lb or kg while payloads/API/backup stay canonical.
+- `lib/machines-progress-server.ts` reads only the owner's finished sessions'
+  sets, resolves exact identity via `Exercise.machineKey` (legacy name alias
+  fallback) + `GymEquipment` snapshot, groups by full key, converts kg→lb, and
+  returns walking sets separately with manual/imported source. No cached
+  aggregate exists: edits/deletes re-derive on next read.
+- `ProgressByMachine` (`components/machines/progress-by-machine.tsx`) renders
+  range filters (4/12 weeks/all), exact-machine selector (stable key visible),
+  chart only when ≥2 distinct dates exist, exact table, and walking planned vs
+  recorded by local date from preferences. The earlier bodyweight,
+  measurements, photos, conditioning and dashboard sections remain below it.
+
+### Equipment art and backup
+
+- `public/repnotch/machines/` holds 16 original CC0 SVGs + `manifest.json`.
+  `lib/machines-art.test.ts` validates all 8×2 mappings, exact files, static
+  markup (no scripts/event handlers/external refs) and absence of removed
+  `public/exercise-media`. `StationCard` renders the exact station+variant file
+  (decorative alt because the localized name is adjacent; private photo takes
+  precedence).
+- Backup `VERSION = 20` adds `machinePreferences` to the export and import
+  schema. Import validates it strictly before the transaction, deletes/recreates
+  the row in the replacement transaction, leaves no row (defaults) for backups
+  without the field (v1–v19), and still rejects `version > 20`. All prior
+  integration assertions were updated from 19 to 20; a dedicated round-trip
+  test covers prefs, legacy defaults, invalid rejection and newer rejection.

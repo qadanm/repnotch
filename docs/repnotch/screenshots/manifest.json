@@ -1,69 +1,156 @@
 {
-  "buildSha": "2db3c28a301f5b656384bbcc51f32f313e8cb8f6",
-  "capturedAt": "2026-12-21T21:36:47.389Z",
+  "buildSha": "46fc555f718b7b3402f11c5ff6abb5ff21658f7d",
+  "capturedAt": "2026-12-22T02:31:06.816Z",
   "appUrl": "http://localhost:3032",
   "engine": "Chromium 148.0.7778.96 (Playwright)",
-  "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; no real person, gym, photo or health data.",
-  "notes": "Production build screenshots of the signed-in app. These are not the standalone walkthrough. WebKit emulation and physical iPhone testing are tracked separately.",
+  "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; synthetic 503/400 outage routing for pending/recovery states; no real person, gym, photo or health data.",
+  "notes": "Production build screenshots of the signed-in app. Standalone walkthrough screenshots remain under repnotch/showcase/. Physical iPhone and native companion coverage are tracked separately in docs/repnotch/testing.md.",
   "shots": [
     {
       "file": "today-390.png",
       "viewport": "390x844",
-      "surface": "Today",
+      "capture": "viewport",
+      "surface": "Today, first use",
+      "theme": "light"
+    },
+    {
+      "file": "station-first-visit-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "First visit station, blank load, generic equipment art",
       "theme": "light"
     },
     {
       "file": "first-set-setup-390.png",
       "viewport": "390x844",
-      "surface": "Station setup",
+      "capture": "viewport",
+      "surface": "Machine details sheet (identity, setup, progression, private photo)",
       "theme": "light"
     },
     {
       "file": "station-dark-390.png",
       "viewport": "390x844",
-      "surface": "Station",
+      "capture": "viewport",
+      "surface": "Active station, dark theme",
       "theme": "dark"
+    },
+    {
+      "file": "rest-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Focused rest mode with upcoming set",
+      "theme": "light"
     },
     {
       "file": "pin-suggestion-390.png",
       "viewport": "390x844",
-      "surface": "Next pin suggestion",
+      "capture": "viewport",
+      "surface": "Returning station with real next pin",
       "theme": "light"
     },
     {
       "file": "deferred-390.png",
       "viewport": "390x844",
-      "surface": "Deferred station",
+      "capture": "viewport",
+      "surface": "Deferred station with inline Undo",
+      "theme": "light"
+    },
+    {
+      "file": "edit-set-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Recorded sets: editing an unsubmitted set",
+      "theme": "light"
+    },
+    {
+      "file": "recorded-sets-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Recorded sets after local correction",
+      "theme": "light"
+    },
+    {
+      "file": "station-alternative-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Alternative leg press variant with generic diagram",
+      "theme": "light"
+    },
+    {
+      "file": "cable-curl-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Cable variant with generic diagram",
+      "theme": "light"
+    },
+    {
+      "file": "today-walk-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today on a walk-first day with default preferences",
+      "theme": "light"
+    },
+    {
+      "file": "today-complete-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Today after a completed workout",
+      "theme": "light"
+    },
+    {
+      "file": "zoom-200-320.png",
+      "viewport": "320x568",
+      "capture": "viewport",
+      "surface": "Active station at 320px with 200% root text",
       "theme": "light"
     },
     {
       "file": "pending-sync-390.png",
       "viewport": "390x844",
-      "surface": "Pending sync",
+      "capture": "viewport",
+      "surface": "Queued walk waiting to sync",
       "theme": "light"
     },
     {
       "file": "recovery-390.png",
       "viewport": "390x844",
-      "surface": "Retry recovery",
-      "theme": "light"
-    },
-    {
-      "file": "rest-390.png",
-      "viewport": "390x844",
-      "surface": "Rest timer",
+      "capture": "viewport",
+      "surface": "Sync and recovery sheet: permanent refusal, retry, receipt check, export, guarded discard",
       "theme": "light"
     },
     {
       "file": "progress-390.png",
       "viewport": "390x844",
-      "surface": "Weekly progress and machine loads",
+      "capture": "viewport",
+      "surface": "Progress by machine (exact machine chart/table) and walking by local date",
+      "theme": "light"
+    },
+    {
+      "file": "progress-1440.png",
+      "viewport": "1440x900",
+      "capture": "viewport",
+      "surface": "Progress desktop with exact-machine section and data",
+      "theme": "light"
+    },
+    {
+      "file": "preferences-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Training preferences: weekdays, walk goal, units, order/variant/machine",
+      "theme": "light"
+    },
+    {
+      "file": "native-pairing-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Settings: optional Apple Health companion with one-time pairing QR and manual code (raw values synthetic, disposable account, expired after capture)",
       "theme": "light"
     },
     {
       "file": "today-1440.png",
       "viewport": "1440x900",
-      "surface": "Today",
+      "capture": "viewport",
+      "surface": "Today desktop with named rail",
       "theme": "light"
     }
   ]

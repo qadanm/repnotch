@@ -325,7 +325,7 @@ describe('GET /api/backup - export completeness (issue #168)', () => {
     expect(res.status).toBe(200);
     const dump = await res.json();
 
-    expect(dump.version).toBe(19);
+    expect(dump.version).toBe(20);
     expect(dump.profile).toMatchObject({
       displayName: 'Julien',
       bodyweight: 82.5,
@@ -791,7 +791,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await db.set.update({ where: { id: set.id }, data: { watchAvgHr: 131, watchMaxHr: 152 } });
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(19);
+    expect(dump.version).toBe(20);
     const exportedSets = dump.sessions.flatMap(
       (s: { sets: Array<{ watchAvgHr: number | null; watchMaxHr: number | null }> }) => s.sets,
     );
@@ -833,7 +833,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await db.session.update({ where: { id: first.id }, data: { importKey: 'sheet-2026-12-01' } });
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(19);
+    expect(dump.version).toBe(20);
     expect(
       dump.sessions.filter((s: { importKey: string | null }) => s.importKey === 'sheet-2026-12-01'),
     ).toHaveLength(1);
@@ -914,7 +914,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await seedGeneratedSessions(user.id);
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(19);
+    expect(dump.version).toBe(20);
     const generated = dump.programs.find((p: { kind: string }) => p.kind === 'GENERATED_SESSIONS');
     expect(generated.workouts.map((w: { draftId: string | null }) => w.draftId)).toEqual([
       '3f2b8c1e-6d4a-4b7e-9f1a-2c3d4e5f6a7b',
@@ -1375,5 +1375,88 @@ describe('POST /api/backup - gym normalization on import (issue #286)', () => {
     // The active gym still resolves to the surviving row.
     const profile = await db.user.findUnique({ where: { id: user.id } });
     expect(profile?.activeGymId).toBe(gym.id);
+  });
+});
+
+describe('backup v20 machine preferences', () => {
+  const makeUser = (email: string) => db.user.create({ data: { email, passwordHash: 'fixture' } });
+
+  it('round-trips preferences and restores defaults for an older v19 backup', async () => {
+    const owner = await makeUser('prefs-owner@test.dev');
+    actAs(owner.id);
+    const prefs = {
+      schemaVersion: 1,
+      trainingDays: [2, 4],
+      walkGoalEnabled: false,
+      walkGoalMeters: 4000,
+      weightUnit: 'KG',
+      preferredVariants: { 'leg-press': 'alternative' },
+      preferredMachines: { 'leg-press:alternative': '2' },
+      stationOrder: [
+        'seated-row',
+        'leg-press',
+        'chest-press',
+        'lat-pulldown',
+        'seated-leg-curl',
+        'shoulder-press',
+        'biceps-curl',
+        'triceps-extension',
+      ],
+    };
+    const saved = await db.machinePreference.upsert({
+      where: { userId: owner.id },
+      create: { userId: owner.id, ...prefs },
+      update: prefs,
+    });
+    expect(saved.schemaVersion).toBe(1);
+    const exported = await getBackup();
+    expect(exported.status).toBe(200);
+    const dump = (await exported.json()) as Record<string, unknown>;
+    expect(dump.version).toBe(20);
+    expect(dump.machinePreferences).toEqual(prefs);
+    // Secrets and device tokens are never part of the export shape.
+    expect(JSON.stringify(dump)).not.toContain('passwordHash');
+
+    const restoredUser = await makeUser('prefs-restore@test.dev');
+    actAs(restoredUser.id);
+    const res = await postBackup(jsonReq({ payload: dump, confirmReplace: true }));
+    expect(res.status).toBe(200);
+    const restored = await db.machinePreference.findUniqueOrThrow({
+      where: { userId: restoredUser.id },
+    });
+    expect(restored.trainingDays).toEqual([2, 4]);
+    expect(restored.walkGoalEnabled).toBe(false);
+    expect(restored.walkGoalMeters).toBe(4000);
+    expect(restored.weightUnit).toBe('KG');
+    expect(restored.preferredVariants).toEqual({ 'leg-press': 'alternative' });
+    expect(restored.preferredMachines).toEqual({ 'leg-press:alternative': '2' });
+    expect(restored.stationOrder[0]).toBe('seated-row');
+
+    // An older v19 backup with no machinePreferences imports defaults safely.
+    const legacyUser = await makeUser('prefs-legacy@test.dev');
+    actAs(legacyUser.id);
+    const legacyDump = { ...dump, version: 19 };
+    delete (legacyDump as { machinePreferences?: unknown }).machinePreferences;
+    const legacyRes = await postBackup(jsonReq({ payload: legacyDump, confirmReplace: true }));
+    expect(legacyRes.status).toBe(200);
+    expect(await db.machinePreference.findUnique({ where: { userId: legacyUser.id } })).toBeNull();
+    await db.machinePreference.create({ data: { userId: legacyUser.id, ...prefs } });
+    // A newer (v21) backup is still refused before any replacement.
+    const newer = await postBackup(
+      jsonReq({ payload: { ...dump, version: 21 }, confirmReplace: true }),
+    );
+    expect(newer.status).toBe(400);
+    // Invalid preferences reject the whole import; existing data stays intact.
+    const invalid = await postBackup(
+      jsonReq({
+        payload: { ...dump, machinePreferences: { ...prefs, trainingDays: [9] } },
+        confirmReplace: true,
+      }),
+    );
+    expect(invalid.status).toBe(400);
+    expect(
+      (await db.machinePreference.findUniqueOrThrow({ where: { userId: legacyUser.id } }))
+        .trainingDays,
+    ).toEqual([2, 4]);
   });
 });

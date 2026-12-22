@@ -1,0 +1,18 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Repnotch health event v1",
+ "type":"object","additionalProperties":false,
+ "required":["version","operationId","source","sourceId","kind","eventAt","payload"],
+ "properties":{
+  "version":{"const":1},"operationId":{"type":"string","format":"uuid"},
+  "source":{"const":"apple-health"},"sourceId":{"type":"string","format":"uuid"},
+  "kind":{"enum":["walk","body-mass","delete-walk","delete-body-mass"]},
+  "eventAt":{"type":"string","format":"date-time"},
+  "payload":{"type":"object"}
+ },
+ "allOf":[
+  {"if":{"properties":{"kind":{"const":"walk"}}},"then":{"properties":{"payload":{"type":"object","additionalProperties":false,"required":["endAt","distanceM"],"properties":{"endAt":{"type":"string","format":"date-time"},"distanceM":{"type":["number","null"],"exclusiveMinimum":0,"maximum":1000000}}}}}},
+  {"if":{"properties":{"kind":{"const":"body-mass"}}},"then":{"properties":{"payload":{"type":"object","additionalProperties":false,"required":["kg"],"properties":{"kg":{"type":"number","exclusiveMinimum":0,"maximum":1000}}}}}},
+  {"if":{"properties":{"kind":{"enum":["delete-walk","delete-body-mass"]}}},"then":{"properties":{"payload":{"type":"object","maxProperties":0}}}}
+ ]
+}
