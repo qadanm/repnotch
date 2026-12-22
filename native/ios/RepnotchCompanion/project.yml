@@ -21,7 +21,7 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: Repnotch
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "0.3.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         NSCameraUsageDescription: "Repnotch Companion uses the camera only when you choose to scan the one-time pairing QR code from your self-hosted Repnotch settings. No photos or videos are stored."
@@ -68,7 +68,7 @@ targets:
       path: WatchResources/Info.plist
       properties:
         CFBundleDisplayName: Repnotch
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "0.3.0"
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: app.repnotch.companion
