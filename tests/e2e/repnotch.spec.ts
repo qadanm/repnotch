@@ -1073,6 +1073,175 @@ test('account switch in another tab hides the previous account workout until sig
   await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
 });
 
+test('watch mirror: opt-in from active session sends sparse read-only projection and stopping clears it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signup(page);
+  const userId = await page.evaluate(() =>
+    window.localStorage.getItem('gymcoach-signed-in-account'),
+  );
+  expect(userId).toBeTruthy();
+  const challengeRes = await page.request.post('/api/native/pairing/challenge', {
+    headers: { 'x-account': userId! },
+  });
+  expect(challengeRes.ok()).toBeTruthy();
+  const challenge = (await challengeRes.json()) as { challenge: string };
+  const sourceId = crypto.randomUUID();
+  const pairRes = await page.request.post('/api/native/pair', {
+    headers: {
+      'x-forwarded-for': `10.${220 + Math.floor(Math.random() * 20)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`,
+    },
+    data: {
+      protocolVersion: 2,
+      challenge: challenge.challenge,
+      sourceId,
+      deviceName: 'Synthetic Watch Test',
+      bodyMassOptIn: false,
+    },
+  });
+  expect(pairRes.ok()).toBeTruthy();
+  const grant = (await pairRes.json()) as { token: string; device: { id: string } };
+  const projection = async () => {
+    const res = await page.request.get('/api/native/watch/projection', {
+      headers: { authorization: `Bearer ${grant.token}` },
+    });
+    expect(res.ok()).toBeTruthy();
+    return (await res.json()) as { snapshot: Record<string, unknown> | null };
+  };
+
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const plan = page.getByRole('dialog');
+  const toggle = plan.getByTestId('watch-mirror-toggle');
+  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  await toggle.click();
+  await expect(plan.getByTestId('watch-mirror-status')).toContainText('Mirroring');
+  await expect.poll(async () => (await projection()).snapshot?.station).toBe('Leg press');
+  const stationSnapshot = (await projection()).snapshot!;
+  expect(stationSnapshot).toMatchObject({
+    v: 1,
+    mode: 'station',
+    done: 0,
+    total: 16,
+    station: 'Leg press',
+    restEndsAt: null,
+  });
+  expect(JSON.stringify(stationSnapshot)).not.toMatch(/lb|reps|kg|token|weight/);
+  await page.keyboard.press('Escape');
+  await expect(plan).toBeHidden();
+
+  // Logging a set updates the projection to rest with an absolute deadline.
+  await logSet(page, 50, 10, false);
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await expect.poll(async () => (await projection()).snapshot?.mode).toBe('rest');
+  const restSnapshot = (await projection()).snapshot!;
+  expect(restSnapshot.done).toBe(1);
+  expect(typeof restSnapshot.restEndsAt).toBe('number');
+
+  // Foreground opt-in lives in the Plan sheet; stopping clears immediately.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const stopToggle = page.getByRole('dialog').getByTestId('watch-mirror-toggle');
+  await expect(stopToggle).toContainText('Stop mirroring');
+  await stopToggle.click();
+  await expect.poll(async () => (await projection()).snapshot).toBeNull();
+});
+
+test('native reviews: overlap review appears in More and resolves from Settings without a duplicate walk', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signup(page);
+  const userId = await page.evaluate(() =>
+    window.localStorage.getItem('gymcoach-signed-in-account'),
+  );
+  expect(userId).toBeTruthy();
+  const now = Date.now();
+  const manualWalk = await page.request.post('/api/machines', {
+    headers: { 'x-account': userId! },
+    data: { kind: 'walk', id: crypto.randomUUID(), miles: 0.6, minutes: 12, at: now },
+  });
+  expect(manualWalk.ok()).toBeTruthy();
+
+  const challengeRes = await page.request.post('/api/native/pairing/challenge', {
+    headers: { 'x-account': userId! },
+  });
+  const challenge = (await challengeRes.json()) as { challenge: string };
+  const pairRes = await page.request.post('/api/native/pair', {
+    headers: {
+      'x-forwarded-for': `10.${230 + Math.floor(Math.random() * 20)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`,
+    },
+    data: {
+      protocolVersion: 2,
+      challenge: challenge.challenge,
+      sourceId: crypto.randomUUID(),
+      deviceName: 'Synthetic Review Test',
+      bodyMassOptIn: false,
+    },
+  });
+  expect(pairRes.ok()).toBeTruthy();
+  const grant = (await pairRes.json()) as {
+    token: string;
+    sourceId: string;
+    binding: { accountBinding: string };
+  };
+  const sourceId = (
+    await page.request
+      .get('/api/native/devices')
+      .then(async (r) => (await r.json()) as { devices: Array<{ id: string; sourceId: string }> })
+  ).devices[0]!.sourceId;
+  const sampleKey = await page.evaluate(async (seed) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+    return Array.from(new Uint8Array(bytes))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }, `sample:${sourceId}:e2e`);
+  const nativeEvent = {
+    version: 2,
+    operationId: crypto.randomUUID(),
+    source: 'apple-health',
+    sourceId,
+    kind: 'walk',
+    eventAt: new Date(now - 3 * 60_000).toISOString(),
+    sampleKey,
+    payload: { endAt: new Date(now + 5 * 60_000).toISOString(), distanceM: 1000 },
+  };
+  const ingest = await page.request.post('/api/native/health-events', {
+    headers: { authorization: `Bearer ${grant.token}` },
+    data: { event: nativeEvent, protocolVersion: 2 },
+  });
+  expect(ingest.ok()).toBeTruthy();
+  const ingestJson = (await ingest.json()) as {
+    receipt: { status: string; reason?: string; reviewId?: string };
+    reviewDurablyStored?: boolean;
+  };
+  expect(ingestJson.receipt).toMatchObject({ status: 'review-required', reason: 'overlap-review' });
+  expect(ingestJson.reviewDurablyStored).toBe(true);
+
+  await page.goto('/more');
+  const countLink = page.getByTestId('more-review-count');
+  await expect(countLink).toHaveText('1');
+  await page.getByRole('link', { name: /Imports to review/ }).click();
+  await expect(page).toHaveURL(/\/settings#health-reviews$/);
+  const item = page.getByTestId('native-review-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toHaveAttribute('data-reason', 'overlap-review');
+  await expect(item).toContainText('From Apple Health');
+  await expect(item).toContainText('Already in your log');
+  await item.getByRole('button', { name: 'Keep existing' }).click();
+  await expect(page.getByTestId('native-review-item')).toHaveCount(0);
+  await expect(page.getByText('Review resolved.')).toBeVisible();
+
+  // No duplicate imported walk; still just the original manual walk.
+  const backup = (await (await page.request.get('/api/backup')).json()) as {
+    sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+  };
+  expect(
+    backup.sessions.filter((session) => session.sets.some((set) => set.exerciseName === 'Walking')),
+  ).toHaveLength(1);
+});
+
 test.describe('upgrade with a synthetic outage', () => {
   // No service worker in this flow so Playwright can intercept the walk POST
   // consistently in Chromium and WebKit; offline/PWA recovery itself is
