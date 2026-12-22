@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@/prisma/generated/client';
@@ -53,6 +54,14 @@ import {
   sessionMaxHrSchema,
 } from '@/lib/schemas/watch-file';
 import { gymWeightListSchema } from '@/lib/schemas/gym';
+import { lockMachineUser } from '@/lib/machines-server';
+import { getServerInstanceId } from '@/lib/native/pairing';
+import {
+  buildNativeBackup,
+  findForbiddenBackupKey,
+  validateNativeBackup,
+  type NativeBackup,
+} from '@/lib/backup-native';
 import {
   GYM_EQUIPMENT_IMAGE_MIME_TYPES,
   MAX_GYM_EQUIPMENT_PER_GYM,
@@ -111,7 +120,7 @@ import { IMPORT_KEY_PATTERN, MCP_IMPORT_KEY_MAX_CHARS } from '@/lib/mcp/limits';
 // - Program.createdAt / Program.updatedAt and Exercise.createdAt (server-side
 //   bookkeeping with no user-facing meaning; reset to the import time).
 
-const VERSION = 20;
+const VERSION = 21;
 
 // Hard cap on the import body size, enforced while reading the stream (the
 // Content-Length header is attacker-controlled). Generous: a decade of daily
@@ -147,6 +156,11 @@ export async function GET() {
       conversations,
       gyms,
       machinePreference,
+      nativeDevices,
+      nativeReceipts,
+      nativeSamples,
+      nativeReviews,
+      serverInstance,
     ] = await Promise.all([
       db.user.findUnique({
         where: { id: userId },
@@ -165,6 +179,8 @@ export async function GET() {
           effortScale: true,
           deloadUntil: true,
           activeGymId: true,
+          nativeAccountBinding: true,
+          ownerGeneration: true,
         },
       }),
       db.program.findMany({
@@ -225,6 +241,23 @@ export async function GET() {
         },
       }),
       db.machinePreference.findUnique({ where: { userId } }),
+      db.nativeDevice.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      db.nativeHealthReceipt.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      db.nativeHealthSample.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      db.nativeHealthReview.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      db.serverInstance.findUnique({ where: { key: 'singleton' } }),
     ]);
 
     if (!user) throw new ApiError(404, 'User not found.');
@@ -288,6 +321,9 @@ export async function GET() {
           seatPosition: item.seatPosition,
           setupNotes: item.setupNotes,
           stepKg: item.stepKg,
+          // New in v21: optional repeatable human alias and archive marker.
+          alias: item.alias,
+          archivedAt: item.archivedAt?.toISOString() ?? null,
           imageUrl: item.imageUrl,
           imageMimeType: item.imageMimeType,
           imageBase64: item.imageData ? Buffer.from(item.imageData).toString('base64') : null,
@@ -365,6 +401,10 @@ export async function GET() {
         // New in v17 (issue #632): the MCP log_session key (null for a
         // session logged any other way); absent from older backups.
         importKey: s.importKey,
+        // New in v21: calendar metadata captured on the walk/session.
+        localDate: s.localDate,
+        timeZone: s.timeZone,
+        datePrecision: s.datePrecision,
         exercises: s.exercises.flatMap((row) => {
           const exerciseName = exercises.find((e) => e.id === row.exerciseId)?.name;
           return exerciseName
@@ -388,6 +428,9 @@ export async function GET() {
           equipmentLoadSnapshot: set.equipmentLoadSnapshot,
           setNumber: set.setNumber,
           weight: set.weight,
+          // New in v21: exact typed load input/unit metadata.
+          enteredWeight: set.enteredWeight,
+          enteredUnit: set.enteredUnit,
           reps: set.reps,
           rir: set.rir,
           durationSec: set.durationSec,
@@ -447,6 +490,20 @@ export async function GET() {
           createdAt: m.createdAt.toISOString(),
         })),
       })),
+      // New in v21: portable native Health provenance, imported links and
+      // owner review decisions. Never contains tokens, token hashes, pairing
+      // codes/challenges, cookies or ephemeral Watch leases.
+      native: buildNativeBackup({
+        userId,
+        binding: user.nativeAccountBinding,
+        instanceId: serverInstance?.instanceId ?? null,
+        devices: nativeDevices,
+        receipts: nativeReceipts,
+        samples: nativeSamples,
+        reviews: nativeReviews,
+        sessionIndexById: new Map(sessions.map((session, index) => [session.id, index])),
+        bodyweightIndexById: new Map(bodyweightEntries.map((entry, index) => [entry.id, index])),
+      }),
     };
 
     const filename = `gymcoach-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -510,8 +567,100 @@ const exerciseMachineKeySchema = z
   .nullable()
   .optional();
 
+const nativePayloadSchema = z.record(z.string(), z.unknown()).nullable().optional();
+const nativeBackupSchema = z.object({
+  binding: z.string().max(120).nullable(),
+  instanceId: z.string().max(120).nullable(),
+  devices: z
+    .array(
+      z.object({
+        portableId: z.string().min(1).max(120),
+        sourceId: z.string().min(1).max(120),
+        deviceId: z.string().max(120).nullable().optional(),
+        bindingRef: z.string().max(120).nullable().optional(),
+        epoch: z.number().int().min(1).max(1_000_000),
+        name: z.string().max(80),
+        scopes: z.array(z.string().max(60)).max(10).optional(),
+        bodyMassOptIn: z.boolean().optional(),
+        createdAt: dateString,
+      }),
+    )
+    .max(100),
+  receipts: z
+    .array(
+      z.object({
+        portableId: z.string().min(1).max(120),
+        devicePortableId: z.string().max(120).nullable().optional(),
+        operationId: z.string().min(1).max(120),
+        sourceId: z.string().min(1).max(120),
+        kind: z.string().min(1).max(60),
+        fingerprint: z.string().min(1).max(200),
+        eventAt: dateString,
+        status: z.string().min(1).max(60),
+        reason: z.string().max(80).nullable().optional(),
+        protocolVersion: z.number().int().min(1).max(2).optional(),
+        sampleKey: z.string().max(128).nullable().optional(),
+        instanceId: z.string().max(120).nullable().optional(),
+        reviewPortableId: z.string().max(120).nullable().optional(),
+        sessionIndex: z.number().int().min(0).nullable().optional(),
+        bodyweightIndex: z.number().int().min(0).nullable().optional(),
+        createdAt: dateString,
+      }),
+    )
+    .max(50000),
+  samples: z
+    .array(
+      z.object({
+        portableId: z.string().min(1).max(120),
+        instanceId: z.string().min(1).max(120),
+        sampleKey: z.string().min(1).max(128),
+        kind: z.string().min(1).max(60),
+        sourceId: z.string().min(1).max(120),
+        eventAt: dateString,
+        sessionIndex: z.number().int().min(0).nullable().optional(),
+        bodyweightIndex: z.number().int().min(0).nullable().optional(),
+        receiptPortableId: z.string().max(120).nullable().optional(),
+        tombstone: z.boolean().optional(),
+        tombstoneAt: dateString.nullable().optional(),
+        provenance: z.string().max(80).nullable().optional(),
+        createdAt: dateString,
+      }),
+    )
+    .max(50000),
+  reviews: z
+    .array(
+      z.object({
+        portableId: z.string().min(1).max(120),
+        instanceId: z.string().min(1).max(120),
+        sampleKey: z.string().max(128).nullable().optional(),
+        samplePortableId: z.string().max(120).nullable().optional(),
+        receiptPortableId: z.string().max(120).nullable().optional(),
+        devicePortableId: z.string().max(120).nullable().optional(),
+        kind: z.string().min(1).max(60),
+        reason: z.string().min(1).max(80),
+        state: z.string().min(1).max(40),
+        revision: z.number().int().min(1).max(100000),
+        payload: nativePayloadSchema,
+        eventAt: dateString.nullable().optional(),
+        resolution: z.string().max(80).nullable().optional(),
+        resolutionNote: z.string().max(500).nullable().optional(),
+        resolutionIdempotencyKey: z.string().max(160).nullable().optional(),
+        linkedSessionIndex: z.number().int().min(0).nullable().optional(),
+        linkedBodyweightIndex: z.number().int().min(0).nullable().optional(),
+        provenance: z.string().max(80).nullable().optional(),
+        sourceOperationId: z.string().max(120).nullable().optional(),
+        createdAt: dateString,
+        updatedAt: dateString,
+        resolvedAt: dateString.nullable().optional(),
+      }),
+    )
+    .max(50000),
+});
+
 const importSchema = z.object({
   version: z.number().int().min(1).max(VERSION),
+  // New in v21: portable native Health provenance (no credentials/pairing).
+  native: nativeBackupSchema.optional(),
   // New in v20; absent in v1-v19 backups. Validated strictly below.
   machinePreferences: z.unknown().optional(),
   exercises: z
@@ -668,6 +817,14 @@ const importSchema = z.object({
           .regex(IMPORT_KEY_PATTERN)
           .nullable()
           .optional(),
+        // New in v21: walk/session calendar metadata.
+        localDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable()
+          .optional(),
+        timeZone: z.string().min(1).max(64).nullable().optional(),
+        datePrecision: z.enum(['date-only', 'interval']).nullable().optional(),
         exercises: z
           .array(
             z.object({
@@ -691,6 +848,9 @@ const importSchema = z.object({
               equipmentLoadSnapshot: z.record(z.string(), z.unknown()).nullable().optional(),
               setNumber: z.number().int().min(1).max(1000),
               weight: z.number().min(0).max(5000),
+              // New in v21: exact typed load metadata.
+              enteredWeight: z.string().max(10).nullable().optional(),
+              enteredUnit: z.enum(['lb', 'kg']).nullable().optional(),
               reps: z.number().int().min(0).max(1000),
               rir: z.number().int().min(0).max(10).nullable().optional(),
               // v2 cardio fields; absent in v1 backups.
@@ -783,6 +943,9 @@ const importSchema = z.object({
               seatPosition: z.string().max(35).nullable().optional(),
               setupNotes: z.string().max(200).nullable().optional(),
               stepKg: z.number().positive().max(500).nullable().optional(),
+              // New in v21.
+              alias: z.string().max(60).nullable().optional(),
+              archivedAt: dateString.nullable().optional(),
               imageUrl: z
                 .string()
                 .url()
@@ -882,6 +1045,33 @@ export async function POST(req: Request) {
     const { payload } = await parseJsonBody(req, importBodySchema, {
       maxBytes: MAX_BACKUP_BYTES,
     });
+    const forbiddenKey = findForbiddenBackupKey(payload);
+    if (forbiddenKey) {
+      throw new ApiError(
+        400,
+        'This backup contains credentials or ephemeral secrets and cannot be restored.',
+      );
+    }
+    const nativePayload = payload.native as NativeBackup | undefined;
+    if (nativePayload) {
+      try {
+        validateNativeBackup(nativePayload, {
+          sessions: payload.sessions.length,
+          bodyweights: (payload.bodyweightEntries ?? []).length,
+        });
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'INVALID_NATIVE';
+        throw new ApiError(
+          400,
+          code === 'DUPLICATE_ID'
+            ? 'This backup contains duplicate native record IDs.'
+            : code === 'SECRET'
+              ? 'This backup contains credentials and cannot be restored.'
+              : 'This backup links native records to sessions or body weights that are not in the backup.',
+        );
+      }
+    }
+    const currentInstanceId = await getServerInstanceId();
 
     // Validate and decode equipment images before taking purge locks so a
     // malformed or hand-edited backup fails before any replacement work starts.
@@ -928,10 +1118,17 @@ export async function POST(req: Request) {
 
     await db.$transaction(
       async (tx) => {
+        await lockMachineUser(tx, userId);
         // 1. Purge the user's existing data. Order matters where there is no
         //    cascade: sets before sessions and exercises, goals before
-        //    exercises. Conversations cascade their messages; programs
-        //    cascade workouts and program exercises.
+        //    exercises. Native provenance is removed before its linked
+        //    sessions/body weights so no old pointer can outlive replaced rows.
+        await tx.nativeWatchMirror.deleteMany({ where: { userId } });
+        await tx.nativeHealthReview.deleteMany({ where: { userId } });
+        await tx.nativeHealthSample.deleteMany({ where: { userId } });
+        await tx.nativeHealthReceipt.deleteMany({ where: { userId } });
+        await tx.nativeDevice.deleteMany({ where: { userId } });
+        await tx.nativePairingChallenge.deleteMany({ where: { userId } });
         await tx.machinePreference.deleteMany({ where: { userId } });
         await tx.set.deleteMany({ where: { session: { userId } } });
         // The restore recreates every set under a new id, so the MCP backfill
@@ -1059,6 +1256,8 @@ export async function POST(req: Request) {
                       seatPosition: item.seatPosition ?? null,
                       setupNotes: item.setupNotes ?? null,
                       stepKg: item.stepKg ?? null,
+                      alias: item.alias ?? null,
+                      archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
                       imageUrl: decoded ? null : (item.imageUrl ?? null),
                       imageData: decoded?.bytes,
                       imageMimeType: decoded?.mimeType ?? null,
@@ -1190,7 +1389,8 @@ export async function POST(req: Request) {
         // keeps it on its first session only, instead of aborting the restore.
         const restoredImportKeys = new Set<string>();
 
-        for (const s of payload.sessions) {
+        const restoredSessionIds: string[] = [];
+        for (const [sessionIndex, s] of payload.sessions.entries()) {
           const importKey =
             s.importKey && !restoredImportKeys.has(s.importKey) ? s.importKey : null;
           if (importKey) restoredImportKeys.add(importKey);
@@ -1213,8 +1413,12 @@ export async function POST(req: Request) {
               maxHr: s.maxHr ?? null,
               ...(s.hrTrack ? { hrTrack: s.hrTrack as Prisma.InputJsonValue } : {}),
               importKey,
+              localDate: s.localDate ?? null,
+              timeZone: s.timeZone ?? null,
+              datePrecision: s.datePrecision ?? null,
             },
           });
+          restoredSessionIds[sessionIndex] = session.id;
           const setRows = s.sets.flatMap((set) => {
             const exId = set.exerciseName ? exerciseIdByName.get(set.exerciseName) : undefined;
             if (!exId) return [];
@@ -1235,6 +1439,8 @@ export async function POST(req: Request) {
                     : (set.equipmentLoadSnapshot as Prisma.InputJsonValue),
                 setNumber: set.setNumber,
                 weight: set.weight,
+                enteredWeight: set.enteredWeight ?? null,
+                enteredUnit: set.enteredUnit ?? null,
                 reps: set.reps,
                 rir: set.rir ?? null,
                 durationSec: set.durationSec ?? null,
@@ -1330,9 +1536,175 @@ export async function POST(req: Request) {
           measuredAt: new Date(b.measuredAt),
           note: b.note ?? null,
         }));
-        if (bodyweightRows.length > 0) {
-          await tx.bodyweightEntry.createMany({ data: bodyweightRows });
+        const restoredBodyweightIds: string[] = [];
+        for (const [bodyweightIndex, row] of bodyweightRows.entries()) {
+          const created = await tx.bodyweightEntry.create({ data: row, select: { id: true } });
+          restoredBodyweightIds[bodyweightIndex] = created.id;
         }
+
+        // Native Health provenance (v21): restore receipt/sample/review links
+        // against the newly created session/bodyweight rows. Devices are
+        // restored revoked with unusable placeholder hashes; pairing
+        // challenges and Watch mirrors were purged, so every prior token,
+        // generation and memory lease is fenced and needs a fresh pairing.
+        if (nativePayload) {
+          const nowRestore = new Date();
+          const currentUser = await tx.user.findUnique({
+            where: { id: userId },
+            select: { nativeAccountBinding: true },
+          });
+          const sameBinding = Boolean(
+            nativePayload.binding &&
+            currentUser?.nativeAccountBinding &&
+            nativePayload.binding === currentUser.nativeAccountBinding &&
+            nativePayload.instanceId === currentInstanceId,
+          );
+          const deviceMap = new Map<string, string>();
+          for (const d of nativePayload.devices) {
+            const created = await tx.nativeDevice.create({
+              data: {
+                userId,
+                name: d.name,
+                sourceId: d.sourceId,
+                tokenHash: randomBytes(32).toString('hex'),
+                tokenLast4: '----',
+                deviceId: null,
+                accountBinding: sameBinding ? ((d.bindingRef as string | null) ?? null) : null,
+                epoch: d.epoch + 1,
+                scopes: (d.scopes as string[] | undefined) ?? [
+                  'health:import',
+                  'health:receipt:read',
+                ],
+                bodyMassOptIn: Boolean(d.bodyMassOptIn),
+                revokedAt: nowRestore,
+                createdAt: new Date(d.createdAt),
+              },
+              select: { id: true },
+            });
+            deviceMap.set(d.portableId, created.id);
+          }
+          const receiptMap = new Map<string, string>();
+          for (const r of nativePayload.receipts) {
+            const deviceId = deviceMap.get(r.devicePortableId ?? '');
+            if (!deviceId) throw new ApiError(400, 'Native receipt is missing its device.');
+            const created = await tx.nativeHealthReceipt.create({
+              data: {
+                userId,
+                deviceId,
+                operationId: r.operationId,
+                sourceId: r.sourceId,
+                kind: r.kind,
+                fingerprint: r.fingerprint,
+                eventAt: new Date(r.eventAt),
+                status: sameBinding
+                  ? r.status
+                  : r.status === 'imported'
+                    ? 'review-required'
+                    : r.status,
+                reason: sameBinding
+                  ? r.reason
+                  : (r.reason ?? (r.status === 'imported' ? 'imported-other-binding' : null)),
+                protocolVersion: r.protocolVersion ?? 1,
+                sampleKey: r.sampleKey ?? null,
+                instanceId: r.instanceId ?? null,
+                sessionId:
+                  r.sessionIndex != null ? (restoredSessionIds[r.sessionIndex] ?? null) : null,
+                bodyweightEntryId:
+                  r.bodyweightIndex != null
+                    ? (restoredBodyweightIds[r.bodyweightIndex] ?? null)
+                    : null,
+                createdAt: new Date(r.createdAt),
+              },
+              select: { id: true },
+            });
+            receiptMap.set(r.portableId, created.id);
+          }
+          const sampleMap = new Map<string, string>();
+          for (const s of nativePayload.samples) {
+            const created = await tx.nativeHealthSample.create({
+              data: {
+                userId,
+                instanceId: s.instanceId,
+                sampleKey: s.sampleKey,
+                kind: s.kind,
+                sourceId: s.sourceId,
+                eventAt: new Date(s.eventAt),
+                sessionId:
+                  s.sessionIndex != null ? (restoredSessionIds[s.sessionIndex] ?? null) : null,
+                bodyweightEntryId:
+                  s.bodyweightIndex != null
+                    ? (restoredBodyweightIds[s.bodyweightIndex] ?? null)
+                    : null,
+                receiptId: s.receiptPortableId
+                  ? (receiptMap.get(s.receiptPortableId) ?? null)
+                  : null,
+                tombstone: Boolean(s.tombstone),
+                tombstoneAt: s.tombstoneAt ? new Date(s.tombstoneAt) : null,
+                provenance: sameBinding
+                  ? ((s.provenance as string | null) ?? 'restored-same-binding')
+                  : 'imported-other-binding',
+                createdAt: new Date(s.createdAt),
+              },
+              select: { id: true },
+            });
+            sampleMap.set(s.portableId, created.id);
+          }
+          for (const r of nativePayload.reviews) {
+            const created = await tx.nativeHealthReview.create({
+              data: {
+                userId,
+                instanceId: r.instanceId,
+                sampleKey: r.sampleKey ?? null,
+                sampleId: r.samplePortableId ? (sampleMap.get(r.samplePortableId) ?? null) : null,
+                receiptId: r.receiptPortableId
+                  ? (receiptMap.get(r.receiptPortableId) ?? null)
+                  : null,
+                deviceId: r.devicePortableId ? (deviceMap.get(r.devicePortableId) ?? null) : null,
+                kind: r.kind,
+                reason: r.reason,
+                state: r.state,
+                revision: r.revision,
+                payload: (r.payload ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+                eventAt: r.eventAt ? new Date(r.eventAt) : null,
+                resolution: r.resolution ?? null,
+                resolutionNote: r.resolutionNote ?? null,
+                resolutionIdempotencyKey: r.resolutionIdempotencyKey ?? null,
+                linkedSessionId:
+                  r.linkedSessionIndex != null
+                    ? (restoredSessionIds[r.linkedSessionIndex] ?? null)
+                    : null,
+                linkedBodyweightEntryId:
+                  r.linkedBodyweightIndex != null
+                    ? (restoredBodyweightIds[r.linkedBodyweightIndex] ?? null)
+                    : null,
+                provenance: sameBinding
+                  ? ((r.provenance as string | null) ?? 'restored-same-binding')
+                  : 'imported-other-binding',
+                sourceOperationId: r.sourceOperationId ?? null,
+                createdAt: new Date(r.createdAt),
+                updatedAt: new Date(r.updatedAt),
+                resolvedAt: r.resolvedAt ? new Date(r.resolvedAt) : null,
+              },
+              select: { id: true },
+            });
+            if (r.receiptPortableId) {
+              const receiptId = receiptMap.get(r.receiptPortableId);
+              if (receiptId) {
+                await tx.nativeHealthReceipt.update({
+                  where: { id: receiptId },
+                  data: { reviewId: created.id },
+                });
+              }
+            }
+          }
+        }
+
+        // Every restore is a new owner-context generation: stale cached pages
+        // and offline outbox operations carrying old generations are fenced.
+        await tx.user.update({
+          where: { id: userId },
+          data: { ownerGeneration: { increment: 1 }, restoredAt: new Date() },
+        });
 
         const readinessRows = (payload.readinessCheckins ?? []).map((r) => ({
           userId,

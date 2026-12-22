@@ -522,7 +522,7 @@ describe('backup - cardio intensity (issue #558)', () => {
     const source = await seedBackupUser('intensity-backup-a@test.dev');
     const dump = await exportOf(source.user.id);
 
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     expect(
       rowsOf(dump).map((r) => [
         r.exerciseName,

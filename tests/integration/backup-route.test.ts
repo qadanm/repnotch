@@ -325,7 +325,7 @@ describe('GET /api/backup - export completeness (issue #168)', () => {
     expect(res.status).toBe(200);
     const dump = await res.json();
 
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     expect(dump.profile).toMatchObject({
       displayName: 'Julien',
       bodyweight: 82.5,
@@ -370,6 +370,8 @@ describe('GET /api/backup - export completeness (issue #168)', () => {
             seatPosition: null,
             setupNotes: null,
             stepKg: null,
+            alias: null,
+            archivedAt: null,
             imageUrl: null,
             imageMimeType: 'image/png',
             imageBase64: EQUIPMENT_PNG_BASE64,
@@ -791,7 +793,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await db.set.update({ where: { id: set.id }, data: { watchAvgHr: 131, watchMaxHr: 152 } });
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     const exportedSets = dump.sessions.flatMap(
       (s: { sets: Array<{ watchAvgHr: number | null; watchMaxHr: number | null }> }) => s.sets,
     );
@@ -833,7 +835,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await db.session.update({ where: { id: first.id }, data: { importKey: 'sheet-2026-12-01' } });
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     expect(
       dump.sessions.filter((s: { importKey: string | null }) => s.importKey === 'sheet-2026-12-01'),
     ).toHaveLength(1);
@@ -914,7 +916,7 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     await seedGeneratedSessions(user.id);
     actAs(user.id);
     const dump = await (await getBackup()).json();
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     const generated = dump.programs.find((p: { kind: string }) => p.kind === 'GENERATED_SESSIONS');
     expect(generated.workouts.map((w: { draftId: string | null }) => w.draftId)).toEqual([
       '3f2b8c1e-6d4a-4b7e-9f1a-2c3d4e5f6a7b',
@@ -1412,7 +1414,7 @@ describe('backup v20 machine preferences', () => {
     const exported = await getBackup();
     expect(exported.status).toBe(200);
     const dump = (await exported.json()) as Record<string, unknown>;
-    expect(dump.version).toBe(20);
+    expect(dump.version).toBe(21);
     expect(dump.machinePreferences).toEqual(prefs);
     // Secrets and device tokens are never part of the export shape.
     expect(JSON.stringify(dump)).not.toContain('passwordHash');
@@ -1441,9 +1443,9 @@ describe('backup v20 machine preferences', () => {
     expect(legacyRes.status).toBe(200);
     expect(await db.machinePreference.findUnique({ where: { userId: legacyUser.id } })).toBeNull();
     await db.machinePreference.create({ data: { userId: legacyUser.id, ...prefs } });
-    // A newer (v21) backup is still refused before any replacement.
+    // A newer (v22) backup is still refused before any replacement.
     const newer = await postBackup(
-      jsonReq({ payload: { ...dump, version: 21 }, confirmReplace: true }),
+      jsonReq({ payload: { ...dump, version: 22 }, confirmReplace: true }),
     );
     expect(newer.status).toBe(400);
     // Invalid preferences reject the whole import; existing data stays intact.

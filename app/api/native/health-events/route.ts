@@ -15,6 +15,7 @@ import {
   type HealthEvent,
   type HealthEventV2,
 } from '@/lib/native/health-contract.mjs';
+import { findWalkOverlap as findWalkOverlapShared } from '@/lib/walk-overlap-server';
 import {
   getServerInstanceId,
   normalizedOrigin,
@@ -492,7 +493,13 @@ export async function POST(req: Request) {
           return { kind: 'result', receipt, review, duplicate: false };
         }
 
-        const overlap = await findWalkOverlap(tx, device.userId, startMs, endMs);
+        const overlap = await findWalkOverlapShared(tx, device.userId, {
+          owner: device.userId,
+          source: 'native',
+          precision: 'interval',
+          startedAt: startMs,
+          completedAt: endMs,
+        });
         if (overlap) {
           let sample = null;
           if (isV2 && sampleKey) sample = await ensureSample();
@@ -505,8 +512,8 @@ export async function POST(req: Request) {
               endAt: payload.endAt,
               distanceM,
               existingSessionId: overlap.sessionId,
-              existingStartAt: new Date(overlap.startAt).toISOString(),
-              existingEndAt: new Date(overlap.endAt).toISOString(),
+              existingStartAt: new Date(overlap.startedAt).toISOString(),
+              existingEndAt: new Date(overlap.completedAt).toISOString(),
             },
             sampleId: sample?.id ?? null,
           });

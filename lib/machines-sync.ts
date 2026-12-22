@@ -106,6 +106,19 @@ export function classifyResponse(
       }
       return { outcome: 'saved', serverId: null, status, response: json };
     }
+    if ((json as { reviewRequired?: unknown }).reviewRequired === true) {
+      const reviewId = (json as { reviewId?: unknown }).reviewId;
+      if (typeof reviewId !== 'string' || reviewId.length === 0) {
+        return { outcome: 'retry', error: 'Unexpected response from the server.', status };
+      }
+      return {
+        outcome: 'action-required',
+        error:
+          'This walk overlaps an existing walk. Review it in Settings → Imports to review before saving again.',
+        status,
+        response: json,
+      };
+    }
     const id = (json as { id?: unknown }).id;
     if (typeof id !== 'string' || id.length === 0) {
       return { outcome: 'retry', error: 'Unexpected response from the server.', status };
@@ -415,14 +428,31 @@ export function buildWalkOperation(input: {
   minutes: number;
   at: number;
   id?: string;
+  localDate?: string;
+  timeZone?: string;
+  datePrecision?: 'date-only' | 'interval';
+  generation?: number;
 }): { opId: string; body: string } {
   const opId = input.id ?? newOperationId();
+  const v2 =
+    input.localDate !== undefined ||
+    input.timeZone !== undefined ||
+    input.datePrecision !== undefined ||
+    input.generation !== undefined;
   const body = JSON.stringify({
+    ...(v2 ? { version: 2, generation: input.generation ?? 1 } : {}),
     kind: 'walk',
     id: opId,
     miles: input.miles,
     minutes: input.minutes,
     at: input.at,
+    ...(v2
+      ? {
+          localDate: input.localDate ?? null,
+          timeZone: input.timeZone ?? null,
+          datePrecision: input.datePrecision ?? null,
+        }
+      : {}),
   });
   return { opId, body };
 }
@@ -437,9 +467,36 @@ export function buildLiftOperationBody(
     reps: number;
     easy: boolean | null;
     effort?: boolean | null;
+    equipmentId?: string | null;
+    equipmentLabel?: string;
+    gymId?: string | null;
+    load?: { value: string; unit: 'lb' | 'kg' };
     at: number;
   }>,
+  context?: { version?: 2; gymId: string | null; generation?: number },
 ): string {
+  if (context?.version === 2) {
+    return JSON.stringify({
+      version: 2,
+      kind: 'lift',
+      id: draftId,
+      gymId: context.gymId,
+      generation: context.generation ?? 1,
+      sets: sets.map((set) => ({
+        station: set.station,
+        variant: set.variant,
+        machineNumber: set.machineNumber,
+        lb: set.lb,
+        reps: set.reps,
+        easy: set.easy,
+        ...(set.effort !== undefined ? { effort: set.effort } : {}),
+        equipmentId: set.equipmentId ?? null,
+        ...(set.equipmentLabel ? { equipmentLabel: set.equipmentLabel } : {}),
+        ...(set.load ? { load: set.load } : {}),
+        at: set.at,
+      })),
+    });
+  }
   return JSON.stringify({
     kind: 'lift',
     id: draftId,
@@ -461,17 +518,31 @@ export function buildSetupOperationBody(input: {
   station: string;
   variant: string;
   machineNumber: string;
+  alias?: string;
   seat: string;
   adjustments: string;
   stepLb: number | null;
   stackPinsLb: number[];
+  gymId?: string | null;
+  equipmentId?: string | null;
+  generation?: number;
 }): string {
+  const v2 = input.gymId !== undefined;
   return JSON.stringify({
+    ...(v2
+      ? {
+          version: 2,
+          gymId: input.gymId,
+          ...(input.equipmentId ? { equipmentId: input.equipmentId } : {}),
+          ...(input.generation ? { generation: input.generation } : {}),
+        }
+      : {}),
     kind: 'setup',
     id: input.id,
     station: input.station,
     variant: input.variant,
     machineNumber: input.machineNumber,
+    ...(input.alias !== undefined ? { alias: input.alias } : {}),
     seat: input.seat,
     adjustments: input.adjustments,
     stepLb: input.stepLb,

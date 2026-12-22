@@ -74,9 +74,13 @@ export function projectOutboxRow(row: MachineOutboxRecord): ProjectedOperation {
   if (row.kind === 'walk') {
     const at = typeof payload.at === 'number' ? payload.at : row.createdAt;
     const miles = typeof payload.miles === 'number' ? payload.miles : NaN;
+    const explicit =
+      typeof payload.localDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.localDate)
+        ? payload.localDate
+        : null;
     return {
       ...base,
-      day: localDay(new Date(at)),
+      day: explicit ?? localDay(new Date(at)),
       eventAt: at,
       walkMeters: Number.isFinite(miles) && miles >= 0 ? miles * MILE_M : NaN,
     };
@@ -87,7 +91,7 @@ export function projectOutboxRow(row: MachineOutboxRecord): ProjectedOperation {
 export function projectWeekSession(session: WeekSessionData): ProjectedWeekSession {
   return {
     sessionId: session.sessionId,
-    day: localDay(new Date(session.at)),
+    day: session.localDate ?? localDay(new Date(session.at)),
     setCount: session.sets.length,
     // Complete means one full circuit in this session; unrelated partial
     // sessions are never unioned into a fabricated full workout.

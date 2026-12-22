@@ -539,7 +539,7 @@ it('keeps machine setup and identity through a backup export and restore (v19)',
   const exported = await getBackup();
   expect(exported.status).toBe(200);
   const dump = (await exported.json()) as Record<string, unknown>;
-  expect(dump.version).toBe(20);
+  expect(dump.version).toBe(21);
   const gyms = dump.gyms as Array<{ equipment: Array<Record<string, unknown>> }>;
   const equipment = gyms[0]!.equipment.find((item) => item.machineKey === 'leg-press:standard:');
   expect(equipment).toMatchObject({
@@ -848,11 +848,24 @@ it('derives progress only from the owner’s actual sets, grouped by exact machi
   expect(walk.status).toBe(200);
 
   const data = await loadMachineProgress(owner);
-  expect(data.machines.map((group) => group.key)).toEqual([
-    'leg-press:standard:',
-    'chest-press:alternative:2',
-    'chest-press:standard:',
+  expect(data.machines.map((group) => group.equipmentId)).toHaveLength(3);
+  expect(data.machines.map((group) => group.key.startsWith('equipment:'))).toEqual([
+    true,
+    true,
+    true,
   ]);
+  expect(data.machines.map((group) => group.unknown)).toEqual([false, false, false]);
+  expect(data.machines.map((group) => group.station)).toEqual([
+    'leg-press',
+    'chest-press',
+    'chest-press',
+  ]);
+  expect(data.machines.map((group) => group.variant)).toEqual([
+    'standard',
+    'standard',
+    'alternative',
+  ]);
+  expect(data.machines.map((group) => group.machineNumber)).toEqual(['', '', '2']);
   const leg = data.machines[0]!;
   expect(leg.points).toHaveLength(3);
   expect(leg.points.map((point) => [point.lb, point.reps, point.effort])).toEqual([
@@ -862,9 +875,9 @@ it('derives progress only from the owner’s actual sets, grouped by exact machi
   ]);
   // Alternative variant and machine #2 stay separate from standard chest press.
   expect(data.machines[1]!.points).toHaveLength(1);
-  expect(data.machines[1]!.points[0]).toMatchObject({ lb: 40, reps: 12 });
+  expect(data.machines[1]!.points[0]).toMatchObject({ lb: 35, reps: 12 });
   expect(data.machines[2]!.points).toHaveLength(1);
-  expect(data.machines[2]!.points[0]).toMatchObject({ lb: 35, reps: 12 });
+  expect(data.machines[2]!.points[0]).toMatchObject({ lb: 40, reps: 12 });
   expect(data.walks).toHaveLength(1);
 
   // Another account sees none of the owner's actual sets.
@@ -890,7 +903,9 @@ it('derives progress only from the owner’s actual sets, grouped by exact machi
   });
   await db.set.delete({ where: { id: storedLegSets[1]!.id } });
   const rederived = await loadMachineProgress(owner);
-  const legAfter = rederived.machines.find((group) => group.key === 'leg-press:standard:')!;
+  const legAfter = rederived.machines.find(
+    (group) => group.station === 'leg-press' && group.variant === 'standard' && !group.unknown,
+  )!;
   expect(legAfter.points).toHaveLength(2);
   expect(legAfter.points[0]).toMatchObject({ lb: 60, reps: 12 });
   expect(legAfter.points[1]).toMatchObject({ lb: 60, reps: 8 });
@@ -958,9 +973,17 @@ it('keeps legacy sets without exact machine keys in a separate unknown progress 
   expect(exact.status).toBe(200);
   const after = await loadMachineProgress(owner);
   expect(after.machines.map((group) => group.key)).toEqual([
-    'leg-press:standard:',
+    expect.stringMatching(/^equipment:/),
     'unknown:Legacy leg press',
   ]);
+  expect(after.machines[0]).toMatchObject({
+    unknown: false,
+    station: 'leg-press',
+    variant: 'standard',
+    machineNumber: '',
+    gymId: expect.any(String),
+    gymName: expect.any(String),
+  });
   const snapAfter = await loadMachineSnapshot(owner);
   expect(
     snapAfter.previous.find((item) => item.key === 'leg-press:standard:')?.sets[0],

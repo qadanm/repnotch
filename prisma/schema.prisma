@@ -77,6 +77,10 @@ model User {
   mcpWriteAudits    McpWriteAudit[]
   activeGymId      String?
   activeGym         Gym?               @relation("ActiveGym", fields: [activeGymId], references: [id], onDelete: SetNull)
+  // Phase 5 monotonic owner context generation. Backup restore increments this
+  // and fences stale offline operations and cached identity handshakes.
+  ownerGeneration  Int                @default(1)
+  restoredAt       DateTime?
 }
 
 // Personal access tokens for remote MCP clients such as ChatGPT. Only a
@@ -444,6 +448,12 @@ model Session {
   // same key is refused with 409.
   importKey         String?
   importFingerprint String?
+  // Phase 5 calendar metadata: intended local day (YYYY-MM-DD), IANA zone
+  // captured at entry, and precision ('date-only' | 'interval'). Null on
+  // legacy rows, which fall back to the completion timestamp.
+  localDate         String?
+  timeZone          String?
+  datePrecision     String?
 
   @@unique([userId, importKey])
   @@index([userId, startedAt])
@@ -531,6 +541,10 @@ model GymEquipment {
   seatPosition   String?
   setupNotes     String?
   stepKg         Float?
+  // Phase 5 optional human alias (1-60 chars, repeatable) and soft archive.
+  // Physical identity is always the row id, never the alias.
+  alias          String?
+  archivedAt     DateTime?
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
   exerciseLinks GymEquipmentExercise[]
@@ -563,6 +577,10 @@ model Set {
   equipmentLoadSnapshot          Json?
   setNumber                      Int
   weight                         Float
+  // Phase 5 optional exact typed load metadata (input string + unit); weight
+  // above stays the single canonical kg value used by all existing readers.
+  enteredWeight                  String?
+  enteredUnit                    String?
   reps                           Int
   rir                            Int?
   // Cardio sets (issue #133, additive): duration in seconds (>= 1 when set)
@@ -902,6 +920,7 @@ model NativeHealthSample {
   receiptId         String?
   tombstone         Boolean  @default(false)
   tombstoneAt       DateTime?
+  provenance        String?
   createdAt         DateTime @default(now())
 
   @@unique([userId, instanceId, sampleKey])
@@ -931,6 +950,8 @@ model NativeHealthReview {
   resolutionIdempotencyKey String?
   linkedSessionId          String?
   linkedBodyweightEntryId  String?
+  provenance               String?
+  sourceOperationId        String?   @unique
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   resolvedAt               DateTime?
@@ -951,6 +972,12 @@ model NativeWatchMirror {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   deviceId    String        @unique
   device      NativeDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  // Phase 5 server-allocated lease fence. The row holds the current lease when
+  // stoppedAt is null and not expired, and the durable monotonic fence.
+  mirrorId    String?       @unique
+  generation  Int           @default(0)
+  payloadHash String?
+  stoppedAt   DateTime?
   sessionId   String
   epoch       Int
   seq         Int

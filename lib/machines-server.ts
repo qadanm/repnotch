@@ -316,12 +316,16 @@ export function setupRecordFromEquipment(row: {
   setupNotes: string | null;
   stepKg: number | null;
   weightOptions: number[];
+  alias?: string | null;
+  archivedAt?: Date | null;
 }): MachineSetupRecord | null {
   const parsed = parseMachineKey(row.machineKey);
   if (!parsed) return null;
   return {
     key: row.machineKey!,
     equipmentId: row.id,
+    alias: row.alias ?? null,
+    archived: Boolean(row.archivedAt),
     station: parsed.station,
     variant: parsed.variant,
     machineNumber: row.machineNumber ?? parsed.machineNumber,
@@ -402,7 +406,7 @@ export async function loadMachineSnapshot(
 
   const user = await reader.user.findUnique({
     where: { id: userId },
-    select: { activeGymId: true },
+    select: { activeGymId: true, ownerGeneration: true },
   });
   const gyms = await reader.gym.findMany({
     where: { userId },
@@ -422,6 +426,9 @@ export async function loadMachineSnapshot(
         startedAt: true,
         finishedAt: true,
         gymId: true,
+        localDate: true,
+        timeZone: true,
+        datePrecision: true,
         importKey: true,
         notes: true,
         sets: {
@@ -453,8 +460,12 @@ export async function loadMachineSnapshot(
       where: {
         userId,
         finishedAt: { not: null },
-        startedAt: { gte: cutoff },
-        OR: [{ importKey: null }, { importKey: { not: { startsWith: 'machines:' } } }],
+        OR: [
+          { startedAt: { gte: cutoff } },
+          { finishedAt: { gte: cutoff } },
+          { localDate: { gte: cutoff.toISOString().slice(0, 10) } },
+        ],
+        AND: [{ OR: [{ importKey: null }, { importKey: { not: { startsWith: 'machines:' } } }] }],
         sets: { some: { exercise: { name: 'Walking', category: 'CARDIO' } } },
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -462,6 +473,10 @@ export async function loadMachineSnapshot(
       select: {
         id: true,
         startedAt: true,
+        finishedAt: true,
+        localDate: true,
+        timeZone: true,
+        datePrecision: true,
         importKey: true,
         sets: {
           where: { exercise: { name: 'Walking', category: 'CARDIO' } },
@@ -485,6 +500,8 @@ export async function loadMachineSnapshot(
             setupNotes: true,
             stepKg: true,
             weightOptions: true,
+            alias: true,
+            archivedAt: true,
           },
         })
       : Promise.resolve([]),
@@ -598,6 +615,7 @@ export async function loadMachineSnapshot(
         key: session.importKey,
         sessionId: session.id,
         at: eventAt,
+        localDate: session.localDate ?? null,
         sets: lifts,
         walkMeters,
         walkCount,
@@ -615,21 +633,29 @@ export async function loadMachineSnapshot(
       if (typeof set.distanceM === 'number' && set.distanceM > 0) walkMeters += set.distanceM;
       else missingWalkDistance += 1;
     }
-    weekSessions.push({
-      key: session.importKey,
-      sessionId: session.id,
-      at: session.startedAt.getTime(),
-      sets: [],
-      walkMeters,
-      walkCount,
-      missingWalkDistance,
-    });
+    const at = session.finishedAt?.getTime() ?? session.startedAt.getTime();
+    const inWindow =
+      at >= cutoff.getTime() || (session.localDate ?? '') >= cutoff.toISOString().slice(0, 10);
+    if (inWindow) {
+      weekSessions.push({
+        key: session.importKey,
+        sessionId: session.id,
+        at,
+        localDate: session.localDate ?? null,
+        sets: [],
+        walkMeters,
+        walkCount,
+        missingWalkDistance,
+      });
+    }
   }
   weekSessions.sort((a, b) => b.at - a.at);
 
   return {
     now,
     gym,
+    gyms,
+    ownerGeneration: user?.ownerGeneration ?? 1,
     setups,
     previous: [...previousByKey.values()],
     weekSessions,

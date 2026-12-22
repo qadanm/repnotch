@@ -60,6 +60,9 @@ async function createWalkFromPayload(
       freestyle: true,
       startedAt: new Date(startAt),
       finishedAt: new Date(endAt),
+      localDate: typeof payload.localDate === 'string' ? payload.localDate : null,
+      timeZone: typeof payload.timeZone === 'string' ? payload.timeZone : null,
+      datePrecision: typeof payload.datePrecision === 'string' ? payload.datePrecision : null,
       notes: 'Imported from Apple Health (Walking).',
       sets: {
         create: {

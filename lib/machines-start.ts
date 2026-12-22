@@ -36,14 +36,35 @@ export function machineDraftPrefill(
   });
 }
 
+export interface DraftIdentity {
+  ownerId: string;
+  generation: number;
+  gymId: string | null;
+  gymName?: string;
+}
+
 export function freshMachineDraft(
   snapshot: Pick<MachineSnapshot, 'setups' | 'previous'>,
   now: number,
   preferences?: MachinePlanPreferences,
+  identity?: DraftIdentity,
 ): MachineDraft {
-  const base = preferences
+  const created = preferences
     ? newDraftWithPlan(newOperationId(), now, preferences)
     : newDraft(newOperationId(), now);
+  // Freeze the verified owner context and selected gym at Start. A later gym
+  // switch changes the next workout only; this draft and its eventual outbox
+  // operation remain bound to the gym selected here.
+  const base: MachineDraft = identity
+    ? {
+        ...created,
+        version: 2,
+        ownerContext: { ownerId: identity.ownerId, generation: identity.generation },
+        gymId: identity.gymId,
+        ...(identity.gymName ? { gymName: identity.gymName } : {}),
+        unknownStations: {},
+      }
+    : created;
   const first = base.current;
   const entry = machineDraftPrefill(base, first, snapshot);
   return { ...base, entry, entryStation: first };
@@ -51,7 +72,7 @@ export function freshMachineDraft(
 
 export async function startOrResumeMachineWorkout(
   userId: string,
-  snapshot: Pick<MachineSnapshot, 'setups' | 'previous'>,
+  snapshot: Pick<MachineSnapshot, 'setups' | 'previous' | 'gym' | 'ownerGeneration'>,
   preferences?: MachinePlanPreferences,
   now: number = Date.now(),
 ): Promise<StartMachineResult> {
@@ -62,7 +83,12 @@ export async function startOrResumeMachineWorkout(
     const result = await startOrResumeDraft(
       userId,
       getMachineTabId(),
-      freshMachineDraft(snapshot, now, preferences),
+      freshMachineDraft(snapshot, now, preferences, {
+        ownerId: userId,
+        generation: snapshot.ownerGeneration ?? 1,
+        gymId: snapshot.gym?.id ?? null,
+        gymName: snapshot.gym?.name,
+      }),
       now,
     );
     return { ok: true, record: result.record, created: result.created };

@@ -1045,10 +1045,29 @@ describe('native Health companion v2 integrity', () => {
     // Backup still excludes all native tokens and pairing hashes.
     mockUser.mockResolvedValue(userId);
     const backupText = await (await getBackup()).text();
+    // v21 portable native provenance excludes credentials and pairing secrets;
+    // it includes owner-scoped sample keys/devices/reviews so a same-instance
+    // restore can relink receipts and reviews.
     expect(backupText).not.toContain(grant.token);
     expect(backupText).not.toContain('tokenHash');
-    expect(backupText).not.toContain('accountBinding');
-    expect(backupText).not.toContain(sampleKeyFor('concurrent-sample'));
+    expect(backupText).not.toContain('pairingCode');
+    expect(backupText).not.toContain('challengeHash');
+    expect(backupText).not.toContain('codeHash');
+    const backupJson = JSON.parse(backupText) as {
+      version: number;
+      native: {
+        devices: Array<Record<string, unknown>>;
+        samples: Array<Record<string, unknown>>;
+        reviews: Array<Record<string, unknown>>;
+      };
+    };
+    expect(backupJson.version).toBe(21);
+    expect(backupJson.native.devices.length).toBeGreaterThan(0);
+    expect(backupJson.native.devices.every((d) => !('tokenHash' in d))).toBe(true);
+    expect(
+      backupJson.native.samples.some((s) => s.sampleKey === sampleKeyFor('concurrent-sample')),
+    ).toBe(true);
+    expect(backupJson.native.reviews.length).toBeGreaterThan(0);
   });
 
   it('serializes concurrent native walks and manual walks on the shared account lock without duplicate native imports', async () => {
