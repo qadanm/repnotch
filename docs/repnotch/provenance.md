@@ -99,3 +99,12 @@ kit folder and its ZIP are not committed.
 - https://github.com/yuhonas/free-exercise-db/issues/13
 - https://opensource.org/license/mit
 - https://github.com/floriankarsten/space-grotesk
+
+## Phase 3 provenance and assets
+
+- **Base for Phase 3:** public `qadanm/repnotch` main `496e6fc8768432842ce68af7433db115aa33327d` (release `v0.1.0-beta.2`), worked on topic branch `phase3/gym-floor` in the existing independent repository. History was not rewritten; the beta.2 tag/release was left untouched and a new prerelease is cut separately. `qadanm/gymcoach` and PR #1 were not modified.
+- **Phase 3 original assets:** 16 generic equipment SVG diagrams under `public/repnotch/machines/` are original geometric artwork from the Phase 3 kit, dedicated to the public domain under CC0-1.0 (manifest fields: station, variant, label, file, scope, source, license). They depict no manufacturer model, motion, dimensions or settings.
+- **Editorial landing image:** `repnotch/site/assets/brand/gym-editorial.jpg` is a compressed derivative (1200×675 JPEG, quality 80) of the kit's generated synthetic editorial scene; it is not a real gym photograph or endorsement.
+- **Product site:** `repnotch/site/about/index.html` is adapted from the supplied Phase 3 `website/index.html` with the existing Repnotch logo/wordmark, bundled Space Grotesk Bold (SIL OFL 1.1) and exact Phase 3 production screenshots. The existing demo root URL is preserved; `/about/` is added beside it.
+- **Production screenshots:** all PNGs under `docs/repnotch/screenshots/` were recaptured from the signed-in Phase 3 production build with `capture-app.mjs` on a disposable database and synthetic accounts. The supplied `audit/screenshots/` Phase 2 evidence and kit reference HTML are not used as production screenshots or production runtime.
+- **Removed upstream frames:** the 164 `free-exercise-db` frames remain blocked; `public/exercise-media/` is absent and `data/exercise-media.json` retains the removal manifest and SHA-256 digests. No Phase 3 asset reintroduces them.

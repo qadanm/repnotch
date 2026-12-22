@@ -1,19 +1,22 @@
 ---
 name: Feature request
-about: Suggest an idea for GymCoach
+about: Suggest an improvement for the self-hosted machine training log
 title: ''
 labels: enhancement
 assignees: ''
 ---
 
-**What problem does this solve?**
-A clear description of the problem or use case.
+**Problem**
+What is hard or missing on the gym floor or in self-hosting?
 
-**Proposed solution**
-What you would like to happen.
+**Proposed behaviour**
+What should happen, including empty/error/offline/accessibility states if relevant.
+
+**Constraints to keep in mind**
+
+- Free and self-hosted; no required paid AI, tracking or medical claims.
+- Preserve existing drafts, history, offline sync, machine identity and backup compatibility unless a versioned migration is included.
+- No real personal health data or photos in the issue.
 
 **Alternatives considered**
-Any alternative solutions or features you considered.
-
-**Additional context**
-Anything else that helps explain the request.
+What else did you try or rule out?

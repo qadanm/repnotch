@@ -27,6 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node repnotch/checks/walkthrough.mjs
       - run: node repnotch/checks/a11y.mjs
+      - run: node repnotch/checks/build-site.mjs
+      - run: node repnotch/checks/site.mjs
       - run: node repnotch/checks/inventory.mjs > "$RUNNER_TEMP/inventory.json"
       - name: Prevent unverified upstream frames in the distribution
         run: node -e "if(require(process.env.RUNNER_TEMP+'/inventory.json').frames)throw Error('Unresolved upstream frames')"

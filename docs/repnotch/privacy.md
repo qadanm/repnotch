@@ -84,3 +84,11 @@ for upgrades when possible.
 Repnotch is a general fitness log, not a medical device, and makes no medical
 promises. Do not enter data you are not authorised to store on your host.
 Apple Health import is user-initiated and optional.
+
+## Phase 3 additions
+
+- **Account preferences** (`MachinePreference`): planned lifting weekdays, walk goal enabled/target in metres, lb/kg display, preferred variants/machines and starting order. They are account-side data, exported in backup v20, contain no secrets, and are never encoded into public URLs.
+- **Local plan snapshot:** each new draft freezes only the preference fields that affect that draft (training days, walk goal, display unit) in its existing IndexedDB draft record; it never leaves the device.
+- **Site and standalone demo:** the landing page at `/about/` and the demo at `/` load no cookies, analytics, external fonts or remote assets and submit no forms. The demo keeps all data in memory and resets on reload.
+- **Optional native companion (if built):** pairing tokens/challenges are stored hashed on the server, device tokens in Keychain on the native device, and are never included in backups or logs. Only user-confirmed synthetic or personal Health events are sent to the paired self-hosted instance; no personal health data is part of this repository or its public demo. See [native.md](native.md) when present.
+- **Progress:** the machine-progress queries read only the signed-in user's finished sessions and expose exact physical-machine history; they add no public profile, ranking, points or social feature.

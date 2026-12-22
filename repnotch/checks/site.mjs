@@ -1,0 +1,195 @@
+// Verify the staged static product site + preserved demo root:
+// - zero page errors, zero unsolicited remote requests
+// - every image/font loads, every relative internal link resolves to a staged file
+// - no horizontal overflow at 390 and 1440
+// - axe-core zero WCAG 2 A/AA + 2.1 A/AA violations on both pages
+// Run after `node repnotch/checks/build-site.mjs`.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import axe from 'axe-core';
+
+const siteDir = path.resolve(process.env.SITE_DIR ?? 'site');
+if (
+  !fs.existsSync(path.join(siteDir, 'index.html')) ||
+  !fs.existsSync(path.join(siteDir, 'about', 'index.html'))
+) {
+  throw new Error('site/ is not staged; run node repnotch/checks/build-site.mjs first');
+}
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+};
+const server = http.createServer((req, res) => {
+  try {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let file = path.join(siteDir, rel);
+    if (!file.startsWith(siteDir)) {
+      res.writeHead(403).end('forbidden');
+      return;
+    }
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory())
+      file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': types[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
+    });
+    fs.createReadStream(file).pipe(res);
+  } catch {
+    res.writeHead(500).end('error');
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const address = server.address();
+const base = `http://127.0.0.1:${address.port}`;
+const browser = await chromium.launch();
+const problems = [];
+const results = [];
+
+function check(condition, message) {
+  if (!condition) problems.push(message);
+}
+
+for (const pathname of ['/about/', '/']) {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'en-US' });
+    const page = await context.newPage();
+    const label = `${pathname} @ ${viewport.width}x${viewport.height}`;
+    const pageErrors = [];
+    const external = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('request', (request) => {
+      const url = request.url();
+      if (!url.startsWith(base) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+        external.push(url);
+      }
+    });
+    const response = await page.goto(base + pathname, { waitUntil: 'networkidle' });
+    check(response?.status() === 200, `${label}: HTTP ${response?.status()}`);
+    await page.evaluate(() => document.fonts.ready);
+    // Trigger lazy-loaded screenshots and give them a bounded chance to decode.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(350);
+    await page
+      .waitForFunction(
+        () =>
+          Array.from(document.images)
+            .filter((img) => img.getClientRects().length > 0)
+            .every((img) => img.complete),
+        null,
+        {
+          timeout: 5000,
+        },
+      )
+      .catch(() => {});
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const info = await page.evaluate(() => {
+      const broken = Array.from(document.images)
+        .filter(
+          (img) => img.getClientRects().length > 0 && (!img.complete || img.naturalWidth === 0),
+        )
+        .map((img) => img.getAttribute('src'));
+      const links = Array.from(document.querySelectorAll('a[href]')).map((a) => ({
+        href: a.getAttribute('href'),
+        text: (a.textContent ?? '').trim(),
+        visible: Boolean(a.getClientRects().length),
+      }));
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      return { broken, links, overflow };
+    });
+    check(info.broken.length === 0, `${label}: broken images ${JSON.stringify(info.broken)}`);
+    check(info.overflow <= 1, `${label}: horizontal overflow ${info.overflow}px`);
+    check(pageErrors.length === 0, `${label}: page errors ${JSON.stringify(pageErrors)}`);
+    check(
+      external.length === 0,
+      `${label}: unsolicited remote requests ${JSON.stringify(external)}`,
+    );
+
+    for (const href of info.links) {
+      if (!href.href) continue;
+      if (href.href.startsWith('http://') || href.href.startsWith('https://')) {
+        if (pathname === '/about/') {
+          check(
+            href.href.startsWith('https://github.com/qadanm/repnotch') ||
+              href.href.startsWith('https://qadanm.github.io/repnotch/'),
+            `${label}: unexpected external link ${href.href}`,
+          );
+        }
+        continue;
+      }
+      if (href.href.startsWith('#')) {
+        if (href.href !== '#main' && href.visible) {
+          check(
+            Boolean(await page.locator(href.href).count()),
+            `${label}: missing anchor ${href.href}`,
+          );
+        }
+        continue;
+      }
+      const target = new URL(href.href, base + pathname);
+      if (!target.origin.startsWith(base)) {
+        check(false, `${label}: internal link left site ${href.href}`);
+        continue;
+      }
+      const relPath = decodeURIComponent(target.pathname).replace(/^\/+/, '');
+      let candidate = path.join(siteDir, relPath);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+        candidate = path.join(candidate, 'index.html');
+      }
+      // `/` is the demo root (index.html); `./` inside about resolves to /about/.
+      check(fs.existsSync(candidate), `${label}: unresolved internal link ${href.href}`);
+    }
+
+    if (pathname === '/about/') {
+      const fontLoaded = await page.evaluate(() => document.fonts.check('700 32px Space'));
+      check(fontLoaded, `${label}: bundled Space Grotesk font did not load`);
+      await page.addScriptTag({ content: axe.source });
+      const axeResult = await page.evaluate(async () => {
+        // @ts-expect-error injected axe global
+        return await window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        });
+      });
+      const violations = axeResult.violations.map((v) => `${v.id} (${v.nodes.length})`);
+      check(violations.length === 0, `${label}: axe violations ${JSON.stringify(violations)}`);
+      results.push(`${label}: axe 0 violations, font loaded`);
+    } else {
+      const about = await page
+        .locator('footer a', { hasText: 'About Repnotch' })
+        .getAttribute('href');
+      check(
+        about === 'https://qadanm.github.io/repnotch/about/',
+        `${label}: demo About link ${JSON.stringify(about)}`,
+      );
+      results.push(`${label}: demo root links About at ${about}`);
+    }
+    await context.close();
+  }
+}
+
+await browser.close();
+for (const line of results) console.log(line);
+server.closeAllConnections?.();
+await new Promise((resolve) => server.close(resolve));
+if (problems.length > 0) {
+  for (const problem of problems) console.error(`SITE_PROBLEM ${problem}`);
+  process.exit(1);
+}
+console.log('SITE PASS: landing + preserved demo root verified at 390 and 1440');

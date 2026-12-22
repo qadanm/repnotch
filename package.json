@@ -27,9 +27,10 @@
     "db:generate": "prisma generate",
     "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('prisma/schema.prisma'))require('child_process').execSync('prisma generate',{stdio:'inherit'})\"",
     "test:repnotch": "playwright test --config playwright.repnotch.config.ts",
-    "checks:repnotch": "node scripts/repnotch-version-check.mjs && node --test repnotch/engineering/decisions.test.mjs && node --test repnotch/engineering/read-model.test.mjs && node repnotch/showcase/build.mjs && node repnotch/checks/walkthrough.mjs && node repnotch/checks/a11y.mjs",
+    "checks:repnotch": "node scripts/repnotch-version-check.mjs && node --test repnotch/engineering/decisions.test.mjs && node --test repnotch/engineering/read-model.test.mjs && node repnotch/showcase/build.mjs && node repnotch/checks/walkthrough.mjs && node repnotch/checks/a11y.mjs && node repnotch/checks/build-site.mjs && node repnotch/checks/site.mjs",
     "licenses:repnotch": "node scripts/repnotch-licenses.mjs",
-    "version:check:repnotch": "node scripts/repnotch-version-check.mjs"
+    "version:check:repnotch": "node scripts/repnotch-version-check.mjs",
+    "site:check": "node repnotch/checks/build-site.mjs && node repnotch/checks/site.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",

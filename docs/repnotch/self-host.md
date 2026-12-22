@@ -38,9 +38,11 @@ Check the app and health endpoint:
 curl -fsS http://127.0.0.1:3000/api/health   # {"status":"ok"}
 ```
 
-Open `http://127.0.0.1:3000`, create an account, and use **Start with
-machines** on Today. No body metrics, photo or gym membership is required, and
-History/Progress/Programs/Settings remain available under **Other training**.
+Open `http://127.0.0.1:3000`, create an account, and use **Start workout** on
+Today. No body metrics, photo or gym membership is required. **More** holds
+every inherited feature plus **Training preferences** (lifting weekdays, walk
+goal, lb/kg display, starting order, preferred variants/machines) and
+**Syncing/recovery** lives in the compact status bar on Today/Train.
 
 To inspect the merged images without a daemon:
 
@@ -141,10 +143,14 @@ they are not visible in the UI.
 
 **In-app JSON backup (recommended for moving accounts):** Settings → Export
 data downloads a JSON file; Import validates and restores it transactionally.
-Backup version 19 includes Repnotch physical-machine fields (`machineKey`,
-`seatPosition`, `setupNotes`, `stepKg`, `weightOptions`) and exercise variant
-keys; older backups (v1–v18) still import. The JSON backup does **not** contain
-device-local drafts, outbox rows or IndexedDB photos.
+Backup version 20 includes Repnotch physical-machine fields (`machineKey`,
+`seatPosition`, `setupNotes`, `stepKg`, `weightOptions`), exercise variant keys
+and account plan/display preferences (`machinePreferences`: weekday plan, walk
+goal, display unit, preferred variants/machines, starting order). Older
+backups (v1–v19) still import and receive default preferences; newer versions
+are refused. The JSON backup does **not** contain device-local drafts, outbox
+rows, IndexedDB photos, pairing tokens or credentials. See
+[privacy.md](privacy.md) for the device/server split.
 
 **Database dump (complete server backup):**
 
@@ -257,6 +263,7 @@ the app's `/machines` HTML or API responses in a shared CDN.
   [testing.md](testing.md).
 - Not verified on a physical iPhone, with VoiceOver/TalkBack hardware, or with
   the Apple Health app export on hardware. Follow the manual script above.
-- Local Docker build/run was not verified on the build machine because no
-  Docker daemon was available locally; merged Compose config was verified and
-  the CI Docker smoke job builds and probes the image on GitHub Actions.
+- The self-hosted Docker Compose build/run, restart persistence, backup v20
+  smoke and isolated `pg_dump` restore are verified locally on arm64 Colima
+  and on the GitHub Actions linux/amd64 Docker smoke job. Exact commands,
+  image identity and remaining limits are recorded in [testing.md](testing.md).

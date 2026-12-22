@@ -78,3 +78,17 @@ release requirements.
 
 Use the manual iPhone script in [self-host.md](self-host.md) before claiming
 hardware coverage.
+
+## Phase 3 accessibility update
+
+- Active Machine Day uses one focused surface: the rest timer replaces the station card and reaching zero focuses the ready heading (`Rest done. Ready for set 2.`), never a numeric input, so the on-screen keyboard does not pop up. Logging set two focuses the rest heading / next station heading, not the load field.
+- The app shell has one mobile navigation landmark with four 64px-tall bottom destinations and a named desktop rail. The active workout header has three 44px controls (Exit, Plan) and a text count; no theme/language/logout controls are inside the gym flow.
+- All new interactive elements use at least 44px minimum height (buttons 44–56px, inputs 48–56px, select 48px, segment/range toggles 44px, stepper buttons fixed 44×56 CSS px so 200% root text cannot widen them). Below 360px, the load/reps and action grids collapse to one column so 320px at 200% text does not overflow horizontally; the phone test passes at 320/390/430, landscape 844×390, tablet 768, 200% text and light/dark contrast ≥ 4.5:1.
+- Dialogs and sheets (Machine details, Plan, Recorded sets, Edit set, Sync and recovery) use Radix Dialog focus trapping, Escape close, visible 44px close controls, labelled titles/descriptions and return focus. The same dialog hosts the edit view so focus is not lost between nested dialogs.
+- Status is one live region per precedence: `role="status"` for loading, queued/pending, syncing, saved notices and rest readiness; `role="alert"` for local-storage errors, account/conflict warnings, permanent sync failures and field-level form errors. Pending is never styled as green success.
+- Machine diagrams are rendered as decorative images beside the localized machine name (no duplicate alt); private photos use a localized "{name} setup photo" alt. Weekly strip cells and progress chart/table expose full text labels, and the chart has an exact table alternative plus explicit empty/insufficient-data wording.
+- Progress uses real buttons for range filters with `aria-pressed`, a labelled machine select showing exact counts, a captioned table and visible source labels. Plan controls expose move up/down names, weekday toggles are checkboxes with checked state, units are a labelled radio group.
+- `node repnotch/checks/a11y.mjs`: 0 axe-core violations in 6 standalone walkthrough states at 390px (re-run after the demo footer About link). `node repnotch/checks/site.mjs`: 0 axe-core WCAG 2 A/AA + 2.1 A/AA violations for the landing page at 390 and 1440, bundled font loaded, no broken images/links/remote requests.
+- New Today copy is translated in English + Chinese, with the other locales falling back for the long tail of new strings except navigation keys (translated across all 11). The i18n contract test passes 1,848 checks. Older Machine Day strings still fall back to English outside Chinese; see limitations in [testing.md](testing.md).
+
+Remaining manual: real VoiceOver/TalkBack, physical iPhone keyboard/Dynamic Type, native companion accessibility (if built) — unchanged hardware gaps.

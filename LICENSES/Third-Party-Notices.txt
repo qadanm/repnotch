@@ -5,6 +5,8 @@ This file is a notice summary, not legal advice; see docs/repnotch/licenses.md f
 Repnotch itself is distributed under the MIT License (LICENSE-REPNOTCH).
 It is built on GymCoach, distributed under the MIT License (LICENSE and LICENSES/GymCoach-LICENSE.txt).
 The bundled Space Grotesk Bold font is under the SIL Open Font License 1.1 (LICENSES/SpaceGrotesk-OFL.txt).
+The 16 original generic equipment SVG diagrams under public/repnotch/machines/ are dedicated to the public domain under CC0-1.0; see public/repnotch/machines/manifest.json.
+The landing editorial image (repnotch/site/assets/brand/gym-editorial.jpg) is an original generated synthetic scene for Repnotch, not a photo of a real gym or person.
 
 Lockfile packages: 1275 (925 runtime/optional, 350 dev-only).
 License counts across the lockfile:

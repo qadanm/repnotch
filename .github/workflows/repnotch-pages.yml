@@ -1,4 +1,4 @@
-name: Publish isolated Repnotch demo
+name: Publish Repnotch product site and demo
 
 on: workflow_dispatch
 
@@ -22,12 +22,15 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: node scripts/repnotch-version-check.mjs
       - run: node --test repnotch/engineering/decisions.test.mjs
+      - run: node --test repnotch/engineering/read-model.test.mjs
       - run: node repnotch/showcase/build.mjs
       - run: npx playwright install --with-deps chromium
       - run: node repnotch/checks/walkthrough.mjs
       - run: node repnotch/checks/a11y.mjs
-      - run: mkdir site && cp repnotch/showcase/index.html site/index.html
+      - run: node repnotch/checks/build-site.mjs
+      - run: node repnotch/checks/site.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

@@ -66,3 +66,6 @@ docs/media/raw/
 # Prisma 7 generated client (run `prisma generate`)
 /prisma/generated/
 /repnotch/showcase/index.html
+
+# Generated static Pages staging (built by repnotch/checks/build-site.mjs)
+/site/

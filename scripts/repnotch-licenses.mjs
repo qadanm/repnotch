@@ -70,6 +70,12 @@ lines.push(
 lines.push(
   'The bundled Space Grotesk Bold font is under the SIL Open Font License 1.1 (LICENSES/SpaceGrotesk-OFL.txt).',
 );
+lines.push(
+  'The 16 original generic equipment SVG diagrams under public/repnotch/machines/ are dedicated to the public domain under CC0-1.0; see public/repnotch/machines/manifest.json.',
+);
+lines.push(
+  'The landing editorial image (repnotch/site/assets/brand/gym-editorial.jpg) is an original generated synthetic scene for Repnotch, not a photo of a real gym or person.',
+);
 lines.push('');
 lines.push(
   `Lockfile packages: ${entries.length} (${prodEntries.length} runtime/optional, ${entries.length - prodEntries.length} dev-only).`,
