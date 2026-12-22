@@ -647,6 +647,56 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   expect(set?.weight).toBeCloseTo(25, 1);
 });
 
+test('native pairing UI: create one-time code, exchange with synthetic device, list and revoke access', async ({
+  page,
+}) => {
+  await signup(page);
+  await page.goto('/settings');
+  await expect(
+    page.getByRole('heading', { name: 'Apple Health companion (optional)' }),
+  ).toBeVisible();
+  await expect(page.getByText(/browser cannot read HealthKit directly/i)).toBeVisible();
+  await page.getByRole('button', { name: 'Pair iPhone companion' }).click();
+  const codeEl = page.getByTestId('native-pairing-code');
+  await expect(codeEl).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByAltText('QR code containing the pairing host and one-time challenge'),
+  ).toBeVisible();
+  const code = (await codeEl.textContent())!.replace(/-/g, '').trim();
+  expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+
+  const sourceId = crypto.randomUUID();
+  const ip = `10.${200 + Math.floor(Math.random() * 30)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`;
+  const exchange = await page.request.post('/api/native/pair', {
+    headers: { 'x-forwarded-for': ip },
+    data: { code, sourceId, deviceName: 'Synthetic E2E iPhone', bodyMassOptIn: false },
+  });
+  expect(exchange.status()).toBe(200);
+  const grant = (await exchange.json()) as {
+    token: string;
+    device: { id: string; tokenLast4: string };
+  };
+  expect(grant.token.length).toBeGreaterThanOrEqual(32);
+
+  await page.getByRole('button', { name: 'Refresh devices' }).click();
+  const deviceRow = page.getByTestId('native-device-row');
+  await expect(deviceRow).toHaveCount(1);
+  await expect(deviceRow).toContainText('Synthetic E2E iPhone');
+  await expect(deviceRow).toContainText(`token …${grant.device.tokenLast4}`);
+  await expect(deviceRow).toContainText('Body-mass import off');
+  await expect(page.getByText('Scopes: health:import · health:receipt:read only')).toBeVisible();
+
+  await deviceRow.getByRole('button', { name: 'Revoke' }).click();
+  await expect(page.getByTestId('native-device-row')).toHaveCount(0);
+  await expect(page.getByText('No paired companion yet.')).toBeVisible();
+
+  const revokedEvent = await page.request.post('/api/native/health-events', {
+    headers: { authorization: `Bearer ${grant.token}` },
+    data: { event: {} },
+  });
+  expect(revokedEvent.status()).toBe(401);
+});
+
 test('progress: exact-machine chart and table across local dates, edit/delete re-derive, walking by date', async ({
   page,
 }) => {

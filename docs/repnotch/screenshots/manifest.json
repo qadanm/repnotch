@@ -1,6 +1,6 @@
 {
-  "buildSha": "0987fe38438be016f9d7617543acaca51ed73d37",
-  "capturedAt": "2026-12-22T01:42:32.372Z",
+  "buildSha": "63c59bc552099a1aa6ac74e7be22967c0c80cadd",
+  "capturedAt": "2026-12-22T02:14:27.875Z",
   "appUrl": "http://localhost:3032",
   "engine": "Chromium 148.0.7778.96 (Playwright)",
   "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; synthetic 503/400 outage routing for pending/recovery states; no real person, gym, photo or health data.",
@@ -137,6 +137,13 @@
       "viewport": "390x844",
       "capture": "viewport",
       "surface": "Training preferences: weekdays, walk goal, units, order/variant/machine",
+      "theme": "light"
+    },
+    {
+      "file": "native-pairing-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "surface": "Settings: optional Apple Health companion with one-time pairing QR and manual code (raw values synthetic, disposable account, expired after capture)",
       "theme": "light"
     },
     {

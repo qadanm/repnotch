@@ -568,6 +568,41 @@ export const machines = {
     walkSourceNote:
       'Manual walks and imported walks both count once; the history and Apple Health preview flag overlaps.',
   },
+  nativeHealth: {
+    title: 'Apple Health companion (optional)',
+    description:
+      'The browser cannot read HealthKit directly. Keep using the Apple Health file import above, or pair the optional open-source iOS companion over private HTTPS. Nothing is required and no Health access is requested until you choose it on the phone.',
+    fileImportNote:
+      'Prefer no companion? Use the existing Apple Health export file import in Settings → Imports; overlap review still applies.',
+    pairButton: 'Pair iPhone companion',
+    pairingFor: 'Pairing code expires in {time}',
+    expired: 'This pairing code expired. Generate a new one.',
+    manualCode: 'Manual code',
+    copyCode: 'Copy code',
+    copied: 'Copied',
+    qrLabel: 'QR code containing the pairing host and one-time challenge',
+    hostNote:
+      'Open the companion on your iPhone, scan this code (or enter the host and code), and confirm the scopes. The host is {host}. The code works once for 5 minutes.',
+    scanning: 'Generating secure pairing code…',
+    devicesTitle: 'Paired devices',
+    noDevices: 'No paired companion yet.',
+    sourceId: 'Source',
+    pairedOn: 'Paired',
+    lastUsed: 'Last used',
+    neverUsed: 'Never',
+    scopeNote:
+      'Scopes: health:import · health:receipt:read only. No profile, workouts read or write access.',
+    bodyMassOn: 'Optional body-mass import enabled on device',
+    bodyMassOff: 'Body-mass import off',
+    revoke: 'Revoke',
+    revokeAll: 'Revoke all',
+    refresh: 'Refresh devices',
+    revoked: 'Device revoked. Its imported records remain in your history.',
+    challengeError: 'Could not create a pairing code. Check your connection and try again.',
+    loadError: 'Could not load paired devices.',
+    experimentalNote:
+      'Experimental companion: source and simulator checks are tracked in docs/repnotch/native.md. No App Store build, paid service or background sync is provided; the web app and file import work fully without it.',
+  },
   errors: {
     generic: 'Could not save. Check your connection and sign-in.',
     accountChanged: 'Account changed. Sign in again.',

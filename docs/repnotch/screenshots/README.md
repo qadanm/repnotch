@@ -10,6 +10,7 @@ fresh synthetic accounts (no real person, gym, photo or health data). They are
   viewport screenshots, not stitched full-page renders.
 - `manifest.json` records the source build SHA, capture time, engine, viewport,
   capture mode, surface, theme and synthetic fixture note for every file.
+- `capture-app.mjs` produces 21 web screenshots (20 app/product-site states plus Settings native pairing). The native iOS simulator empty-state screenshot is captured separately with `xcrun simctl` and is excluded from the web re-capture cleanup.
 - The landing page uses copies of `today-390.png`, `pin-suggestion-390.png` and
   `station-dark-390.png` under `repnotch/site/assets/screenshots/`; `progress-390.png`
   is also kept there for future site updates.

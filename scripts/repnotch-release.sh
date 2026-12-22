@@ -7,6 +7,7 @@ test -f repnotch/showcase/build.mjs
 node scripts/repnotch-version-check.mjs
 node --test repnotch/engineering/decisions.test.mjs
 node --test repnotch/engineering/read-model.test.mjs
+node --test native/contract.test.mjs
 node repnotch/showcase/build.mjs
 node repnotch/checks/walkthrough.mjs
 dest=$(mktemp -d)

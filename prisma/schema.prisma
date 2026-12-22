@@ -66,6 +66,9 @@ model User {
   gyms              Gym[]              @relation("GymOwner")
   mcpAccessTokens   McpAccessToken[]
   machinePreference MachinePreference?
+  nativeDevices     NativeDevice[]
+  nativePairingChallenges NativePairingChallenge[]
+  nativeHealthReceipts NativeHealthReceipt[]
   mcpBackfillAudits McpHistoricalEquipmentBackfillAudit[]
   mcpWriteAudits    McpWriteAudit[]
   activeGymId      String?
@@ -798,4 +801,62 @@ model MachinePreference {
   stationOrder      String[] @default(["leg-press", "chest-press", "lat-pulldown", "seated-row", "seated-leg-curl", "shoulder-press", "biceps-curl", "triceps-extension"])
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
+}
+
+
+// Optional native iPhone Health import companion. Tokens and pairing secrets
+// are stored only as hashes; raw tokens exist on the device (Keychain) and are
+// shown once at pairing exchange. Revoking sets revokedAt; history remains.
+model NativeDevice {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String    @default("iPhone companion")
+  sourceId      String
+  tokenHash     String    @unique
+  tokenLast4    String
+  scopes        String[]  @default(["health:import", "health:receipt:read"])
+  bodyMassOptIn Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  receipts      NativeHealthReceipt[]
+
+  @@unique([userId, sourceId])
+  @@index([userId, revokedAt])
+}
+
+model NativePairingChallenge {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challengeHash String    @unique
+  codeHash      String    @unique
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  attempts      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model NativeHealthReceipt {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId          String
+  device            NativeDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  operationId       String
+  sourceId          String
+  kind              String
+  fingerprint       String
+  eventAt           DateTime
+  status            String
+  reason            String?
+  sessionId         String?
+  bodyweightEntryId String?
+  createdAt         DateTime @default(now())
+
+  @@unique([deviceId, operationId, kind])
+  @@index([userId, createdAt])
 }

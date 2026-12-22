@@ -238,6 +238,8 @@ jobs:
       - run: npm ci
       - run: node scripts/repnotch-version-check.mjs
       - run: node --test repnotch/engineering/decisions.test.mjs
+      - run: node --test repnotch/engineering/read-model.test.mjs
+      - run: node --test native/contract.test.mjs
       - run: node repnotch/showcase/build.mjs
       - run: npx playwright install --with-deps chromium
       - run: node repnotch/checks/walkthrough.mjs

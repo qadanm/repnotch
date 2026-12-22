@@ -19,7 +19,11 @@ const sha =
 fs.mkdirSync(out, { recursive: true });
 // Start from a clean screenshot set so no Phase 2 capture survives.
 for (const file of fs.readdirSync(out)) {
-  if (file.endsWith('.png')) fs.unlinkSync(path.join(out, file));
+  // The native simulator screenshot is produced by xcrun simctl separately and
+  // must survive a web re-capture.
+  if (file.endsWith('.png') && !file.startsWith('native-ios-')) {
+    fs.unlinkSync(path.join(out, file));
+  }
 }
 
 const browser = await chromium.launch();
@@ -474,6 +478,30 @@ async function finishEarly(page) {
   await page.getByRole('heading', { name: 'Training preferences', level: 1 }).waitFor();
   await shot(page, 'preferences-390', {
     surface: 'Training preferences: weekdays, walk goal, units, order/variant/machine',
+    theme: 'light',
+  });
+  await context.close();
+}
+
+// ------------------------------------------ native companion pairing (local QR)
+{
+  const { context, page } = await newPage({ width: 390, height: 844 });
+  await signup(page, 'capture-native-pairing');
+  await page.goto(`${base}/settings`);
+  const heading = page.getByRole('heading', { name: 'Apple Health companion (optional)' });
+  await heading.scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Pair iPhone companion' }).click();
+  await page.getByTestId('native-pairing-code').waitFor({ timeout: 15_000 });
+  await page
+    .getByAltText('QR code containing the pairing host and one-time challenge')
+    .waitFor({ timeout: 15_000 });
+  await heading.evaluate((el) => {
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(0, Math.max(0, top - 70));
+  });
+  await shot(page, 'native-pairing-390', {
+    surface:
+      'Settings: optional Apple Health companion with one-time pairing QR and manual code (raw values synthetic, disposable account, expired after capture)',
     theme: 'light',
   });
   await context.close();

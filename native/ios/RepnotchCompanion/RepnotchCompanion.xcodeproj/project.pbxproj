@@ -1,0 +1,450 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04A355F219A5405C2CD618A5 /* ContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */; };
+		1516156BB9D80E4FEADFADAA /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D009ED12A2E8D478D72B24 /* ConnectionView.swift */; };
+		372B5DB49355439B8A5CB5B9 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3421ED43B0CE6AD02B063F /* LocalStore.swift */; };
+		4493A5A8BF43CDB4E89B09F3 /* HealthEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C548A22FC0CF1D4473AF11 /* HealthEvent.swift */; };
+		50A55D95B40D035EEE5F509C /* CompanionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8748B5D1B770097686221F07 /* CompanionModel.swift */; };
+		59A626A80D4D18BC639C31F4 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F086488A225355D09BCDEE /* HealthKitService.swift */; };
+		5CCCBD922A9AB304578E08B7 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59297EDB515B105973A5038 /* KeychainStore.swift */; };
+		76DB051B4DFBA776801BE03B /* events.fixture.json in Resources */ = {isa = PBXBuildFile; fileRef = 18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */; };
+		A463E1D88D0324CBAB687443 /* HealthImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE71EFF07C40E19426FA43BF /* HealthImportView.swift */; };
+		C0A93DFF213A54CFDE1CB133 /* RepnotchCompanionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */; };
+		D6219E0315F7731F9AC7F926 /* MoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C78948EC3164D82213D1BA /* MoreView.swift */; };
+		EA5E16179C6236FAEB3FC514 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF32BD429A83AA9A2A889C4E /* Pairing.swift */; };
+		FC1C2F615A641A097D81173F /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		54BADEC8ABF19735A48B2598 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D6257B183518342EA1AE8295 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9AADBFE3DCBFD3C6FC097438;
+			remoteInfo = RepnotchCompanion;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		01CC7C5943D45DAD3E3F99EA /* RepnotchCompanionTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RepnotchCompanionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		03C78948EC3164D82213D1BA /* MoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreView.swift; sourceTree = "<group>"; };
+		06D009ED12A2E8D478D72B24 /* ConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
+		18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = events.fixture.json; sourceTree = "<group>"; };
+		55F086488A225355D09BCDEE /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
+		5C3421ED43B0CE6AD02B063F /* LocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
+		8748B5D1B770097686221F07 /* CompanionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionModel.swift; sourceTree = "<group>"; };
+		8CFDC579EE5DB33E49E07AB0 /* RepnotchCompanion.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RepnotchCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A4C548A22FC0CF1D4473AF11 /* HealthEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthEvent.swift; sourceTree = "<group>"; };
+		A59297EDB515B105973A5038 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepnotchCompanionApp.swift; sourceTree = "<group>"; };
+		DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
+		DE71EFF07C40E19426FA43BF /* HealthImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthImportView.swift; sourceTree = "<group>"; };
+		F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContractTests.swift; sourceTree = "<group>"; };
+		FF32BD429A83AA9A2A889C4E /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		4A11BDAC2213BBBF359DEE73 = {
+			isa = PBXGroup;
+			children = (
+				A7F86981C08A1AA5C9916B3B /* Sources */,
+				5A704D605A77557FEEC4870F /* Tests */,
+				55E6A6D84FCC4BA1BC35D601 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		55E6A6D84FCC4BA1BC35D601 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8CFDC579EE5DB33E49E07AB0 /* RepnotchCompanion.app */,
+				01CC7C5943D45DAD3E3F99EA /* RepnotchCompanionTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A704D605A77557FEEC4870F /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */,
+				18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		A7F86981C08A1AA5C9916B3B /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				8748B5D1B770097686221F07 /* CompanionModel.swift */,
+				06D009ED12A2E8D478D72B24 /* ConnectionView.swift */,
+				A4C548A22FC0CF1D4473AF11 /* HealthEvent.swift */,
+				DE71EFF07C40E19426FA43BF /* HealthImportView.swift */,
+				55F086488A225355D09BCDEE /* HealthKitService.swift */,
+				A59297EDB515B105973A5038 /* KeychainStore.swift */,
+				5C3421ED43B0CE6AD02B063F /* LocalStore.swift */,
+				03C78948EC3164D82213D1BA /* MoreView.swift */,
+				FF32BD429A83AA9A2A889C4E /* Pairing.swift */,
+				DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */,
+				D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		21616930E4323E6AA0FB6244 /* RepnotchCompanionTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EDF9148A0C1E73B11ACA5F53 /* Build configuration list for PBXNativeTarget "RepnotchCompanionTests" */;
+			buildPhases = (
+				ED141CF420BA26F0DDCEA443 /* Sources */,
+				AF20E795718FF84C7D9B716A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC373974538A47BE7E20C7ED /* PBXTargetDependency */,
+			);
+			name = RepnotchCompanionTests;
+			packageProductDependencies = (
+			);
+			productName = RepnotchCompanionTests;
+			productReference = 01CC7C5943D45DAD3E3F99EA /* RepnotchCompanionTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		9AADBFE3DCBFD3C6FC097438 /* RepnotchCompanion */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 82137AFC03D7F6DC8E9A1671 /* Build configuration list for PBXNativeTarget "RepnotchCompanion" */;
+			buildPhases = (
+				AEE9A4EBF06EC684DE9980B0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RepnotchCompanion;
+			packageProductDependencies = (
+			);
+			productName = RepnotchCompanion;
+			productReference = 8CFDC579EE5DB33E49E07AB0 /* RepnotchCompanion.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D6257B183518342EA1AE8295 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					9AADBFE3DCBFD3C6FC097438 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 5D523D888B168219690C9849 /* Build configuration list for PBXProject "RepnotchCompanion" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4A11BDAC2213BBBF359DEE73;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 55E6A6D84FCC4BA1BC35D601 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9AADBFE3DCBFD3C6FC097438 /* RepnotchCompanion */,
+				21616930E4323E6AA0FB6244 /* RepnotchCompanionTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AF20E795718FF84C7D9B716A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76DB051B4DFBA776801BE03B /* events.fixture.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AEE9A4EBF06EC684DE9980B0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50A55D95B40D035EEE5F509C /* CompanionModel.swift in Sources */,
+				1516156BB9D80E4FEADFADAA /* ConnectionView.swift in Sources */,
+				4493A5A8BF43CDB4E89B09F3 /* HealthEvent.swift in Sources */,
+				A463E1D88D0324CBAB687443 /* HealthImportView.swift in Sources */,
+				59A626A80D4D18BC639C31F4 /* HealthKitService.swift in Sources */,
+				5CCCBD922A9AB304578E08B7 /* KeychainStore.swift in Sources */,
+				372B5DB49355439B8A5CB5B9 /* LocalStore.swift in Sources */,
+				D6219E0315F7731F9AC7F926 /* MoreView.swift in Sources */,
+				EA5E16179C6236FAEB3FC514 /* Pairing.swift in Sources */,
+				FC1C2F615A641A097D81173F /* QRScannerView.swift in Sources */,
+				C0A93DFF213A54CFDE1CB133 /* RepnotchCompanionApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED141CF420BA26F0DDCEA443 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				04A355F219A5405C2CD618A5 /* ContractTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CC373974538A47BE7E20C7ED /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9AADBFE3DCBFD3C6FC097438 /* RepnotchCompanion */;
+			targetProxy = 54BADEC8ABF19735A48B2598 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		32C638A2D294A4B903314E06 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RepnotchCompanion.app/RepnotchCompanion";
+			};
+			name = Release;
+		};
+		4745A3DE6CFDD0643148E73E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RepnotchCompanion.app/RepnotchCompanion";
+			};
+			name = Debug;
+		};
+		52FB6DF3FFC7A4A0570E8154 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/RepnotchCompanion.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion;
+				PRODUCT_NAME = RepnotchCompanion;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		E5890E7BE13504DCAEEDFE11 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F1B4C22B114C06ECDEAC2A1F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/RepnotchCompanion.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion;
+				PRODUCT_NAME = RepnotchCompanion;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F5146A8A74AAF4444904CB07 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5D523D888B168219690C9849 /* Build configuration list for PBXProject "RepnotchCompanion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5890E7BE13504DCAEEDFE11 /* Debug */,
+				F5146A8A74AAF4444904CB07 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		82137AFC03D7F6DC8E9A1671 /* Build configuration list for PBXNativeTarget "RepnotchCompanion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1B4C22B114C06ECDEAC2A1F /* Debug */,
+				52FB6DF3FFC7A4A0570E8154 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EDF9148A0C1E73B11ACA5F53 /* Build configuration list for PBXNativeTarget "RepnotchCompanionTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4745A3DE6CFDD0643148E73E /* Debug */,
+				32C638A2D294A4B903314E06 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D6257B183518342EA1AE8295 /* Project object */;
+}
