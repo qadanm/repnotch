@@ -1,0 +1,146 @@
+[
+  {
+    "station": "leg-press",
+    "variant": "standard",
+    "label": "Leg press",
+    "file": "leg-press-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "leg-press",
+    "variant": "alternative",
+    "label": "Horizontal leg press",
+    "file": "leg-press-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "chest-press",
+    "variant": "standard",
+    "label": "Chest press",
+    "file": "chest-press-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "chest-press",
+    "variant": "alternative",
+    "label": "Converging chest press",
+    "file": "chest-press-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "lat-pulldown",
+    "variant": "standard",
+    "label": "Lat pulldown",
+    "file": "lat-pulldown-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "lat-pulldown",
+    "variant": "alternative",
+    "label": "Neutral-grip pulldown",
+    "file": "lat-pulldown-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "seated-row",
+    "variant": "standard",
+    "label": "Seated row",
+    "file": "seated-row-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "seated-row",
+    "variant": "alternative",
+    "label": "Chest-supported row",
+    "file": "seated-row-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "seated-leg-curl",
+    "variant": "standard",
+    "label": "Seated leg curl",
+    "file": "seated-leg-curl-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "seated-leg-curl",
+    "variant": "alternative",
+    "label": "Lying leg curl",
+    "file": "seated-leg-curl-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "shoulder-press",
+    "variant": "standard",
+    "label": "Shoulder press",
+    "file": "shoulder-press-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "shoulder-press",
+    "variant": "alternative",
+    "label": "Neutral-grip shoulder press",
+    "file": "shoulder-press-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "biceps-curl",
+    "variant": "standard",
+    "label": "Biceps curl",
+    "file": "biceps-curl-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "biceps-curl",
+    "variant": "alternative",
+    "label": "Cable curl",
+    "file": "biceps-curl-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "triceps-extension",
+    "variant": "standard",
+    "label": "Triceps extension",
+    "file": "triceps-extension-standard.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  },
+  {
+    "station": "triceps-extension",
+    "variant": "alternative",
+    "label": "Cable pushdown",
+    "file": "triceps-extension-alternative.svg",
+    "scope": "Generic recognition only; no exercise motion, dimensions, or settings depicted.",
+    "source": "Original Phase 3 vector artwork",
+    "license": "CC0-1.0"
+  }
+]

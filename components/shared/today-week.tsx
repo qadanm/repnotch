@@ -8,17 +8,21 @@ interface Props {
   now: Date;
   trainingDays: readonly number[];
   walkEnabled: boolean;
+  walkGoalMeters: number;
 }
 
 // Compact seven-day strip for Today. The recorded state (✓), partial state
 // (!), planned lifting dot (•) and today ring are text/character marks with a
 // full accessible label, never colour alone.
-export function TodayWeek({ summary, now, trainingDays, walkEnabled }: Props) {
+export function TodayWeek({ summary, now, trainingDays, walkEnabled, walkGoalMeters }: Props) {
   const t = useTranslations('machines.today');
   const headerT = useTranslations('machines.header');
   const locale = useLocale();
   const today = localDay(now);
   const planned = new Set(trainingDays);
+  const goalMiles = metersToMiles(walkGoalMeters);
+  const goalText = goalMiles.toFixed(goalMiles % 1 === 0 ? 0 : 2);
+  const goalReached = (meters: number) => meters + 1 >= walkGoalMeters;
   const weekdayNarrow = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
   const dateFormat = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
@@ -40,7 +44,7 @@ export function TodayWeek({ summary, now, trainingDays, walkEnabled }: Props) {
           else if (isPlanned) parts.push(t('dayPlanned'));
           if (walkEnabled) {
             parts.push(
-              `${t('walkProgress', { miles: metersToMiles(d.walkMeters).toFixed(2), goal: '1' })}`,
+              `${t('walkProgress', { miles: metersToMiles(d.walkMeters).toFixed(2), goal: goalText })}`,
             );
           }
           return (
@@ -65,7 +69,7 @@ export function TodayWeek({ summary, now, trainingDays, walkEnabled }: Props) {
                 ].join(' ')}
               >
                 {d.full ? '✓' : d.partial ? '!' : isPlanned ? '•' : ''}
-                {walkEnabled && d.walkGoal ? (
+                {walkEnabled && goalReached(d.walkMeters) ? (
                   <span className="absolute -bottom-1 size-1.5 rounded-full bg-[hsl(var(--signal))]" />
                 ) : null}
               </span>

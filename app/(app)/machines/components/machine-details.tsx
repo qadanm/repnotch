@@ -11,7 +11,12 @@ import {
   type StationId,
   type Variant,
 } from '@/lib/machines';
-import { formatEntryNumber } from '@/lib/machines-state';
+import {
+  displayWeightUnitLabel,
+  formatDisplayWeight,
+  parseDisplayWeightToLb,
+} from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import {
   Dialog,
   DialogContent,
@@ -33,31 +38,26 @@ export type PhotoActionResult = 'ok' | 'decode' | 'storage' | 'insecure';
 type ProgressionMode = 'pins' | 'step' | 'none';
 type ParsedPins = { ok: true; pins: number[] } | { ok: false; duplicate: boolean };
 
-function parseStackPins(text: string): ParsedPins {
+function parseStackPins(text: string, unit: MachineWeightUnit): ParsedPins {
   const trimmed = text.trim();
   if (trimmed === '') return { ok: true, pins: [] };
   const parts = trimmed.split(/[,\s]+/).filter(Boolean);
   if (parts.length > 100) return { ok: false, duplicate: false };
   const pins: number[] = [];
   for (const part of parts) {
-    if (!/^\d+(?:\.\d+)?$/.test(part)) return { ok: false, duplicate: false };
-    const value = Number(part);
-    if (!Number.isFinite(value) || value <= 0 || value > MAX_LB) {
-      return { ok: false, duplicate: false };
-    }
-    pins.push(Math.round(value * 100) / 100);
+    const lb = parseDisplayWeightToLb(part, unit);
+    if (lb == null) return { ok: false, duplicate: false };
+    pins.push(lb);
   }
   if (new Set(pins).size !== pins.length) return { ok: false, duplicate: true };
   return { ok: true, pins: pins.sort((a, b) => a - b) };
 }
 
-function parseStep(text: string): number | null | 'invalid' {
+function parseStep(text: string, unit: MachineWeightUnit): number | null | 'invalid' {
   const trimmed = text.trim();
   if (trimmed === '') return null;
-  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return 'invalid';
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value <= 0 || value > MAX_LB) return 'invalid';
-  return value;
+  const lb = parseDisplayWeightToLb(trimmed, unit);
+  return lb ?? 'invalid';
 }
 
 interface Props {
@@ -69,6 +69,7 @@ interface Props {
   setup: MachineSetupRecord | null;
   photoUrl: string | null;
   hasSets: boolean;
+  weightUnit?: MachineWeightUnit;
   disabled?: boolean;
   onSelectVariant: (variant: Variant) => Promise<void> | void;
   onSaveSetup: (values: SetupFormValues) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
@@ -85,6 +86,7 @@ function MachineDetailsForm({
   setup,
   photoUrl,
   hasSets,
+  weightUnit = 'LB',
   disabled = false,
   onSelectVariant,
   onSaveSetup,
@@ -93,13 +95,17 @@ function MachineDetailsForm({
   onRemovePhoto,
 }: Omit<Props, 'open'>) {
   const t = useTranslations('machines.details');
-  const w = useTranslations('machines.workout');
+  const unitLabel = displayWeightUnitLabel(weightUnit);
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [seat, setSeat] = useState(setup?.seat ?? '');
   const [adjustments, setAdjustments] = useState(setup?.adjustments ?? '');
-  const [pins, setPins] = useState((setup?.stackPinsLb ?? []).join(', '));
-  const [step, setStep] = useState(setup?.stepLb != null ? formatEntryNumber(setup.stepLb) : '');
+  const [pins, setPins] = useState(
+    (setup?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
+  );
+  const [step, setStep] = useState(
+    setup?.stepLb != null ? formatDisplayWeight(setup.stepLb, weightUnit) : '',
+  );
   const [mode, setMode] = useState<ProgressionMode>(
     (setup?.stackPinsLb.length ?? 0) > 0 ? 'pins' : setup?.stepLb != null ? 'step' : 'none',
   );
@@ -139,7 +145,7 @@ function MachineDetailsForm({
     let pinsToSave: number[] = [];
     let stepToSave: number | null = null;
     if (mode === 'pins') {
-      const parsed = parseStackPins(pins);
+      const parsed = parseStackPins(pins, weightUnit);
       if (!parsed.ok) {
         setFormError(parsed.duplicate ? t('duplicatePins') : t('validationPins'));
         return;
@@ -150,7 +156,7 @@ function MachineDetailsForm({
       }
       pinsToSave = parsed.pins;
     } else if (mode === 'step') {
-      const parsed = parseStep(step);
+      const parsed = parseStep(step, weightUnit);
       if (parsed === 'invalid' || parsed == null) {
         setFormError(t('validationStep'));
         return;
@@ -346,7 +352,7 @@ function MachineDetailsForm({
         {mode === 'pins' && (
           <label className="grid gap-1.5 text-sm">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {t('pinsLabel', { unit: w('lbUnit') })}
+              {t('pinsLabel', { unit: unitLabel })}
             </span>
             <input
               name="stackPinsLb"
@@ -364,7 +370,7 @@ function MachineDetailsForm({
         {mode === 'step' && (
           <label className="grid gap-1.5 text-sm">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {t('stepLabel', { unit: w('lbUnit') })}
+              {t('stepLabel', { unit: unitLabel })}
             </span>
             <input
               name="stepLb"

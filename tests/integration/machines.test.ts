@@ -539,7 +539,7 @@ it('keeps machine setup and identity through a backup export and restore (v19)',
   const exported = await getBackup();
   expect(exported.status).toBe(200);
   const dump = (await exported.json()) as Record<string, unknown>;
-  expect(dump.version).toBe(19);
+  expect(dump.version).toBe(20);
   const gyms = dump.gyms as Array<{ equipment: Array<Record<string, unknown>> }>;
   const equipment = gyms[0]!.equipment.find((item) => item.machineKey === 'leg-press:standard:');
   expect(equipment).toMatchObject({
@@ -717,4 +717,181 @@ it('amends a finished set with a stale-edit guard and keeps the creation fingerp
   expect(kgToLb(stored.weight)).toBeCloseTo(56, 4);
   expect(stored.reps).toBe(11);
   expect(stored.rir).toBe(1);
+});
+
+it('validates and persists plan preferences per account through the real API', async () => {
+  const { GET: getPrefs, PUT: putPrefs } = await import('@/app/api/machines/preferences/route');
+  const a = await account('prefs-a@example.invalid');
+  const b = await account('prefs-b@example.invalid');
+  vi.mocked(getCurrentUserId).mockResolvedValue(a);
+  const getReq = (user: string) =>
+    getPrefs(
+      new Request('http://localhost/api/machines/preferences', { headers: { 'x-account': user } }),
+    );
+  const putReq = (user: string, body: unknown) =>
+    putPrefs(
+      new Request('http://localhost/api/machines/preferences', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-account': user },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  const defaults = await getReq(a);
+  expect(defaults.status).toBe(200);
+  await expect(defaults.json()).resolves.toMatchObject({
+    preferences: {
+      schemaVersion: 1,
+      trainingDays: [1, 3, 5],
+      walkGoalEnabled: true,
+      weightUnit: 'LB',
+    },
+  });
+  expect((await getReq(b)).status).toBe(403);
+
+  const valid = {
+    schemaVersion: 1,
+    trainingDays: [6, 2],
+    walkGoalEnabled: true,
+    walkGoalMeters: 3218.688,
+    weightUnit: 'KG',
+    preferredVariants: { 'leg-press': 'alternative' },
+    preferredMachines: { 'leg-press:alternative': '2' },
+    stationOrder: [
+      'seated-row',
+      'leg-press',
+      'chest-press',
+      'lat-pulldown',
+      'seated-leg-curl',
+      'shoulder-press',
+      'biceps-curl',
+      'triceps-extension',
+    ],
+  };
+  const saved = await putReq(a, { preferences: valid });
+  expect(saved.status).toBe(200);
+  await expect(saved.json()).resolves.toMatchObject({
+    preferences: { ...valid, trainingDays: [2, 6] },
+  });
+
+  // Another account still sees its own defaults, never A's preferences.
+  vi.mocked(getCurrentUserId).mockResolvedValue(b);
+  await expect((await getReq(b)).json()).resolves.toMatchObject({
+    preferences: { trainingDays: [1, 3, 5], weightUnit: 'LB', preferredVariants: {} },
+  });
+
+  vi.mocked(getCurrentUserId).mockResolvedValue(a);
+  expect((await putReq(a, { preferences: { ...valid, walkGoalMeters: 1 } })).status).toBe(400);
+  expect((await putReq(a, { preferences: { ...valid, stationOrder: ['leg-press'] } })).status).toBe(
+    400,
+  );
+  expect((await putReq(a, { preferences: { ...valid, weightUnit: 'STONE' } })).status).toBe(400);
+  const after = await getPrefs(
+    new Request('http://localhost/api/machines/preferences', { headers: { 'x-account': a } }),
+  );
+  await expect(after.json()).resolves.toMatchObject({
+    preferences: { weightUnit: 'KG', trainingDays: [2, 6], walkGoalMeters: 3218.688 },
+  });
+});
+
+it('derives progress only from the owner’s actual sets, grouped by exact machine and re-derived after edits/deletes', async () => {
+  const { loadMachineProgress } = await import('@/lib/machines-progress-server');
+  const owner = await account('progress-owner@example.invalid');
+  const other = await account('progress-other@example.invalid');
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const day = 24 * 60 * 60 * 1000;
+  const at1 = Date.now() - 3 * day;
+  const at2 = Date.now() - 1 * day;
+  const first = await post(owner, {
+    kind: 'lift',
+    id: crypto.randomUUID(),
+    sets: [
+      liftSet('leg-press', { lb: 50, reps: 10, easy: null, effort: null, at: at1 }),
+      liftSet('leg-press', { lb: 55, reps: 8, easy: true, effort: true, at: at1 + 1000 }),
+    ],
+  });
+  expect(first.status).toBe(200);
+  const second = await post(owner, {
+    kind: 'lift',
+    id: crypto.randomUUID(),
+    sets: [
+      liftSet('leg-press', { lb: 60, reps: 8, easy: null, effort: null, at: at2 }),
+      liftSet('chest-press', {
+        variant: 'standard',
+        lb: 35,
+        reps: 12,
+        easy: null,
+        effort: null,
+        at: at2 + 1000,
+      }),
+    ],
+  });
+  expect(second.status).toBe(200);
+  const third = await post(owner, {
+    kind: 'lift',
+    id: crypto.randomUUID(),
+    sets: [
+      liftSet('chest-press', {
+        variant: 'alternative',
+        machineNumber: '2',
+        lb: 40,
+        reps: 12,
+        easy: null,
+        effort: null,
+        at: at2 + 2000,
+      }),
+    ],
+  });
+  expect(third.status).toBe(200);
+  // A walk stored in a separate session is never mixed into machine totals.
+  const walk = await post(owner, walkBody());
+  expect(walk.status).toBe(200);
+
+  const data = await loadMachineProgress(owner);
+  expect(data.machines.map((group) => group.key)).toEqual([
+    'leg-press:standard:',
+    'chest-press:alternative:2',
+    'chest-press:standard:',
+  ]);
+  const leg = data.machines[0]!;
+  expect(leg.points).toHaveLength(3);
+  expect(leg.points.map((point) => [point.lb, point.reps, point.effort])).toEqual([
+    [50, 10, null],
+    [55, 8, true],
+    [60, 8, null],
+  ]);
+  // Alternative variant and machine #2 stay separate from standard chest press.
+  expect(data.machines[1]!.points).toHaveLength(1);
+  expect(data.machines[1]!.points[0]).toMatchObject({ lb: 40, reps: 12 });
+  expect(data.machines[2]!.points).toHaveLength(1);
+  expect(data.machines[2]!.points[0]).toMatchObject({ lb: 35, reps: 12 });
+  expect(data.walks).toHaveLength(1);
+
+  // Another account sees none of the owner's actual sets.
+  const otherId = other;
+  // account() last set the mock to `other`; set it explicitly for clarity.
+  vi.mocked(getCurrentUserId).mockResolvedValue(otherId);
+  const otherData = await loadMachineProgress(otherId);
+  expect(otherData.machines).toEqual([]);
+  expect(otherData.walks).toEqual([]);
+
+  // Editing a stored set and deleting another re-derives the group on the
+  // next read; no cached points survive.
+  const storedLegSets = await db.set.findMany({
+    where: {
+      session: { userId: owner },
+      exercise: { name: 'Leg press' },
+    },
+    orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+  });
+  await db.set.update({
+    where: { id: storedLegSets[0]!.id },
+    data: { weight: 60 * 0.45359237, reps: 12 },
+  });
+  await db.set.delete({ where: { id: storedLegSets[1]!.id } });
+  const rederived = await loadMachineProgress(owner);
+  const legAfter = rederived.machines.find((group) => group.key === 'leg-press:standard:')!;
+  expect(legAfter.points).toHaveLength(2);
+  expect(legAfter.points[0]).toMatchObject({ lb: 60, reps: 12 });
+  expect(legAfter.points[1]).toMatchObject({ lb: 60, reps: 8 });
 });

@@ -45,6 +45,14 @@ export interface DraftSet extends Lift {
   readonly effort?: boolean | null;
 }
 
+export interface DraftPlanSnapshot {
+  readonly schemaVersion: 1;
+  readonly trainingDays: readonly number[];
+  readonly walkGoalEnabled: boolean;
+  readonly walkGoalMeters: number;
+  readonly weightUnit: 'LB' | 'KG';
+}
+
 export interface MachineDraft {
   // Operation UUID of the workout, allocated once at Start and reused as the
   // finished session's import key and outbox operation id.
@@ -61,6 +69,9 @@ export interface MachineDraft {
   readonly restEndsAt: number | null;
   readonly entry: Entry;
   readonly entryStation: StationId | null;
+  // Immutable plan/display snapshot captured when the draft was created.
+  // Older drafts omit it and reconstruct from their existing order/defaults.
+  readonly plan?: DraftPlanSnapshot;
 }
 
 export type MachineAction =

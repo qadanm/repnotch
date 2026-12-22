@@ -267,7 +267,9 @@ describe('SessionEditor (issue #389)', () => {
   });
 
   it('says so when the server refuses the new date', async () => {
-    stubFetch(() => new Response('{"error":"A session cannot be in the future."}', { status: 400 }));
+    stubFetch(
+      () => new Response('{"error":"A session cannot be in the future."}', { status: 400 }),
+    );
     renderEditor([], []);
     await waitFor(() => expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20'));
 
@@ -361,7 +363,13 @@ describe('SessionEditor (issue #389)', () => {
     expect(requestOf(fetchMock.mock.calls[0])).toEqual({
       url: '/api/sets/s1',
       method: 'PATCH',
-      body: { weight: 105, reps: 5, rir: 2, amend: true },
+      body: {
+        weight: 105,
+        reps: 5,
+        rir: 2,
+        amend: true,
+        expected: { weight: 100, reps: 5, rir: 2 },
+      },
     });
   });
 
@@ -372,6 +380,20 @@ describe('SessionEditor (issue #389)', () => {
     fireEvent.click(screen.getByText('heavier 1'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not save the set.'));
+    expect(screen.getByTestId('amend-set-row-1')).toHaveTextContent('100 x 5');
+  });
+
+  it('shows a specific conflict and keeps the row when another tab changed it first', async () => {
+    stubFetch(() => new Response('{"error":"This set changed in another tab."}', { status: 409 }));
+    renderEditor();
+
+    fireEvent.click(screen.getByText('heavier 1'));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'This set changed in another tab. Reload the editor, then try again.',
+      ),
+    );
     expect(screen.getByTestId('amend-set-row-1')).toHaveTextContent('100 x 5');
   });
 
@@ -387,7 +409,15 @@ describe('SessionEditor (issue #389)', () => {
     expect(requestOf(fetchMock.mock.calls[0])).toEqual({
       url: '/api/sets/s1',
       method: 'PATCH',
-      body: { weight: 100, reps: 5, rir: 2, isWarmup: true, isDropSet: false, amend: true },
+      body: {
+        weight: 100,
+        reps: 5,
+        rir: 2,
+        isWarmup: true,
+        isDropSet: false,
+        amend: true,
+        expected: { weight: 100, reps: 5, rir: 2 },
+      },
     });
   });
 
@@ -467,7 +497,9 @@ describe('SessionEditor (issue #389)', () => {
     fireEvent.change(within(card).getByLabelText('Set 1 duration (mm:ss)'), {
       target: { value: '25:00' },
     });
-    fireEvent.change(within(card).getByLabelText('Set 1 distance (km)'), { target: { value: '5' } });
+    fireEvent.change(within(card).getByLabelText('Set 1 distance (km)'), {
+      target: { value: '5' },
+    });
     fireEvent.click(within(card).getByLabelText('Add set 1'));
 
     await waitFor(() => expect(within(card).getByTestId('cardio-set-row-1')).toBeInTheDocument());
@@ -619,9 +651,7 @@ describe('SessionEditor (issue #389)', () => {
     fireEvent.click(screen.getByText('Done'));
     fireEvent.click(await screen.findByText('Discard it'));
 
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Could not discard the workout.'),
-    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not discard the workout.'));
     expect(router.push).not.toHaveBeenCalled();
   });
 });

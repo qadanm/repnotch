@@ -3,19 +3,30 @@
 import type { RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { stations, type Variant } from '@/lib/machines';
-import { chosenVariant, formatEntryNumber, type MachineDraft } from '@/lib/machines-state';
+import { chosenVariant, type MachineDraft } from '@/lib/machines-state';
+import { displayWeightUnitLabel, formatDisplayWeight } from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import styles from '../tracker.module.css';
 
 interface Props {
   draft: MachineDraft;
   headingRef: RefObject<HTMLHeadingElement | null>;
   busy?: boolean;
+  weightUnit?: MachineWeightUnit;
   onUndo: () => void;
   onFinish: () => void;
 }
 
-export function ReviewCard({ draft, headingRef, busy = false, onUndo, onFinish }: Props) {
+export function ReviewCard({
+  draft,
+  headingRef,
+  busy = false,
+  weightUnit = 'LB',
+  onUndo,
+  onFinish,
+}: Props) {
   const t = useTranslations('machines.workout');
+  const unitLabel = displayWeightUnitLabel(weightUnit);
 
   return (
     <section className={styles.card} aria-labelledby="review-heading">
@@ -42,7 +53,10 @@ export function ReviewCard({ draft, headingRef, busy = false, onUndo, onFinish }
               </div>
               <p className={styles.reviewSets}>
                 {sets
-                  .map((set) => `${formatEntryNumber(set.lb)} ${t('lbUnit')} × ${set.reps}`)
+                  .map(
+                    (set) =>
+                      `${formatDisplayWeight(set.lb, weightUnit)} ${unitLabel} × ${set.reps}`,
+                  )
                   .join(' · ')}
               </p>
             </li>

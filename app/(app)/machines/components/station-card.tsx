@@ -24,6 +24,13 @@ import {
   type Entry,
   type MachineDraft,
 } from '@/lib/machines-state';
+import {
+  displayInputFromLb,
+  displayWeightUnitLabel,
+  formatDisplayWeight,
+  parseDisplayWeightToLb,
+} from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import styles from '../tracker.module.css';
 
 interface Props {
@@ -40,6 +47,7 @@ interface Props {
   logging: boolean;
   disabled?: boolean;
   canDefer?: boolean;
+  weightUnit?: MachineWeightUnit;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onEntryChange: (field: keyof Entry, value: string | boolean | null) => void;
   onLog: () => void;
@@ -65,6 +73,7 @@ export function StationCard({
   logging,
   disabled = false,
   canDefer = true,
+  weightUnit = 'LB',
   headingRef,
   onEntryChange,
   onLog,
@@ -76,6 +85,7 @@ export function StationCard({
   const s = useTranslations('machines.session');
   const setupT = useTranslations('machines.setup');
   const name = variantName(station, variant);
+  const unitLabel = displayWeightUnitLabel(weightUnit);
   const stationSets = draft.sets.filter((set) => set.station === station);
   const otherVariant: Variant = variant === 'standard' ? 'alternative' : 'standard';
   const otherName = variantName(station, otherVariant);
@@ -104,11 +114,11 @@ export function StationCard({
 
   // The input may receive a converted display value (kg) from slice 3; keep a
   // local text so typing intermediate decimals never snaps while editing.
-  const [loadText, setLoadText] = useState(entry.lb);
+  const [loadText, setLoadText] = useState(() => displayInputFromLb(entry.lb, weightUnit));
   const [loadFocused, setLoadFocused] = useState(false);
   useEffect(() => {
-    if (!loadFocused) setLoadText(entry.lb);
-  }, [entry.lb, loadFocused]);
+    if (!loadFocused) setLoadText(displayInputFromLb(entry.lb, weightUnit));
+  }, [entry.lb, weightUnit, loadFocused]);
 
   const validation = entryValidationError(entry);
   const invalidReason =
@@ -116,6 +126,27 @@ export function StationCard({
 
   function reasonText(p: LoadProposal): string {
     const lb = p.lb != null ? formatEntryNumber(p.lb) : '';
+    const load = p.lb != null ? formatDisplayWeight(p.lb, weightUnit) : '';
+    if (weightUnit === 'KG' || unitLabel === 'kg') {
+      switch (p.reason) {
+        case 'one-notch':
+          return s('suggestPinUnit', { load, unit: unitLabel });
+        case 'step':
+          return s('suggestUpUnit', { load, unit: unitLabel });
+        case 'top':
+          return s('suggestTopUnit', { load, unit: unitLabel });
+        case 'gap':
+          return s('suggestGapUnit', { load, unit: unitLabel });
+        case 'check-stack':
+          return t('suggestCheckStack');
+        case 'repeat':
+          return hasPins
+            ? s('suggestRepeatUnit', { load, unit: unitLabel })
+            : s('suggestRepeatNoPinsUnit', { load, unit: unitLabel });
+        default:
+          return s('suggestHoldUnit');
+      }
+    }
     switch (p.reason) {
       case 'one-notch':
         return t('suggestPin', { lb });
@@ -137,20 +168,20 @@ export function StationCard({
   const effortValue = entry.effort === true ? 'easy' : entry.effort === false ? 'hard' : 'unknown';
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       <div className="flex items-center gap-3">
         <p className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
           {s('setOfTwo', { number: setNumber })}
         </p>
       </div>
 
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h1
             id="station-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="scroll-mt-24 font-display text-[2.125rem] leading-[1.05] tracking-tight focus-visible:outline-none sm:text-[2.5rem]"
+            className="scroll-mt-24 font-display text-[2.125rem] leading-[1.05] tracking-tight [overflow-wrap:anywhere] focus-visible:outline-none sm:text-[2.5rem]"
           >
             {name}
           </h1>
@@ -160,14 +191,14 @@ export function StationCard({
           <img
             src={photoUrl}
             alt={setupT('photoAlt', { name })}
-            className="h-20 w-28 shrink-0 rounded-xl border border-border bg-secondary object-cover"
+            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-secondary object-cover"
           />
         ) : artUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- original local vector artwork
           <img
             src={artUrl}
             alt=""
-            className="h-20 w-28 shrink-0 object-contain opacity-90 dark:brightness-200 dark:invert"
+            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-[#f4f3ed] object-contain"
           />
         ) : null}
       </div>
@@ -234,9 +265,10 @@ export function StationCard({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-semibold"
               >
                 <span>
-                  {t('setDone', {
+                  {t('setDoneUnit', {
                     number: index + 1,
-                    lb: formatEntryNumber(set.lb),
+                    load: formatDisplayWeight(set.lb, weightUnit),
+                    unit: unitLabel,
                     reps: set.reps,
                   })}
                 </span>
@@ -254,7 +286,7 @@ export function StationCard({
               className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
               htmlFor={weightId}
             >
-              {s('loadLabel', { unit: t('lbUnit') })}
+              {s('loadLabel', { unit: unitLabel })}
             </label>
             <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-background">
               <button
@@ -262,7 +294,11 @@ export function StationCard({
                 className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('decreaseWeight')}
                 disabled={busy}
-                onClick={() => onEntryChange('lb', stepWeightValue(entry.lb, -1, setupConfig))}
+                onClick={() => {
+                  const next = stepWeightValue(entry.lb, -1, setupConfig);
+                  setLoadText(displayInputFromLb(next, weightUnit));
+                  onEntryChange('lb', next);
+                }}
               >
                 −
               </button>
@@ -284,8 +320,14 @@ export function StationCard({
                 onFocus={() => setLoadFocused(true)}
                 onBlur={() => setLoadFocused(false)}
                 onChange={(e) => {
-                  setLoadText(e.target.value);
-                  onEntryChange('lb', e.target.value);
+                  const raw = e.target.value;
+                  setLoadText(raw);
+                  if (raw.trim() === '') {
+                    onEntryChange('lb', '');
+                    return;
+                  }
+                  const lb = parseDisplayWeightToLb(raw, weightUnit);
+                  onEntryChange('lb', lb == null ? '' : formatEntryNumber(lb));
                 }}
                 disabled={busy}
               />
@@ -296,7 +338,7 @@ export function StationCard({
                 disabled={busy}
                 onClick={() => {
                   const next = stepWeightValue(entry.lb, 1, setupConfig);
-                  setLoadText(next);
+                  setLoadText(displayInputFromLb(next, weightUnit));
                   onEntryChange('lb', next);
                 }}
               >

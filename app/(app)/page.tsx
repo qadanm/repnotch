@@ -11,6 +11,7 @@ import { getTrainingDisplayName } from '@/i18n/training-names';
 import { programDisplayName } from '@/lib/generated-sessions';
 import { loadMachineSnapshot } from '@/lib/machines-server';
 import { TodayDashboard } from '@/components/shared/today-dashboard';
+import { loadMachinePreferences } from '@/lib/machines-preferences-server';
 
 const DAY_KEYS = [
   'monday',
@@ -30,7 +31,10 @@ export default async function DashboardPage() {
   const locale = await getLocale();
   const session = await requireSession();
 
-  const snapshot = await loadMachineSnapshot(session.userId);
+  const [snapshot, preferences] = await Promise.all([
+    loadMachineSnapshot(session.userId),
+    loadMachinePreferences(session.userId),
+  ]);
   // Look for an unfinished session to offer resuming it.
   const inProgressSession = await db.session.findFirst({
     where: { userId: session.userId, finishedAt: null },
@@ -57,7 +61,7 @@ export default async function DashboardPage() {
   return (
     <main className="flex-1 px-4 py-6 sm:px-6">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-7">
-        <TodayDashboard userId={session.userId} snapshot={snapshot} />
+        <TodayDashboard userId={session.userId} snapshot={snapshot} preferences={preferences} />
 
         <section
           id="other-training"

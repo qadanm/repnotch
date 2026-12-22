@@ -105,6 +105,7 @@ import {
 import { SyncSheet, SyncStatusBar, type ReceiptResult } from './components/sync-status';
 import type { PhotoActionResult, SetupFormValues } from './components/machine-details';
 import { freshMachineDraft } from '@/lib/machines-start';
+import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { MobileTabBar } from '@/components/shared/mobile-tab-bar';
 import { RepnotchLogo } from '@/components/shared/repnotch-logo';
 import styles from './tracker.module.css';
@@ -112,6 +113,7 @@ import styles from './tracker.module.css';
 interface Props {
   userId: string;
   snapshot: MachineSnapshot;
+  preferences?: MachinePlanPreferences;
 }
 
 type StorageIssue = {
@@ -153,7 +155,11 @@ function setupRecordFromPayload(payload: Record<string, unknown>): MachineSetupR
   };
 }
 
-export default function Tracker({ userId, snapshot }: Props) {
+export default function Tracker({
+  userId,
+  snapshot,
+  preferences = defaultMachinePreferences(),
+}: Props) {
   const t = useTranslations('machines');
   const s = useTranslations('machines.session');
   const router = useRouter();
@@ -647,7 +653,7 @@ export default function Tracker({ userId, snapshot }: Props) {
       return;
     }
     const now = Date.now();
-    const startDraft: MachineDraft = freshMachineDraft(snap, now);
+    const startDraft: MachineDraft = freshMachineDraft(snap, now, preferences);
     try {
       const result = await startOrResumeDraft(userId, getTabId(), startDraft, now);
       setRecord(result.record);
@@ -1429,6 +1435,8 @@ export default function Tracker({ userId, snapshot }: Props) {
           : '';
 
   const setCount = activeDraft?.sets.length ?? 0;
+  // A draft freezes its display unit at creation; old drafts default to lb.
+  const activeWeightUnit = activeDraft?.plan?.weightUnit ?? 'LB';
   const currentStation = activeDraft?.current ?? STATION_IDS[0]!;
   const currentVariant = activeDraft ? chosenVariant(activeDraft, currentStation) : 'standard';
   const currentMachineNumber = activeDraft
@@ -1675,6 +1683,7 @@ export default function Tracker({ userId, snapshot }: Props) {
                 draft={activeDraft}
                 headingRef={headingRef}
                 busy={finishing}
+                weightUnit={activeWeightUnit}
                 onUndo={() => void undoLast()}
                 onFinish={requestFinish}
               />
@@ -1702,11 +1711,13 @@ export default function Tracker({ userId, snapshot }: Props) {
                   setup={currentSetup}
                   previous={currentPrevious}
                   photoUrl={currentPhotoUrl}
+                  artUrl={`/repnotch/machines/${currentStation}-${currentVariant}.svg`}
                   entry={entry}
                   formError={formError}
                   logging={logging}
                   disabled={finishing || conflict}
                   canDefer={canDefer}
+                  weightUnit={activeWeightUnit}
                   headingRef={headingRef}
                   onEntryChange={onEntryChange}
                   onLog={() => void logSet()}
@@ -1737,6 +1748,8 @@ export default function Tracker({ userId, snapshot }: Props) {
               <WalkCard
                 todayMeters={todayMeters}
                 missingDistanceCount={missingWalkDistance}
+                goalEnabled={preferences.walkGoalEnabled}
+                goalMeters={preferences.walkGoalMeters}
                 disabled={accountChanged}
                 onAddWalk={addWalk}
                 onImported={() => {
@@ -1776,6 +1789,8 @@ export default function Tracker({ userId, snapshot }: Props) {
               <WalkCard
                 todayMeters={todayMeters}
                 missingDistanceCount={missingWalkDistance}
+                goalEnabled={preferences.walkGoalEnabled}
+                goalMeters={preferences.walkGoalMeters}
                 disabled={accountChanged}
                 onAddWalk={addWalk}
                 onImported={() => {
@@ -1784,7 +1799,11 @@ export default function Tracker({ userId, snapshot }: Props) {
                 }}
               />
             )}
-            <WeeklyMachineLoads weekSessions={snap.weekSessions} now={displayNow} />
+            <WeeklyMachineLoads
+              weekSessions={snap.weekSessions}
+              now={displayNow}
+              weightUnit={preferences.weightUnit}
+            />
           </div>
         )}
       </main>
@@ -1821,6 +1840,7 @@ export default function Tracker({ userId, snapshot }: Props) {
             onOpenChange={setRecordedOpen}
             draft={activeDraft}
             disabled={busy}
+            weightUnit={activeWeightUnit}
             onEditSet={editSet}
           />
           <MachineDetailsSheet
@@ -1832,6 +1852,7 @@ export default function Tracker({ userId, snapshot }: Props) {
             setup={currentSetup}
             photoUrl={currentPhotoUrl}
             hasSets={currentStationSets > 0}
+            weightUnit={activeWeightUnit}
             disabled={busy || stale}
             onSelectVariant={selectVariant}
             onSaveSetup={saveSetup}

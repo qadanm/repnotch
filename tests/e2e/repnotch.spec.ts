@@ -526,6 +526,213 @@ test.describe('ambiguous finish without a service worker', () => {
   });
 });
 
+test('preferences: Apply seeds a new draft snapshot; an active draft keeps its order, variant, machine and unit', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await signup(page);
+  await page.goto('/more');
+  await page.getByRole('link', { name: 'Training preferences' }).click();
+  await expect(page.getByRole('heading', { name: 'Training preferences', level: 1 })).toBeVisible();
+
+  // Weekdays Mon/Tue/Fri, 2 mile walk goal, kg display.
+  await page.getByRole('checkbox', { name: /Wed/ }).click();
+  await page.getByRole('checkbox', { name: /Thu/ }).click();
+  await page.getByLabel('Daily walk goal (miles)').fill('2');
+  await page.getByRole('radio', { name: 'Kilograms (kg)' }).check();
+
+  // Move Chest press to the front, choose the alternative variant and unit #2.
+  const chestRow = page.getByTestId('pref-station-chest-press');
+  await chestRow.getByRole('button', { name: /Move .* up/ }).click();
+  await chestRow.locator('select').selectOption('alternative');
+  await chestRow.locator('input[type="text"]').fill('2');
+  await page.getByRole('button', { name: 'Apply preferences' }).click();
+  await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Persisted across a fresh server render.
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /Thu/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Wed/ })).not.toBeChecked();
+  await expect(page.getByLabel('Daily walk goal (miles)')).toHaveValue('2');
+  await expect(page.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked();
+  await expect(page.locator('[data-testid="pref-station"]').first()).toHaveCount(0);
+  await expect(page.locator('[data-testid^="pref-station-"]').first()).toHaveAttribute(
+    'data-testid',
+    'pref-station-chest-press',
+  );
+
+  // Today's direct start uses the preferences snapshot.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Converging chest press');
+  await expect(
+    page.locator('img[src="/repnotch/machines/chest-press-alternative.svg"]'),
+  ).toBeVisible();
+  await expect(page.getByText(/Machine #2/).first()).toBeVisible();
+  const kgInput = page.getByLabel('Load (kg)', { exact: true });
+  await expect(kgInput).toBeVisible();
+  await kgInput.fill('25');
+  await page.getByLabel('Reps', { exact: true }).fill('12');
+  await page.getByLabel('Effort (optional)').selectOption('easy');
+  await page.getByRole('button', { name: /Log set 1 of 2/ }).click();
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
+  await skipRest(page);
+  await expect(page.getByText('Set 1 · 25 kg × 12')).toBeVisible();
+
+  // Change preferences while the draft is active: they must not rewrite it.
+  await page.getByRole('link', { name: 'Exit', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'Resume workout', exact: true })).toBeVisible();
+  await page.goto('/more/preferences');
+  await page.getByRole('radio', { name: 'Pounds (lb)' }).check();
+  await page
+    .locator('[data-testid="pref-station-chest-press"]')
+    .getByRole('button', { name: /Move .* down/ })
+    .click();
+  await page.getByRole('button', { name: 'Apply preferences' }).click();
+  await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
+    timeout: 15_000,
+  });
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Resume workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Converging chest press');
+  await expect(page.getByLabel('Load (kg)', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Machine #2/).first()).toBeVisible();
+  await expect(page.getByText('Set 1 · 25 kg × 12')).toBeVisible();
+  await finishEarly(page);
+
+  // New idle defaults follow the updated preferences: 2 mile walk goal, lb.
+  await expect(page.getByText('0.00 / 2 miles today')).toBeVisible();
+
+  // Server backup v20 stores the canonical kg load, machine identity and prefs.
+  const backup = (await (await page.request.get('/api/backup')).json()) as {
+    version: number;
+    machinePreferences: Record<string, unknown>;
+    exercises: Array<{ name: string; machineKey: string | null }>;
+    gyms: Array<{ equipment?: Array<{ machineKey: string | null }> }>;
+    sessions: Array<{
+      sets: Array<{ exerciseName: string | null; weight: number }>;
+    }>;
+  };
+  expect(backup.version).toBe(20);
+  expect(backup.machinePreferences).toMatchObject({
+    schemaVersion: 1,
+    trainingDays: [1, 4, 5],
+    walkGoalEnabled: true,
+    weightUnit: 'LB',
+    preferredVariants: { 'chest-press': 'alternative' },
+    preferredMachines: { 'chest-press:alternative': '2' },
+  });
+  expect((backup.machinePreferences.stationOrder as string[]).slice(0, 2)).toEqual([
+    'leg-press',
+    'chest-press',
+  ]);
+  expect(Math.round(Number(backup.machinePreferences.walkGoalMeters))).toBe(3219);
+  expect(
+    backup.exercises.some((exercise) => exercise.machineKey === 'chest-press:alternative'),
+  ).toBe(true);
+  expect(
+    backup.gyms
+      .flatMap((gym) => gym.equipment ?? [])
+      .some((item) => item.machineKey === 'chest-press:alternative:2'),
+  ).toBe(true);
+  const lift = backup.sessions.find((session) =>
+    session.sets.some((set) => set.exerciseName === 'Converging chest press'),
+  );
+  const set = lift?.sets.find((item) => item.exerciseName === 'Converging chest press');
+  // Canonical kilograms: 25 kg entered in the UI, stored as ~25 kg.
+  expect(set?.weight).toBeCloseTo(25, 1);
+});
+
+test('progress: exact-machine chart and table across local dates, edit/delete re-derive, walking by date', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  // Two past local dates (server real time is later; timestamps stay valid).
+  await page.clock.install({ time: new Date(2026, 11, 15, 10, 0, 0) });
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await logSet(page, 50, 10, false);
+  await skipRest(page);
+  await finishEarly(page);
+
+  await page.clock.setSystemTime(new Date(2026, 11, 17, 10, 0, 0));
+  await startWorkout(page);
+  await logSet(page, 55, 8, false);
+  await skipRest(page);
+  // Jump to Chest press through the Plan sheet; Leg press keeps its one set.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Go to Chest press, 0 \/ 2, To do/ })
+    .click();
+  await expect(page.locator('#station-heading')).toHaveText('Chest press');
+  await logSet(page, 40, 12, false);
+  await skipRest(page);
+  await finishEarly(page);
+
+  // A Thursday walk (walk-first under default Mon/Wed/Fri preferences).
+  const walk = page.locator('section', { has: page.getByRole('heading', { name: 'Daily walk' }) });
+  await walk.getByLabel('Date').fill('2026-12-17');
+  await walk.getByLabel('Miles').fill('1');
+  await walk.getByLabel('Minutes').fill('20');
+  await walk.getByRole('button', { name: 'Add walk' }).click();
+  await expect(page.getByText('1.00 / 1 mile today')).toBeVisible({ timeout: 15_000 });
+
+  await page.goto('/progress');
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Progress by machine' })).toBeVisible();
+  const selector = page.getByRole('combobox', { name: 'Machine', exact: true });
+  await expect(selector.locator('option')).toHaveText([
+    'Leg press · 2 sets',
+    'Chest press · 1 set',
+  ]);
+
+  // Exact-machine Leg press: two dates -> chart + exact table.
+  await expect(
+    page.getByRole('img', { name: /Recorded load on Leg press over time/ }),
+  ).toBeVisible();
+  const detail = page.getByTestId('machine-progress-detail');
+  await expect(detail).toHaveAttribute('data-machine-key', 'leg-press:standard:');
+  const legTable = detail.getByRole('table', { name: 'Recorded sets on Leg press' });
+  await expect(legTable.locator('tbody tr')).toHaveCount(2);
+  await expect(legTable).toContainText('50 lb');
+  await expect(legTable).toContainText('55 lb');
+
+  // Chest press is its own exact-machine history with only one date (no fake trend).
+  await selector.selectOption({ label: 'Chest press · 1 set' });
+  await expect(detail).toHaveAttribute('data-machine-key', 'chest-press:standard:');
+  await expect(
+    page.getByRole('img', { name: /Recorded load on Chest press over time/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('Log sets on at least two different dates to see a trend line.'),
+  ).toBeVisible();
+  const chestTable = detail.getByRole('table', { name: 'Recorded sets on Chest press' });
+  await expect(chestTable.locator('tbody tr')).toHaveCount(1);
+  await expect(chestTable).toContainText('40 lb');
+
+  // Time-range filter keeps the exact data and updates walking planned vs recorded.
+  await page.getByRole('button', { name: '4 weeks' }).click();
+  const walkingSummary = page.getByTestId('walking-progress-summary');
+  await expect(walkingSummary).toContainText('16 planned walk days');
+  await expect(walkingSummary).toContainText('1.00 mi walked');
+  await expect(walkingSummary).toContainText('1 recorded date(s)');
+  const walkTable = page.getByRole('table', { name: 'Walking by local date' });
+  const walkRow = walkTable
+    .locator('tbody tr')
+    .filter({ hasText: 'Walk goal' })
+    .filter({ hasText: '1.00 mi' })
+    .first();
+  await expect(walkRow).toContainText('Manual');
+  await page.getByRole('button', { name: 'All time' }).click();
+  await expect(walkingSummary).toContainText('across all recorded history');
+});
+
 test.describe('upgrade with a synthetic outage', () => {
   // No service worker in this flow so Playwright can intercept the walk POST
   // consistently in Chromium and WebKit; offline/PWA recovery itself is

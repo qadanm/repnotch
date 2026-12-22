@@ -892,6 +892,14 @@ test('walking: two half-mile walks total one mile and do not inflate strength to
   );
   await page.goto('/machines');
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible();
+  await page.goto('/progress');
+  const walkSummary = page.getByTestId('walking-progress-summary');
+  await expect(walkSummary).toContainText('48 planned walk days');
+  await expect(walkSummary).toContainText('1.00 mi walked');
+  const walkTable = page.getByRole('table', { name: 'Walking by local date' });
+  await expect(walkTable.locator('tbody tr').filter({ hasText: '1.00 mi' }).first()).toContainText(
+    'Manual',
+  );
 });
 
 test('measurements: optional body metrics live under History > Progress, not the machine tracker', async ({
@@ -1096,6 +1104,8 @@ test('phone: 320/390/430, landscape and tablet, dark/light themes, keyboard and 
   await logSet(page, 50, 10);
   await skipRest(page);
   await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
+  // Let the post-rest heading focus settle before resizing the viewport.
+  await page.waitForTimeout(120);
 
   const viewports = [
     { width: 320, height: 568 },

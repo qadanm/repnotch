@@ -65,6 +65,7 @@ model User {
   progressPhotos    ProgressPhoto[]
   gyms              Gym[]              @relation("GymOwner")
   mcpAccessTokens   McpAccessToken[]
+  machinePreference MachinePreference?
   mcpBackfillAudits McpHistoricalEquipmentBackfillAudit[]
   mcpWriteAudits    McpWriteAudit[]
   activeGymId      String?
@@ -775,4 +776,26 @@ model ReadinessCheckin {
   createdAt    DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+
+// Phase 3 machine training plan and display preferences, one row per account.
+// Defaults match the original 8-station circuit (Mon/Wed/Fri lifting, 1 mile
+// walk goal, lb display). Backups export this row (v20); pairing secrets never
+// belong here.
+model MachinePreference {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schemaVersion     Int      @default(1)
+  // Local weekdays: 0 Sunday ... 6 Saturday. Default Mon/Wed/Fri.
+  trainingDays      Int[]    @default([1, 3, 5])
+  walkGoalEnabled   Boolean  @default(true)
+  walkGoalMeters    Float    @default(1609.344)
+  weightUnit        String   @default("LB")
+  preferredVariants Json     @default("{}")
+  preferredMachines Json     @default("{}")
+  stationOrder      String[] @default(["leg-press", "chest-press", "lat-pulldown", "seated-row", "seated-leg-curl", "shoulder-press", "biceps-curl", "triceps-extension"])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }

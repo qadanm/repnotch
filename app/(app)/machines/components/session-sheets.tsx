@@ -9,7 +9,12 @@ import {
   type DraftSet,
   type MachineDraft,
 } from '@/lib/machines-state';
-import { formatEntryNumber } from '@/lib/machines-state';
+import {
+  displayWeightUnitLabel,
+  formatDisplayWeight,
+  parseDisplayWeightToLb,
+} from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import { variantName, type StationId } from '@/lib/machines';
 import {
   Dialog,
@@ -126,6 +131,7 @@ interface RecordedProps {
   onOpenChange: (open: boolean) => void;
   draft: MachineDraft;
   onEditSet?: (input: SetCorrectionInput) => Promise<SetCorrectionResult>;
+  weightUnit?: MachineWeightUnit;
   disabled?: boolean;
 }
 
@@ -141,13 +147,15 @@ function effortValue(effort: boolean | null): 'unknown' | 'easy' | 'hard' {
   return effort === true ? 'easy' : effort === false ? 'hard' : 'unknown';
 }
 
-function parseCorrection(lbText: string, repsText: string): { lb: number; reps: number } | null {
-  const lbTrim = lbText.trim();
+function parseCorrection(
+  lbText: string,
+  repsText: string,
+  unit: MachineWeightUnit,
+): { lb: number; reps: number } | null {
+  const lb = parseDisplayWeightToLb(lbText, unit);
   const repsTrim = repsText.trim();
-  if (!/^\d+(?:\.\d+)?$/.test(lbTrim) || !/^\d+$/.test(repsTrim)) return null;
-  const lb = Math.round(Number(lbTrim) * 100) / 100;
+  if (lb == null || !/^\d+$/.test(repsTrim)) return null;
   const reps = Number(repsTrim);
-  if (!Number.isFinite(lb) || lb <= 0 || lb > 1102) return null;
   if (!Number.isInteger(reps) || reps < 1 || reps > 100) return null;
   return { lb, reps };
 }
@@ -161,10 +169,11 @@ export function RecordedSetsSheet({
   onOpenChange,
   draft,
   onEditSet,
+  weightUnit = 'LB',
   disabled = false,
 }: RecordedProps) {
   const s = useTranslations('machines.session');
-  const w = useTranslations('machines.workout');
+  const unitLabel = displayWeightUnitLabel(weightUnit);
   const labels = {
     unknown: s('effortUnknown'),
     easy: s('effortEasy'),
@@ -213,7 +222,7 @@ export function RecordedSetsSheet({
 
   function beginEdit(set: DraftSet) {
     setEditingId(set.localId);
-    setEditLb(formatEntryNumber(set.lb));
+    setEditLb(formatDisplayWeight(set.lb, weightUnit));
     setEditReps(String(set.reps));
     setEditEffort(effortValue(displayEffort(set)));
     setEditError(null);
@@ -230,7 +239,7 @@ export function RecordedSetsSheet({
     e.preventDefault();
     if (!editingSet || !onEditSet || saving) return;
     setEditError(null);
-    const parsed = parseCorrection(editLb, editReps);
+    const parsed = parseCorrection(editLb, editReps, weightUnit);
     if (!parsed) {
       setEditError(s('editStale'));
       return;
@@ -302,8 +311,8 @@ export function RecordedSetsSheet({
               <DialogDescription>
                 {s('editSetFor', {
                   machine: editingName,
-                  lb: formatEntryNumber(editingSet.lb),
-                  unit: w('lbUnit'),
+                  lb: formatDisplayWeight(editingSet.lb, weightUnit),
+                  unit: unitLabel,
                   reps: editingSet.reps,
                 })}
               </DialogDescription>
@@ -312,7 +321,7 @@ export function RecordedSetsSheet({
               <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {s('loadLabel', { unit: w('lbUnit') })}
+                    {s('loadLabel', { unit: unitLabel })}
                   </span>
                   <input
                     name="editLb"
@@ -431,7 +440,7 @@ export function RecordedSetsSheet({
                           {s('setNumber', { number })} · {name}
                         </p>
                         <p className="font-display text-lg font-bold tracking-tight">
-                          {formatEntryNumber(set.lb)} {w('lbUnit')} × {set.reps}
+                          {formatDisplayWeight(set.lb, weightUnit)} {unitLabel} × {set.reps}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {s('effortLabel')}: {effortLabel(set, labels)}

@@ -45,4 +45,9 @@ export const machines = {
     ...en.sync,
     actionRequired: '{count, plural, other {# 项需要处理}}',
   },
+  machineProgress: {
+    ...en.machineProgress,
+    option: '{name} · {sets, plural, other {# 组}}',
+    totalSets: '{count, plural, other {已记录 # 组}}',
+  },
 };

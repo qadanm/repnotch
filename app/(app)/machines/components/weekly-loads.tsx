@@ -2,12 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { localDay, stationIndex, variantName, week, type WeekSessionData } from '@/lib/machines';
-import { formatEntryNumber } from '@/lib/machines-state';
+import { displayWeightUnitLabel, formatDisplayWeight } from '@/lib/machines-units';
+import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import styles from '../tracker.module.css';
 
 interface Props {
   weekSessions: readonly WeekSessionData[];
   now: Date;
+  weightUnit?: MachineWeightUnit;
 }
 
 interface MachineRow {
@@ -21,8 +23,9 @@ interface MachineRow {
 // Accessible weekly table of actual loads logged per physical machine. The
 // dates come from the same local Monday-Sunday week as the lifting and walking
 // totals, so a delayed upload still lands on the day it happened.
-export function WeeklyMachineLoads({ weekSessions, now }: Props) {
+export function WeeklyMachineLoads({ weekSessions, now, weightUnit = 'LB' }: Props) {
   const t = useTranslations('machines.workout');
+  const unitLabel = displayWeightUnitLabel(weightUnit);
   const days = new Set(week(now));
   const rows = new Map<string, MachineRow>();
 
@@ -42,7 +45,7 @@ export function WeeklyMachineLoads({ weekSessions, now }: Props) {
           loads: [],
         } satisfies MachineRow);
       row.sets += 1;
-      row.loads.push(`${formatEntryNumber(set.lb)} ${t('lbUnit')} × ${set.reps}`);
+      row.loads.push(`${formatDisplayWeight(set.lb, weightUnit)} ${unitLabel} × ${set.reps}`);
       rows.set(key, row);
     }
   }

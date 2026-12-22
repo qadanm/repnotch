@@ -80,6 +80,16 @@ export default async function MorePage() {
           <h2 id="more-preferences-heading" className="rn-label">
             {t('morePreferences')}
           </h2>
+          <Link
+            href="/more/preferences"
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-base font-semibold hover:bg-secondary/60"
+          >
+            <ClipboardList className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              {(await getTranslations('machines.preferences'))('openFromMore')}
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+          </Link>
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
             <ThemeToggle />
             <LanguageSelector />

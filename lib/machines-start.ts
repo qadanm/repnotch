@@ -14,6 +14,7 @@ import {
 import { newOperationId, startOrResumeDraft, hasSecureCrypto } from '@/lib/machines-store';
 import { STATION_IDS, type MachineSnapshot } from '@/lib/machines';
 import type { MachineDraftRecord } from '@/lib/indexeddb';
+import { newDraftWithPlan, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { isSignedInAccount } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
 
@@ -37,8 +38,11 @@ export function machineDraftPrefill(
 export function freshMachineDraft(
   snapshot: Pick<MachineSnapshot, 'setups' | 'previous'>,
   now: number,
+  preferences?: MachinePlanPreferences,
 ): MachineDraft {
-  const base = newDraft(newOperationId(), now);
+  const base = preferences
+    ? newDraftWithPlan(newOperationId(), now, preferences)
+    : newDraft(newOperationId(), now);
   const first = STATION_IDS[0]!;
   const entry = machineDraftPrefill(base, first, snapshot);
   return { ...base, entry, entryStation: first };
@@ -47,6 +51,7 @@ export function freshMachineDraft(
 export async function startOrResumeMachineWorkout(
   userId: string,
   snapshot: Pick<MachineSnapshot, 'setups' | 'previous'>,
+  preferences?: MachinePlanPreferences,
   now: number = Date.now(),
 ): Promise<StartMachineResult> {
   if (typeof window === 'undefined') return { ok: false, reason: 'storage' };
@@ -56,7 +61,7 @@ export async function startOrResumeMachineWorkout(
     const result = await startOrResumeDraft(
       userId,
       getMachineTabId(),
-      freshMachineDraft(snapshot, now),
+      freshMachineDraft(snapshot, now, preferences),
       now,
     );
     return { ok: true, record: result.record, created: result.created };

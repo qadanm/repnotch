@@ -23,6 +23,7 @@ import {
   todayAction,
 } from '@/lib/machines-read-model.mjs';
 import { TodayWeek } from '@/components/shared/today-week';
+import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 
 const DAY_KEYS = [
   'sunday',
@@ -37,9 +38,7 @@ const DAY_KEYS = [
 interface Props {
   userId: string;
   snapshot: MachineSnapshot;
-  trainingDays?: readonly number[];
-  walkEnabled?: boolean;
-  walkGoalMeters?: number;
+  preferences?: MachinePlanPreferences;
 }
 
 type LocalQuery =
@@ -55,13 +54,11 @@ type LocalQuery =
 // → planned lift → walk-first → overview. Starting is the only path that creates
 // a draft, and it creates it explicitly through the same guarded store call as
 // the tracker.
-export function TodayDashboard({
-  userId,
-  snapshot,
-  trainingDays = [1, 3, 5],
-  walkEnabled = true,
-  walkGoalMeters = 1609.344,
-}: Props) {
+export function TodayDashboard({ userId, snapshot, preferences }: Props) {
+  const prefs = preferences ?? defaultMachinePreferences();
+  const trainingDays = prefs.trainingDays;
+  const walkEnabled = prefs.walkGoalEnabled;
+  const walkGoalMeters = prefs.walkGoalMeters;
   const t = useTranslations('machines.today');
   const headerT = useTranslations('machines.header');
   const draftT = useTranslations('machines.draft');
@@ -155,7 +152,7 @@ export function TodayDashboard({
     if (starting) return;
     setStarting(true);
     setStartError(null);
-    const result = await startOrResumeMachineWorkout(userId, snapshot);
+    const result = await startOrResumeMachineWorkout(userId, snapshot, prefs);
     if (!result.ok) {
       setStarting(false);
       setStartError(
@@ -168,7 +165,7 @@ export function TodayDashboard({
       return;
     }
     router.push('/machines');
-  }, [starting, userId, snapshot, draftT, t, router]);
+  }, [starting, userId, snapshot, prefs, draftT, t, router]);
 
   const primaryButton =
     'inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-60';
@@ -418,6 +415,7 @@ export function TodayDashboard({
               now={now}
               trainingDays={trainingDays}
               walkEnabled={walkEnabled}
+              walkGoalMeters={walkGoalMeters}
             />
             <p className="mt-2 text-xs text-muted-foreground">
               {t('walkTitle')}:{' '}
