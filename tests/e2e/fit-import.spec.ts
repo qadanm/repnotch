@@ -86,8 +86,17 @@ test('a lifter can import multiple FIT activities at once', async ({ page }) => 
   ).toBeVisible();
   await expect(page.getByText('Cycling')).toBeVisible();
 
-  // The records run (April 10) shows a heart-rate-over-time chart (#254).
-  await page.goto('/history?month=2026-04&day=2026-04-10');
+  // The records run starts at 2026-04-10T06:00:00Z, which is still April 9 in
+  // America/Los_Angeles (PDT). History groups by the browser's local calendar
+  // day, so compute that local date rather than assuming the UTC day.
+  const runLocal = await page.evaluate(() => {
+    const date = new Date('2026-04-10T06:00:00.000Z');
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const month = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+    const day = `${month}-${pad(date.getDate())}`;
+    return { month, day };
+  });
+  await page.goto(`/history?month=${runLocal.month}&day=${runLocal.day}`);
   await page.getByRole('link', { name: /Running/ }).click();
   await expect(page.getByRole('heading', { name: 'Running' })).toBeVisible();
   await expect(page.getByTestId('activity-track-chart')).toBeVisible();
