@@ -8,17 +8,24 @@
 
 /* Begin PBXBuildFile section */
 		04A355F219A5405C2CD618A5 /* ContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */; };
+		0D90DC3CCB9E73F45DB8B83B /* WatchMirrorReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5B8D2DDAF4EFF77C87AA33 /* WatchMirrorReceiver.swift */; };
 		1516156BB9D80E4FEADFADAA /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D009ED12A2E8D478D72B24 /* ConnectionView.swift */; };
+		1F9B061F6BA2F18930E49C96 /* WatchMirrorContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861B26CD749DE03B4996E358 /* WatchMirrorContract.swift */; };
 		372B5DB49355439B8A5CB5B9 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3421ED43B0CE6AD02B063F /* LocalStore.swift */; };
 		4493A5A8BF43CDB4E89B09F3 /* HealthEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C548A22FC0CF1D4473AF11 /* HealthEvent.swift */; };
+		46627FEA9423F81321A41500 /* WatchMirrorContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861B26CD749DE03B4996E358 /* WatchMirrorContract.swift */; };
 		50A55D95B40D035EEE5F509C /* CompanionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8748B5D1B770097686221F07 /* CompanionModel.swift */; };
+		54C7A4A9BBB12AE8FE197902 /* RepnotchWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97368AFCC2C9125C3304C3E8 /* RepnotchWatchApp.swift */; };
+		56DD04BB046842644B679203 /* WatchMirrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F792372F246B1596766C3E2F /* WatchMirrorView.swift */; };
 		59A626A80D4D18BC639C31F4 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F086488A225355D09BCDEE /* HealthKitService.swift */; };
 		5CCCBD922A9AB304578E08B7 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59297EDB515B105973A5038 /* KeychainStore.swift */; };
 		76DB051B4DFBA776801BE03B /* events.fixture.json in Resources */ = {isa = PBXBuildFile; fileRef = 18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */; };
 		A463E1D88D0324CBAB687443 /* HealthImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE71EFF07C40E19426FA43BF /* HealthImportView.swift */; };
 		C0A93DFF213A54CFDE1CB133 /* RepnotchCompanionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */; };
+		C340F59F9D3F6ACDC12FC5EF /* LiveSimulatorServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A92F9FCEBC9D4B72735EC73 /* LiveSimulatorServerTests.swift */; };
 		D6219E0315F7731F9AC7F926 /* MoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C78948EC3164D82213D1BA /* MoreView.swift */; };
 		EA5E16179C6236FAEB3FC514 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF32BD429A83AA9A2A889C4E /* Pairing.swift */; };
+		F6B027FEF780F067AC32D874 /* WatchMirrorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F19A37BF889D58D9114171C /* WatchMirrorBridge.swift */; };
 		FC1C2F615A641A097D81173F /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */; };
 /* End PBXBuildFile section */
 
@@ -37,25 +44,43 @@
 		03C78948EC3164D82213D1BA /* MoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreView.swift; sourceTree = "<group>"; };
 		06D009ED12A2E8D478D72B24 /* ConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
 		18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = events.fixture.json; sourceTree = "<group>"; };
+		4C5B8D2DDAF4EFF77C87AA33 /* WatchMirrorReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMirrorReceiver.swift; sourceTree = "<group>"; };
 		55F086488A225355D09BCDEE /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
 		5C3421ED43B0CE6AD02B063F /* LocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
+		5F19A37BF889D58D9114171C /* WatchMirrorBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMirrorBridge.swift; sourceTree = "<group>"; };
+		7A92F9FCEBC9D4B72735EC73 /* LiveSimulatorServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSimulatorServerTests.swift; sourceTree = "<group>"; };
+		861B26CD749DE03B4996E358 /* WatchMirrorContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMirrorContract.swift; sourceTree = "<group>"; };
 		8748B5D1B770097686221F07 /* CompanionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionModel.swift; sourceTree = "<group>"; };
 		8CFDC579EE5DB33E49E07AB0 /* RepnotchCompanion.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RepnotchCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		97368AFCC2C9125C3304C3E8 /* RepnotchWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepnotchWatchApp.swift; sourceTree = "<group>"; };
 		A4C548A22FC0CF1D4473AF11 /* HealthEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthEvent.swift; sourceTree = "<group>"; };
 		A59297EDB515B105973A5038 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepnotchCompanionApp.swift; sourceTree = "<group>"; };
 		DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 		DE71EFF07C40E19426FA43BF /* HealthImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthImportView.swift; sourceTree = "<group>"; };
 		F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContractTests.swift; sourceTree = "<group>"; };
+		F624D99F1A135B65DEDA7DA8 /* RepnotchWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RepnotchWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F792372F246B1596766C3E2F /* WatchMirrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMirrorView.swift; sourceTree = "<group>"; };
 		FF32BD429A83AA9A2A889C4E /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		2FCABB01FC72BD253E7A3D1A /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				63680816394A39B87602B012 /* Shared */,
+			);
+			name = ios;
+			path = ..;
+			sourceTree = "<group>";
+		};
 		4A11BDAC2213BBBF359DEE73 = {
 			isa = PBXGroup;
 			children = (
+				2FCABB01FC72BD253E7A3D1A /* ios */,
 				A7F86981C08A1AA5C9916B3B /* Sources */,
 				5A704D605A77557FEEC4870F /* Tests */,
+				A4C21CD301406C05FD66ED5C /* WatchSources */,
 				55E6A6D84FCC4BA1BC35D601 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -65,6 +90,7 @@
 			children = (
 				8CFDC579EE5DB33E49E07AB0 /* RepnotchCompanion.app */,
 				01CC7C5943D45DAD3E3F99EA /* RepnotchCompanionTests.xctest */,
+				F624D99F1A135B65DEDA7DA8 /* RepnotchWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,8 +100,27 @@
 			children = (
 				F5FF0FD9F949EB7DBC46C96D /* ContractTests.swift */,
 				18EBF7F55C39AB23A3EDDF42 /* events.fixture.json */,
+				7A92F9FCEBC9D4B72735EC73 /* LiveSimulatorServerTests.swift */,
 			);
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		63680816394A39B87602B012 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				861B26CD749DE03B4996E358 /* WatchMirrorContract.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A4C21CD301406C05FD66ED5C /* WatchSources */ = {
+			isa = PBXGroup;
+			children = (
+				97368AFCC2C9125C3304C3E8 /* RepnotchWatchApp.swift */,
+				4C5B8D2DDAF4EFF77C87AA33 /* WatchMirrorReceiver.swift */,
+				F792372F246B1596766C3E2F /* WatchMirrorView.swift */,
+			);
+			path = WatchSources;
 			sourceTree = "<group>";
 		};
 		A7F86981C08A1AA5C9916B3B /* Sources */ = {
@@ -92,6 +137,7 @@
 				FF32BD429A83AA9A2A889C4E /* Pairing.swift */,
 				DA1D64A54A28C606DCF367D2 /* QRScannerView.swift */,
 				D873772F652E239E9C2866A4 /* RepnotchCompanionApp.swift */,
+				5F19A37BF889D58D9114171C /* WatchMirrorBridge.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -117,6 +163,23 @@
 			productName = RepnotchCompanionTests;
 			productReference = 01CC7C5943D45DAD3E3F99EA /* RepnotchCompanionTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3577E5BBBA2C59774A1660FD /* RepnotchWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D5D7AAA870607DF80B9E4780 /* Build configuration list for PBXNativeTarget "RepnotchWatch" */;
+			buildPhases = (
+				923E8B4C357042519A238CD8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RepnotchWatch;
+			packageProductDependencies = (
+			);
+			productName = RepnotchWatch;
+			productReference = F624D99F1A135B65DEDA7DA8 /* RepnotchWatch.app */;
+			productType = "com.apple.product-type.application";
 		};
 		9AADBFE3DCBFD3C6FC097438 /* RepnotchCompanion */ = {
 			isa = PBXNativeTarget;
@@ -166,6 +229,7 @@
 			targets = (
 				9AADBFE3DCBFD3C6FC097438 /* RepnotchCompanion */,
 				21616930E4323E6AA0FB6244 /* RepnotchCompanionTests */,
+				3577E5BBBA2C59774A1660FD /* RepnotchWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -182,6 +246,17 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		923E8B4C357042519A238CD8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				54C7A4A9BBB12AE8FE197902 /* RepnotchWatchApp.swift in Sources */,
+				1F9B061F6BA2F18930E49C96 /* WatchMirrorContract.swift in Sources */,
+				0D90DC3CCB9E73F45DB8B83B /* WatchMirrorReceiver.swift in Sources */,
+				56DD04BB046842644B679203 /* WatchMirrorView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AEE9A4EBF06EC684DE9980B0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -197,6 +272,8 @@
 				EA5E16179C6236FAEB3FC514 /* Pairing.swift in Sources */,
 				FC1C2F615A641A097D81173F /* QRScannerView.swift in Sources */,
 				C0A93DFF213A54CFDE1CB133 /* RepnotchCompanionApp.swift in Sources */,
+				F6B027FEF780F067AC32D874 /* WatchMirrorBridge.swift in Sources */,
+				46627FEA9423F81321A41500 /* WatchMirrorContract.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -205,6 +282,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				04A355F219A5405C2CD618A5 /* ContractTests.swift in Sources */,
+				C340F59F9D3F6ACDC12FC5EF /* LiveSimulatorServerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -274,6 +352,36 @@
 			};
 			name = Release;
 		};
+		76219A35B902A98FA957E47C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WatchResources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		E2FC8C1320AE4C463BD421B1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WatchResources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.repnotch.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		E5890E7BE13504DCAEEDFE11 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -330,7 +438,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -407,7 +514,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -431,6 +537,15 @@
 			buildConfigurations = (
 				F1B4C22B114C06ECDEAC2A1F /* Debug */,
 				52FB6DF3FFC7A4A0570E8154 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D5D7AAA870607DF80B9E4780 /* Build configuration list for PBXNativeTarget "RepnotchWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				76219A35B902A98FA957E47C /* Debug */,
+				E2FC8C1320AE4C463BD421B1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

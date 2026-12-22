@@ -1,26 +1,37 @@
-// Read-only HealthKit boundary for the optional companion.
+// Read-only HealthKit boundary for the optional companion (protocol v2).
 // - Requests only walking workouts and, when explicitly enabled, body mass.
 // - Never requests write access, heart rate, location or unrelated metadata.
-// - Uses HKAnchoredObjectQuery bounded by a user-selected date window and keeps
-//   the returned anchor only with the confirmed queue commit.
-// - HealthKit does not reveal read authorization as granted/denied, so zero
-//   samples are reported as "No readable samples yet; check Health permissions".
+// - Uses finite anchored pages (never HKObjectQueryNoLimit). Incremental sync
+//   uses a fixed-start predicate + stored anchors; a wider historical range is
+//   a bounded backfill with a frozen [start, end] window and no reused anchor.
+// - Pagination callbacks let the app persist a resumable preview + page anchor
+//   atomically after every page, so an interrupted scan never silently skips
+//   unconfirmed samples.
 import Foundation
 import HealthKit
 
 enum HealthKitServiceError: LocalizedError {
     case unavailable
     case queryFailed(String)
+    case tooManySamples
 
     var errorDescription: String? {
         switch self {
         case .unavailable: return "Apple Health is not available on this device."
         case .queryFailed(let message): return "Health query failed: \(message)"
+        case .tooManySamples:
+            return "That range contains too many samples for one preview. Choose a shorter range."
         }
     }
 }
 
-struct HealthScanPreview: Equatable {
+struct AnchoredPage {
+    let samples: [HKSample]
+    let deleted: [HKDeletedObject]
+    let anchor: HKQueryAnchor?
+}
+
+struct HealthScanOutcome {
     var events: [HealthEvent]
     var workoutAnchor: Data?
     var bodyMassAnchor: Data?
@@ -31,22 +42,25 @@ struct HealthScanPreview: Equatable {
     var totalReadableSamples: Int
 }
 
-private struct AnchoredQueryResult {
-    let samples: [HKSample]
-    let deleted: [HKDeletedObject]
-    let anchor: HKQueryAnchor?
+struct HealthScanCallbacks {
+    /// Called after each bounded page with the accumulated events and the
+    /// latest per-type anchors. The app must persist this before returning.
+    let onPage: @Sendable (HealthScanOutcome) async throws -> Void
 }
 
 enum HealthKitService {
     private static let store = HKHealthStore()
+    static let queryVersion = 2
+    static let pageLimit = 100
+    static let maxPreviewEvents = 1000
 
     static var isAvailable: Bool {
         HKHealthStore.isHealthDataAvailable()
     }
 
     /// Requests read-only access to walking workouts and (only when opted in)
-    /// body mass. Returns whether the authorization UI completed; it never
-    /// claims to know the user's read choice.
+    /// body mass. Returns whether the authorization UI completed; HealthKit
+    /// deliberately does not reveal whether read access was granted.
     static func requestReadAccess(includeBodyMass: Bool) async throws -> Bool {
         guard isAvailable else { throw HealthKitServiceError.unavailable }
         var types: Set<HKObjectType> = [HKObjectType.workoutType()]
@@ -64,36 +78,43 @@ enum HealthKitService {
         }
     }
 
-    private static func anchor(from data: Data?) -> HKQueryAnchor? {
+    static func decodeAnchor(_ data: Data?) -> HKQueryAnchor? {
         guard let data else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     }
 
-    private static func archived(_ anchor: HKQueryAnchor?) -> Data? {
+    static func encodeAnchor(_ anchor: HKQueryAnchor?) -> Data? {
         guard let anchor else { return nil }
-        return try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true)
+        return try? NSKeyedArchiver.archivedData(
+            withRootObject: anchor,
+            requiringSecureCoding: true
+        )
     }
 
-    private static func anchored(
+    /// One finite anchored page. `limit` is always a positive number.
+    private static func queryPage(
         type: HKSampleType,
         predicate: NSPredicate,
-        anchor: HKQueryAnchor?
-    ) async throws -> AnchoredQueryResult {
+        anchor: HKQueryAnchor?,
+        limit: Int
+    ) async throws -> AnchoredPage {
         try await withCheckedThrowingContinuation { continuation in
             var resumed = false
             let query = HKAnchoredObjectQuery(
                 type: type,
                 predicate: predicate,
                 anchor: anchor,
-                limit: HKObjectQueryNoLimit
+                limit: limit
             ) { _, samples, deleted, newAnchor, error in
                 guard !resumed else { return }
                 resumed = true
                 if let error {
-                    continuation.resume(throwing: HealthKitServiceError.queryFailed(error.localizedDescription))
+                    continuation.resume(
+                        throwing: HealthKitServiceError.queryFailed(error.localizedDescription)
+                    )
                 } else {
                     continuation.resume(
-                        returning: AnchoredQueryResult(
+                        returning: AnchoredPage(
                             samples: samples ?? [],
                             deleted: deleted ?? [],
                             anchor: newAnchor
@@ -105,125 +126,266 @@ enum HealthKitService {
         }
     }
 
-    /// Scans the recent window using anchored queries. Nothing is sent or
-    /// persisted here; the caller shows a preview and commits only on confirm.
-    static func scan(
-        days: Int,
-        previousWorkoutAnchor: Data?,
-        previousBodyMassAnchor: Data?,
-        includeBodyMass: Bool,
+    private static func eventsFromWorkoutPage(
+        _ page: AnchoredPage,
+        accountBinding: String,
         sourceId: UUID,
-        now: Date = Date()
-    ) async throws -> HealthScanPreview {
-        guard isAvailable else { throw HealthKitServiceError.unavailable }
-        let windowStart = now.addingTimeInterval(-Double(max(1, days)) * 86_400)
-        func windowPredicate(_ extra: NSPredicate) -> NSPredicate {
-            let dates = HKQuery.predicateForSamples(withStart: windowStart, end: now, options: .strictStartDate)
-            return NSCompoundPredicate(andPredicateWithSubpredicates: [extra, dates])
-        }
-
-        let workoutType = HKObjectType.workoutType()
-        let workoutResult = try await anchored(
-            type: workoutType,
-            predicate: windowPredicate(HKQuery.predicateForWorkouts(with: .walking)),
-            anchor: anchor(from: previousWorkoutAnchor)
-        )
-
+        now: Date
+    ) -> [HealthEvent] {
         var events: [HealthEvent] = []
-        var walkCount = 0
-        var missingDistanceCount = 0
-        var deletionCount = 0
-        var readableSamples = 0
-
-        for sample in workoutResult.samples {
-            guard let workout = sample as? HKWorkout, workout.workoutActivityType == .walking else { continue }
-            readableSamples += 1
+        for sample in page.samples {
+            guard let workout = sample as? HKWorkout,
+                  workout.workoutActivityType == .walking
+            else { continue }
             let distance = workout.totalDistance?.doubleValue(for: .meter())
-            let operationId = HealthEvent.deterministicOperationId(
-                kind: "walk",
+            if let event = try? HealthEvent.walkingV2(
+                accountBinding: accountBinding,
                 sourceId: sourceId,
-                value: workout.uuid.uuidString
-            )
-            if let event = try? HealthEvent.walking(
-                operationId: operationId,
-                sourceId: sourceId,
+                healthKitUUID: workout.uuid,
                 start: workout.startDate,
                 end: workout.endDate,
                 distanceM: distance
             ) {
                 events.append(event)
-                walkCount += 1
-                if distance == nil { missingDistanceCount += 1 }
             }
         }
-        for deleted in workoutResult.deleted {
-            deletionCount += 1
+        for deleted in page.deleted {
             events.append(
-                HealthEvent.deleteWalk(
-                    operationId: HealthEvent.deterministicOperationId(
-                        kind: "delete-walk",
-                        sourceId: sourceId,
-                        value: deleted.uuid.uuidString
-                    ),
+                HealthEvent.deleteWalkV2(
+                    accountBinding: accountBinding,
                     sourceId: sourceId,
-                    at: now
+                    healthKitUUID: deleted.uuid,
+                    observedAt: now
                 )
             )
+        }
+        return events
+    }
+
+    private static func eventsFromBodyMassPage(
+        _ page: AnchoredPage,
+        accountBinding: String,
+        sourceId: UUID,
+        now: Date
+    ) -> [HealthEvent] {
+        var events: [HealthEvent] = []
+        for sample in page.samples {
+            guard let quantity = sample as? HKQuantitySample else { continue }
+            let kg = quantity.quantity.doubleValue(for: .gramUnit(with: .kilo))
+            if let event = try? HealthEvent.bodyMassV2(
+                accountBinding: accountBinding,
+                sourceId: sourceId,
+                healthKitUUID: quantity.uuid,
+                at: quantity.startDate,
+                kg: kg
+            ) {
+                events.append(event)
+            }
+        }
+        for deleted in page.deleted {
+            events.append(
+                HealthEvent.deleteBodyMassV2(
+                    accountBinding: accountBinding,
+                    sourceId: sourceId,
+                    healthKitUUID: deleted.uuid,
+                    observedAt: now
+                )
+            )
+        }
+        return events
+    }
+
+    private static func summarize(_ events: [HealthEvent]) -> HealthScanOutcome {
+        HealthScanOutcome(
+            events: events,
+            workoutAnchor: nil,
+            bodyMassAnchor: nil,
+            walkCount: events.filter { $0.kind == .walk }.count,
+            missingDistanceCount: events.filter { $0.kind == .walk && $0.payload.distanceM == nil }
+                .count,
+            bodyMassCount: events.filter { $0.kind == .bodyMass }.count,
+            deletionCount: events.filter {
+                $0.kind == .deleteWalk || $0.kind == .deleteBodyMass
+            }.count,
+            totalReadableSamples: events.filter {
+                $0.kind == .walk || $0.kind == .bodyMass
+            }.count
+        )
+    }
+
+    private static func dedupAppend(_ base: [HealthEvent], _ addition: [HealthEvent]) -> [HealthEvent] {
+        var known = Set(base.map { "\($0.kind.rawValue)|\($0.operationId.uuidString.lowercased())" })
+        var result = base
+        for event in addition {
+            let key = "\(event.kind.rawValue)|\(event.operationId.uuidString.lowercased())"
+            if !known.contains(key) {
+                known.insert(key)
+                result.append(event)
+            }
+        }
+        return result
+    }
+
+    /// Incremental sync with a fixed-start predicate and existing anchors.
+    /// Each query is paged with a finite limit; the callback receives the
+    /// latest preview snapshot after every page.
+    static func incrementalScan(
+        accountBinding: String,
+        sourceId: UUID,
+        fixedStart: Date,
+        workoutAnchor: Data?,
+        bodyMassAnchor: Data?,
+        includeBodyMass: Bool,
+        initialEvents: [HealthEvent] = [],
+        now: Date = Date(),
+        callbacks: HealthScanCallbacks
+    ) async throws -> HealthScanOutcome {
+        guard isAvailable else { throw HealthKitServiceError.unavailable }
+        let datePredicate = HKQuery.predicateForSamples(
+            withStart: fixedStart,
+            end: nil,
+            options: .strictStartDate
+        )
+        let workoutPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(with: .walking),
+            datePredicate,
+        ])
+        var events = initialEvents
+        var currentWorkoutAnchor = decodeAnchor(workoutAnchor)
+
+        while true {
+            let page = try await queryPage(
+                type: HKObjectType.workoutType(),
+                predicate: workoutPredicate,
+                anchor: currentWorkoutAnchor,
+                limit: pageLimit
+            )
+            let pageEvents = eventsFromWorkoutPage(
+                page,
+                accountBinding: accountBinding,
+                sourceId: sourceId,
+                now: now
+            )
+            events = dedupAppend(events, pageEvents)
+            if events.count > maxPreviewEvents { throw HealthKitServiceError.tooManySamples }
+            currentWorkoutAnchor = page.anchor
+            var outcome = summarize(events)
+            outcome.workoutAnchor = encodeAnchor(currentWorkoutAnchor)
+            try await callbacks.onPage(outcome)
+            let advanced = page.samples.count >= pageLimit || page.deleted.count >= pageLimit
+            if !advanced || page.anchor == nil { break }
         }
 
-        var bodyMassAnchorData: Data?
-        var bodyMassCount = 0
+        var currentBodyMassAnchor = decodeAnchor(bodyMassAnchor)
+        var massAnchorData = bodyMassAnchor
         if includeBodyMass, let massType = HKObjectType.quantityType(forIdentifier: .bodyMass) {
-            let massResult = try await anchored(
-                type: massType,
-                predicate: HKQuery.predicateForSamples(withStart: windowStart, end: now, options: .strictStartDate),
-                anchor: anchor(from: previousBodyMassAnchor)
-            )
-            for sample in massResult.samples {
-                guard let quantity = sample as? HKQuantitySample else { continue }
-                readableSamples += 1
-                let kg = quantity.quantity.doubleValue(for: .gramUnit(with: .kilo))
-                let operationId = HealthEvent.deterministicOperationId(
-                    kind: "body-mass",
-                    sourceId: sourceId,
-                    value: quantity.uuid.uuidString
+            while true {
+                let page = try await queryPage(
+                    type: massType,
+                    predicate: datePredicate,
+                    anchor: currentBodyMassAnchor,
+                    limit: pageLimit
                 )
-                if let event = try? HealthEvent.bodyMass(
-                    operationId: operationId,
+                let pageEvents = eventsFromBodyMassPage(
+                    page,
+                    accountBinding: accountBinding,
                     sourceId: sourceId,
-                    at: quantity.startDate,
-                    kg: kg
-                ) {
-                    events.append(event)
-                    bodyMassCount += 1
-                }
+                    now: now
+                )
+                events = dedupAppend(events, pageEvents)
+                if events.count > maxPreviewEvents { throw HealthKitServiceError.tooManySamples }
+                currentBodyMassAnchor = page.anchor
+                massAnchorData = encodeAnchor(currentBodyMassAnchor)
+                var outcome = summarize(events)
+                outcome.workoutAnchor = encodeAnchor(currentWorkoutAnchor)
+                outcome.bodyMassAnchor = massAnchorData
+                try await callbacks.onPage(outcome)
+                let advanced = page.samples.count >= pageLimit || page.deleted.count >= pageLimit
+                if !advanced || page.anchor == nil { break }
             }
-            for deleted in massResult.deleted {
-                deletionCount += 1
-                events.append(
-                    HealthEvent.deleteBodyMass(
-                        operationId: HealthEvent.deterministicOperationId(
-                            kind: "delete-body-mass",
-                            sourceId: sourceId,
-                            value: deleted.uuid.uuidString
-                        ),
+        }
+        var final = summarize(events)
+        final.workoutAnchor = encodeAnchor(currentWorkoutAnchor)
+        final.bodyMassAnchor = includeBodyMass ? massAnchorData : bodyMassAnchor
+        return final
+    }
+
+    /// Frozen-window historical backfill with no reused anchor. Pages with a
+    /// finite limit inside a fixed predicate; all samples are deduped by stable
+    /// operation/sample identity. Confirmation never advances incremental
+    /// anchors; overlapping incremental results are server-deduped.
+    static func backfillScan(
+        accountBinding: String,
+        sourceId: UUID,
+        windowStart: Date,
+        windowEnd: Date,
+        includeBodyMass: Bool,
+        initialEvents: [HealthEvent] = [],
+        now: Date = Date(),
+        callbacks: HealthScanCallbacks
+    ) async throws -> HealthScanOutcome {
+        guard isAvailable else { throw HealthKitServiceError.unavailable }
+        guard windowEnd > windowStart else { throw HealthKitServiceError.queryFailed("Invalid range") }
+        let rangePredicate = HKQuery.predicateForSamples(
+            withStart: windowStart,
+            end: windowEnd,
+            options: .strictStartDate
+        )
+        let workoutPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(with: .walking),
+            rangePredicate,
+        ])
+        var events = initialEvents
+        var workoutPageAnchor: HKQueryAnchor?
+        while true {
+            let page = try await queryPage(
+                type: HKObjectType.workoutType(),
+                predicate: workoutPredicate,
+                anchor: workoutPageAnchor,
+                limit: pageLimit
+            )
+            events = dedupAppend(
+                events,
+                eventsFromWorkoutPage(
+                    page,
+                    accountBinding: accountBinding,
+                    sourceId: sourceId,
+                    now: now
+                )
+            )
+            if events.count > maxPreviewEvents { throw HealthKitServiceError.tooManySamples }
+            workoutPageAnchor = page.anchor
+            let outcome = summarize(events)
+            try await callbacks.onPage(outcome)
+            let advanced = page.samples.count >= pageLimit || page.deleted.count >= pageLimit
+            if !advanced || page.anchor == nil { break }
+        }
+        if includeBodyMass, let massType = HKObjectType.quantityType(forIdentifier: .bodyMass) {
+            var massPageAnchor: HKQueryAnchor?
+            while true {
+                let page = try await queryPage(
+                    type: massType,
+                    predicate: rangePredicate,
+                    anchor: massPageAnchor,
+                    limit: pageLimit
+                )
+                events = dedupAppend(
+                    events,
+                    eventsFromBodyMassPage(
+                        page,
+                        accountBinding: accountBinding,
                         sourceId: sourceId,
-                        at: now
+                        now: now
                     )
                 )
+                if events.count > maxPreviewEvents { throw HealthKitServiceError.tooManySamples }
+                massPageAnchor = page.anchor
+                let outcome = summarize(events)
+                try await callbacks.onPage(outcome)
+                let advanced = page.samples.count >= pageLimit || page.deleted.count >= pageLimit
+                if !advanced || page.anchor == nil { break }
             }
-            bodyMassAnchorData = archived(massResult.anchor)
         }
-
-        return HealthScanPreview(
-            events: events,
-            workoutAnchor: archived(workoutResult.anchor),
-            bodyMassAnchor: bodyMassAnchorData,
-            walkCount: walkCount,
-            missingDistanceCount: missingDistanceCount,
-            bodyMassCount: bodyMassCount,
-            deletionCount: deletionCount,
-            totalReadableSamples: readableSamples
-        )
+        return summarize(events)
     }
 }
