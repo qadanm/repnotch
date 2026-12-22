@@ -120,6 +120,11 @@ test('privacy: no authenticated HTML/API in CacheStorage; obsolete page caches a
   for (const path of ['/', '/history', '/machines', '/settings']) {
     await page.goto(path);
     await expect(page.locator('main')).toBeVisible();
+    if (path === '/history') {
+      // History writes the browser timezone into the URL on mount; wait for
+      // that replace so the next goto is not interrupted (WebKit).
+      await expect(page).toHaveURL(/\/history\?tz=/);
+    }
   }
   const snapshotRes = await page.request.get('/api/machines/snapshot', {
     headers: { 'x-account': accountId },
@@ -204,6 +209,7 @@ test('privacy: no authenticated HTML/API in CacheStorage; obsolete page caches a
 test('privacy: offline logout fails closed in every tab and the next online request completes sign-out', async ({
   page,
   context,
+  browserName,
 }) => {
   test.setTimeout(120_000);
   await signup(page, 'Synthetic Offline Logout 91bc');
@@ -241,10 +247,12 @@ test('privacy: offline logout fails closed in every tab and the next online requ
 
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Log out' }).click();
-  // Offline logout does not claim success: it lands on the generic public shell
-  // and marks the browser signed out for the next online request.
-  await expect(page).toHaveURL(/\/offline\.html$/);
+  // Offline logout does not claim success: it synchronously shows the generic
+  // public shell (URL `/offline.html` when navigation succeeds; WebKit may
+  // refuse offline navigation and keep `/`, still with the generic shell) and
+  // marks the browser signed out for the next online request.
   await expect(page.getByRole('heading', { name: /You’re offline/ })).toBeVisible();
+  if (browserName !== 'webkit') await expect(page).toHaveURL(/\/offline\.html$/);
   await expect(page.locator('body')).not.toContainText('Synthetic Offline Logout');
   await expect(page.locator('body')).not.toContainText(account!);
   let cookies = await context.cookies();

@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// These Phase 5 identity/walk flows use deterministic route interception; real
+// service-worker cache/offline behavior is covered in phase5-privacy.spec.ts.
+// Blocking the worker avoids a first-load update reload racing a dialog.
+test.use({ serviceWorkers: 'block' });
+
 function uniqueEmail(prefix = 'phase5-machines') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
 }
@@ -280,6 +285,7 @@ test('walk dialog: blank defaults, explicit 1 mi preset, local close before flus
 
   await page.getByRole('button', { name: 'Log walk', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Miles')).toHaveValue('');
   await expect(dialog.getByLabel('Minutes')).toHaveValue('');
   await dialog.getByRole('button', { name: 'Use 1 mi preset', exact: true }).click();

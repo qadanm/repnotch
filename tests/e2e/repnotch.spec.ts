@@ -74,6 +74,9 @@ async function signup(page: Page) {
   await page.getByLabel('Password').fill('supersecret');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/');
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem('gymcoach-signed-in-account')))
+    .toBeTruthy();
   return email;
 }
 
@@ -575,6 +578,10 @@ test.describe('ambiguous finish without a service worker', () => {
     await expect(status).toContainText(/waiting to sync/);
     await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
     expect(commits).toBe(1);
+    // Finishing navigates to Today; wait for that navigation before using
+    // Today's status sheet so the click cannot land on the outgoing tracker.
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 
     await page.getByRole('button', { name: 'Open sync details' }).click();
     const sheet = page.getByRole('dialog');

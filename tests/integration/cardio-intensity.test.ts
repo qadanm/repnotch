@@ -569,7 +569,7 @@ describe('backup - cardio intensity (issue #558)', () => {
   it('refuses a backup of a newer format version', async () => {
     const source = await seedBackupUser('intensity-backup-newer@test.dev');
     const dump = await exportOf(source.user.id);
-    dump.version = 21;
+    dump.version = 22;
 
     actAs(source.user.id);
     const res = await postBackup(jsonReq('POST', { payload: dump, confirmReplace: true }));

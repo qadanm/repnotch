@@ -22,6 +22,10 @@
 export const SIGNED_IN_ACCOUNT_KEY = 'gymcoach-signed-in-account';
 export const NO_ACCOUNT = 'none';
 const ACCOUNT_CHANNEL = 'repnotch-account-changes';
+// Per-page-realm id so a BroadcastChannel message posted by this tab is not
+// treated as a remote account change by another subscriber in the same tab
+// (notably LogoutButton → SyncBootstrap, which would abort the logout request).
+const TAB_SOURCE_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 function read(): string | null {
   try {
@@ -35,7 +39,7 @@ function postToChannel(value: string): void {
   try {
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(ACCOUNT_CHANNEL);
-    channel.postMessage({ account: value });
+    channel.postMessage({ account: value, source: TAB_SOURCE_ID });
     channel.close();
   } catch {
     // Storage events still reach same-origin tabs when available.
@@ -74,6 +78,13 @@ export function subscribeSignedInAccount(onChange: (account: string | null) => v
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(ACCOUNT_CHANNEL);
       channel.onmessage = (event: MessageEvent) => {
+        if (
+          event.data &&
+          typeof event.data === 'object' &&
+          (event.data as { source?: unknown }).source === TAB_SOURCE_ID
+        ) {
+          return;
+        }
         const account =
           event.data && typeof event.data === 'object' && 'account' in event.data
             ? String((event.data as { account: unknown }).account)

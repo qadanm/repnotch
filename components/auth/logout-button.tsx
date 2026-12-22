@@ -6,6 +6,7 @@ import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { purgeUserCaches } from '@/lib/pwa-cache';
 import { clearLogoutPendingCookie, setLogoutPendingCookie } from '@/lib/logout-cookie';
+import { renderFailClosedShell } from '@/lib/fail-closed-shell';
 import { recordSignedInAccount } from '@/lib/signed-in-account';
 import { deleteSyncedSets } from '@/lib/sync';
 
@@ -36,8 +37,11 @@ export function LogoutButton() {
       await purgeUserCaches();
       if (!loggedOut) {
         // Do not claim success while the httpOnly session cookie may still
-        // exist. The generic offline shell has no private identity/history and
-        // the pending marker completes sign-out on the next online request.
+        // exist. Replace the DOM synchronously with the generic public shell
+        // first (works even when a browser refuses offline navigation), then
+        // attempt the offline page; the pending marker completes sign-out on
+        // the next online request.
+        renderFailClosedShell();
         window.location.replace('/offline.html');
         return;
       }

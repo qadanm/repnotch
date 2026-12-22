@@ -4,11 +4,18 @@
 export const JUST_SAVED_KEY = 'repnotch.machine-just-saved';
 export type JustSavedKind = 'lift' | 'walk' | 'setup';
 
+export const JUST_SAVED_EVENT = 'repnotch:machine-just-saved';
+
 export function markMachineJustSaved(kind: JustSavedKind): void {
   try {
-    if (typeof window !== 'undefined') window.sessionStorage.setItem(JUST_SAVED_KEY, kind);
+    if (typeof window === 'undefined') return;
+    window.sessionStorage.setItem(JUST_SAVED_KEY, kind);
+    // Same-tab notification covers a background flush that finishes just after
+    // Today mounts. The marker is also consumed once on mount for the earlier
+    // race where the save completed before navigation.
+    window.dispatchEvent(new CustomEvent(JUST_SAVED_EVENT, { detail: { kind } }));
   } catch {
-    // Storage unavailable: the saving screen simply skips the handoff notice.
+    // Storage/event unavailable: the saving screen simply skips the handoff notice.
   }
 }
 

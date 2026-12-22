@@ -89,9 +89,10 @@ export async function loadMachineProgress(
         session: {
           userId,
           finishedAt: { not: null },
-          // Progress is scoped to the selected gym's verified sessions. Sets
-          // from another gym are never relabeled as unknown here.
-          ...(activeGym ? { gymId: activeGym.id } : { id: { in: [] } }),
+          // Progress is scoped to the selected gym's verified sessions plus
+          // gym-less legacy rows (shown as unknown, never inferred as exact).
+          // Sets from another gym are never relabeled as unknown here.
+          ...(activeGym ? { OR: [{ gymId: activeGym.id }, { gymId: null }] } : { gymId: null }),
         },
         exercise: { category: { not: 'CARDIO' } },
       },

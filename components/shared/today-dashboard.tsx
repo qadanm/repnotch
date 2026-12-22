@@ -20,7 +20,7 @@ import { projectOutbox, projectWeekSession } from '@/lib/machines-day';
 import { TodayWeek } from '@/components/shared/today-week';
 import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { LogWalkDialog } from '@/components/machines/log-walk-dialog';
-import { consumeMachineJustSaved } from '@/lib/machines-notice';
+import { consumeMachineJustSaved, JUST_SAVED_EVENT } from '@/lib/machines-notice';
 import {
   SyncSheet,
   SyncStatusBar,
@@ -118,11 +118,24 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     // Consume the one-time handoff from the tracker only when this navigation
     // actually saved. Nothing is recovered from time windows or on hard reload,
     // so a stale saved toast never reappears in a later session.
-    const kind = consumeMachineJustSaved();
-    if (!kind) return;
-    setNotice(
-      kind === 'walk' ? walkT('saved') : kind === 'setup' ? setupT('saved') : statusT('saved'),
-    );
+    const show = (kind: string | null | undefined) => {
+      if (!kind) return;
+      setNotice(
+        kind === 'walk' ? walkT('saved') : kind === 'setup' ? setupT('saved') : statusT('saved'),
+      );
+    };
+    show(consumeMachineJustSaved());
+    const onSaved = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      try {
+        window.sessionStorage.removeItem('repnotch.machine-just-saved');
+      } catch {
+        // Ignore storage access failures.
+      }
+      show(kind);
+    };
+    window.addEventListener(JUST_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(JUST_SAVED_EVENT, onSaved);
   }, [walkT, statusT, setupT]);
 
   const flushNow = useCallback(async () => {

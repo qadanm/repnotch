@@ -379,8 +379,8 @@ final class ContractTests: XCTestCase {
             snap(seq: 4),
             snap(mirrorId: "wm_other", seq: 9),
             snap(generation: 0, seq: 9),
-            snap(expiresAt: now - 1, seq: 9),
-            snap(sentAt: now + 31_000, seq: 9),
+            snap(seq: 9, expiresAt: now - 1),
+            snap(seq: 9, sentAt: now + 31_000),
         ]
         for next in rejected {
             XCTAssertEqual(acceptWatchMirror(current: snapshot, next: next, nowMs: now), snapshot)
