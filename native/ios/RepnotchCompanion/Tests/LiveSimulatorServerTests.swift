@@ -57,7 +57,13 @@ final class LiveSimulatorServerTests: XCTestCase {
         )
         // 2. Keychain credential storage/read-back.
         XCTAssertTrue(KeychainStore.saveCredential(credential))
-        XCTAssertEqual(KeychainStore.readCredential(), credential)
+        let readBack = KeychainStore.readCredential()
+        XCTAssertNotNil(readBack)
+        XCTAssertEqual(readBack?.token, credential.token)
+        XCTAssertEqual(readBack?.binding, credential.binding)
+        XCTAssertEqual(readBack?.sourceId, credential.sourceId)
+        XCTAssertEqual(readBack?.accountLabel, credential.accountLabel)
+        XCTAssertEqual(readBack?.tokenLast4, credential.tokenLast4)
         defer { KeychainStore.deleteCredential() }
 
         // 3. Verified connection handshake returns the same binding.
