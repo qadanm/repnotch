@@ -27,27 +27,45 @@ interface Props {
   userId: string;
   label: string;
   variant?: 'primary' | 'secondary' | 'quiet';
+  ownerGeneration?: number;
   /** Optional test hook: called after the operation is queued locally. */
   onQueued?: () => void;
 }
 
-// Independent walk entry from Today (any day, not only walk-first days). The
-// immutable walk operation is written to the account-scoped IndexedDB outbox
-// before any network attempt; the dialog only closes once that local commit
-// succeeds. A queued walk shows as pending on Today until a verified receipt.
-export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }: Props) {
+// Independent walk entry from Today. Distance and minutes start blank so the
+// app never records an invented actual value; an explicit preset button copies
+// 1 mile as a starting point the user can still edit. The immutable walk
+// operation is durably enqueued in IndexedDB before the dialog closes, then the
+// network flush runs asynchronously and never blocks dismissal.
+export function LogWalkDialog({
+  userId,
+  label,
+  variant = 'secondary',
+  ownerGeneration = 1,
+  onQueued,
+}: Props) {
   const t = useTranslations('machines.walk');
   const draftT = useTranslations('machines.draft');
   const s = useTranslations('machines.session');
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [miles, setMiles] = useState('1');
+  const [miles, setMiles] = useState('');
   const [minutes, setMinutes] = useState('');
   const [date, setDate] = useState(() => localDateInputValue(Date.now()));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const todayDate = localDateInputValue(Date.now());
+
+  function openDialog() {
+    setError(null);
+    // Blank by default on every open; the user enters the actual values or
+    // explicitly chooses the 1 mi preset.
+    setMiles('');
+    setMinutes('');
+    setDate(localDateInputValue(Date.now()));
+    setOpen(true);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,7 +86,8 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
       setError(t('invalid'));
       return;
     }
-    const when = resolveWalkTimestamp(date, Date.now());
+    const now = Date.now();
+    const when = resolveWalkTimestamp(date, now);
     if (!when.ok) {
       setError(when.reason === 'future' ? t('futureDate') : t('invalid'));
       return;
@@ -83,30 +102,37 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
     }
     setBusy(true);
     try {
-      const now = Date.now();
       const opId = newOperationId();
+      let timeZone = 'UTC';
+      try {
+        timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      } catch {
+        timeZone = 'UTC';
+      }
       const { body } = buildWalkOperation({
         miles: milesValue,
         minutes: minutesValue,
         at: when.at,
         id: opId,
+        localDate: date,
+        timeZone,
+        datePrecision: date === todayDate ? 'interval' : 'date-only',
+        generation: ownerGeneration,
       });
       await enqueueOperation(userId, opId, 'walk', body, now);
       onQueued?.();
-      // Best-effort immediate flush; the immutable row is already durable.
-      try {
-        const result = await flushMachineOutbox({
-          userId,
-          tabId: getMachineTabId(),
-        });
-        if (result.saved > 0) router.refresh();
-      } catch {
-        // Leave it queued; Today and the sync sheet show pending state.
-      }
-      setMiles('1');
-      setMinutes('');
-      setDate(localDateInputValue(Date.now()));
+      // Durable local commit succeeded: close immediately, then flush without
+      // making the dialog or daily total wait on the network.
       setOpen(false);
+      setMiles('');
+      setMinutes('');
+      void flushMachineOutbox({ userId, tabId: getMachineTabId() })
+        .then((result) => {
+          if (result.saved > 0) router.refresh();
+        })
+        .catch(() => {
+          // Stays queued; Today and Sync and recovery show pending.
+        });
     } catch {
       setError(t('saveError'));
     } finally {
@@ -123,15 +149,7 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
 
   return (
     <>
-      <button
-        type="button"
-        className={buttonClass}
-        onClick={() => {
-          setError(null);
-          setDate(localDateInputValue(Date.now()));
-          setOpen(true);
-        }}
-      >
+      <button type="button" className={buttonClass} onClick={openDialog}>
         {variant === 'primary' && <Footprints className="size-5" aria-hidden="true" />}
         <span>{label}</span>
       </button>
@@ -147,6 +165,17 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
             <DialogDescription>{t('quickBody')}</DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={(e) => void submit(e)} noValidate>
+            <button
+              type="button"
+              className="justify-self-start rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+              onClick={() => {
+                setMiles('1');
+                if (minutes.trim() === '') setMinutes('20');
+              }}
+              disabled={busy}
+            >
+              {t('usePreset')}
+            </button>
             <div className="grid grid-cols-2 gap-3">
               <label className="grid gap-1.5 text-sm">
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -159,6 +188,7 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
                   step="0.01"
                   min={MIN_WALK_MILES}
                   max={MAX_WALK_MILES}
+                  placeholder="0.00"
                   className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 font-display text-lg font-bold"
                   value={miles}
                   onChange={(e) => setMiles(e.target.value)}
@@ -177,6 +207,7 @@ export function LogWalkDialog({ userId, label, variant = 'secondary', onQueued }
                   step="1"
                   min="1"
                   max={MAX_WALK_MINUTES}
+                  placeholder="0"
                   className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 font-display text-lg font-bold"
                   value={minutes}
                   onChange={(e) => setMinutes(e.target.value)}

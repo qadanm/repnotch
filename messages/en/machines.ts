@@ -220,6 +220,7 @@ export const machines = {
     savedOnDevice: 'Saved on this device · waiting to sync',
     goalOffShort: 'No walk goal',
     saveError: 'Could not save this walk on this device. Try again.',
+    usePreset: 'Use 1 mi preset',
   },
   health: {
     summary: 'Apple Health',
@@ -341,6 +342,10 @@ export const machines = {
     close: 'Close',
     lastSession: 'Last session: {sets}',
     firstVisit: 'First visit on this machine',
+    unidentifiedMachine: 'Unidentified machine — blank load',
+    chooseMachine: 'Choose machine',
+    useWithoutIdentifying: 'Use without identifying',
+    loadEditedNotice: 'Typed load kept exactly',
     loadLabel: 'Load ({unit})',
     loadPlaceholder: 'Choose load',
     loadRequired: 'Enter a load to log this set.',

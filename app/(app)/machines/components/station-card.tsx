@@ -48,9 +48,14 @@ interface Props {
   disabled?: boolean;
   canDefer?: boolean;
   weightUnit?: MachineWeightUnit;
+  gymName?: string;
+  equipmentLabel?: string | null;
+  equipmentId?: string | null;
+  unknown?: boolean;
+  onUseUnknown?: () => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onEntryChange: (field: keyof Entry, value: string | boolean | null) => void;
-  onLog: () => void;
+  onLog: (typedLoad?: { value: string; unit: 'lb' | 'kg' }) => void;
   onSwap: () => void;
   onMoveToEnd: () => void;
   onOpenDetails: () => void;
@@ -74,6 +79,11 @@ export function StationCard({
   disabled = false,
   canDefer = true,
   weightUnit = 'LB',
+  gymName = '',
+  equipmentLabel = null,
+  equipmentId = null,
+  unknown = false,
+  onUseUnknown,
   headingRef,
   onEntryChange,
   onLog,
@@ -117,6 +127,12 @@ export function StationCard({
   // local text so typing intermediate decimals never snaps while editing.
   const [loadText, setLoadText] = useState(() => displayInputFromLb(entry.lb, weightUnit));
   const [loadFocused, setLoadFocused] = useState(false);
+  const [loadEdited, setLoadEdited] = useState(false);
+  useEffect(() => {
+    setLoadEdited(false);
+    setLoadText(displayInputFromLb(entry.lb, weightUnit));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [station, variant, machineNumber, weightUnit]);
   useEffect(() => {
     if (!loadFocused) setLoadText(displayInputFromLb(entry.lb, weightUnit));
   }, [entry.lb, weightUnit, loadFocused]);
@@ -204,27 +220,45 @@ export function StationCard({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            {s('setupTitle')}
-          </p>
-          {summaryParts.length > 0 ? (
-            <p className="mt-0.5 break-words text-base font-bold leading-tight">
-              {summaryParts.join(' · ')}
+      <div className="grid gap-2 rounded-2xl border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {gymName ? `${gymName} · ` : ''}
+              {s('setupTitle')}
             </p>
-          ) : (
-            <p className="mt-0.5 text-[15px] text-muted-foreground">{s('setupEmpty')}</p>
-          )}
+            <p className="mt-0.5 break-words text-base font-bold leading-tight">
+              {unknown || !equipmentId
+                ? s('unidentifiedMachine')
+                : equipmentLabel || setup?.alias || name}
+            </p>
+            {summaryParts.length > 0 ? (
+              <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                {summaryParts.join(' · ')}
+              </p>
+            ) : !unknown && setup ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">{s('setupEmpty')}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            onClick={onOpenDetails}
+            disabled={disabled}
+          >
+            {unknown || !equipmentId ? s('chooseMachine') : s('details')}
+          </button>
         </div>
-        <button
-          type="button"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-          onClick={onOpenDetails}
-          disabled={disabled}
-        >
-          {s('details')}
-        </button>
+        {stationSets.length === 0 && onUseUnknown && !unknown ? (
+          <button
+            type="button"
+            className="justify-self-start text-xs font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+            onClick={onUseUnknown}
+            disabled={disabled}
+          >
+            {s('useWithoutIdentifying')}
+          </button>
+        ) : null}
       </div>
 
       <form
@@ -232,7 +266,12 @@ export function StationCard({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          onLog();
+          onLog(
+            loadEdited && loadText.trim() !== ''
+              ? { value: loadText.trim(), unit: weightUnit === 'KG' ? 'kg' : 'lb' }
+              : undefined,
+          );
+          setLoadEdited(false);
         }}
       >
         <div className="grid gap-1">
@@ -297,6 +336,7 @@ export function StationCard({
                 disabled={busy || !hasLoad}
                 onClick={() => {
                   const next = stepWeightValue(entry.lb, -1, setupConfig);
+                  setLoadEdited(true);
                   setLoadText(displayInputFromLb(next, weightUnit));
                   onEntryChange('lb', next);
                 }}
@@ -331,6 +371,7 @@ export function StationCard({
                 onBlur={() => setLoadFocused(false)}
                 onChange={(e) => {
                   const raw = e.target.value;
+                  setLoadEdited(true);
                   setLoadText(raw);
                   if (raw.trim() === '') {
                     onEntryChange('lb', '');
@@ -348,6 +389,7 @@ export function StationCard({
                 disabled={busy || (!hasLoad && !hasPins)}
                 onClick={() => {
                   const next = stepWeightValue(entry.lb, 1, setupConfig);
+                  setLoadEdited(true);
                   setLoadText(displayInputFromLb(next, weightUnit));
                   onEntryChange('lb', next);
                 }}

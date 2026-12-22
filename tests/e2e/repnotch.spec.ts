@@ -682,7 +682,7 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
       sets: Array<{ exerciseName: string | null; weight: number }>;
     }>;
   };
-  expect(backup.version).toBe(20);
+  expect(backup.version).toBe(21);
   expect(backup.machinePreferences).toMatchObject({
     schemaVersion: 1,
     trainingDays: [1, 4, 5],

@@ -51,7 +51,12 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
   const displayName = (group: MachineProgressGroup) =>
     group.unknown || !group.station || !group.variant
       ? t('unknownName', { exercise: group.unknownLabel ?? '' })
-      : `${variantName(group.station, group.variant)}${group.machineNumber ? ` #${group.machineNumber}` : ''}`;
+      : group.label?.trim() ||
+        `${variantName(group.station, group.variant)}${group.machineNumber ? ` #${group.machineNumber}` : ''}`;
+  const optionName = (group: MachineProgressGroup) =>
+    group.unknown || !group.gymName
+      ? displayName(group)
+      : `${displayName(group)} · ${group.gymName}`;
   const sortedGroups = useMemo(
     () =>
       [...machines].sort((a, b) => {
@@ -61,7 +66,8 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
         }
         return (
           stationIndex(a.station) - stationIndex(b.station) ||
-          a.variant.localeCompare(b.variant) ||
+          variantName(a.station, a.variant).localeCompare(variantName(b.station, b.variant)) ||
+          (a.label ?? '').localeCompare(b.label ?? '') ||
           a.machineNumber.localeCompare(b.machineNumber)
         );
       }),
@@ -87,6 +93,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
     : (groups[0]?.key ?? '');
   const chosen = groups.find((group) => group.key === chosenKey) ?? null;
   const points = chosen?.points ?? [];
+  const pointsNewest = useMemo(() => [...points].sort((a, b) => b.at - a.at), [points]);
 
   const dateShort = useMemo(
     () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }),
@@ -138,7 +145,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
     const inRangeWalks = walks.filter((walk) => inRange(walk.at));
     const byDay = new Map<string, WalkProgressEntry[]>();
     for (const walk of inRangeWalks) {
-      const key = localDay(new Date(walk.at));
+      const key = walk.localDate ?? localDay(new Date(walk.at));
       byDay.set(key, [...(byDay.get(key) ?? []), walk]);
     }
     let planned = 0;
@@ -163,7 +170,9 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
       }
       days.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
     }
-    const recordedDays = new Set(inRangeWalks.map((walk) => localDay(new Date(walk.at)))).size;
+    const recordedDays = new Set(
+      inRangeWalks.map((walk) => walk.localDate ?? localDay(new Date(walk.at))),
+    ).size;
     const totalMiles = inRangeWalks.reduce(
       (total, walk) => total + (walk.distanceM == null ? 0 : metersToMiles(walk.distanceM)),
       0,
@@ -237,10 +246,10 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                 <option key={group.key} value={group.key}>
                   {group.unknown
                     ? t('unknownOption', {
-                        name: displayName(group),
+                        name: optionName(group),
                         sets: group.points.length,
                       })
-                    : t('option', { name: displayName(group), sets: group.points.length })}
+                    : t('option', { name: optionName(group), sets: group.points.length })}
                 </option>
               ))}
             </select>
@@ -265,6 +274,9 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h3 className="font-display text-xl font-bold tracking-tight">{chosenName}</h3>
+              {!chosen.unknown && chosen.gymName ? (
+                <p className="text-xs text-muted-foreground">{chosen.gymName}</p>
+              ) : null}
               {chosen.unknown ? (
                 <p className="text-xs text-muted-foreground">{t('unknownHint')}</p>
               ) : null}
@@ -283,7 +295,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                   from: dateLong.format(new Date(points[0]!.at)),
                   to: dateLong.format(new Date(points[points.length - 1]!.at)),
                 })}
-                className="h-[230px] w-full min-w-0 text-foreground"
+                className="h-[190px] w-full min-w-0 text-foreground"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <ScatterChart margin={{ top: 8, right: 14, bottom: 4, left: -4 }}>
@@ -382,7 +394,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                 </tr>
               </thead>
               <tbody>
-                {points.map((point, index) => (
+                {pointsNewest.map((point, index) => (
                   <tr
                     key={`${point.at}-${index}`}
                     className="border-b border-border last:border-b-0"
