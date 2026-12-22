@@ -1,6 +1,6 @@
 {
-  "buildSha": "63c59bc552099a1aa6ac74e7be22967c0c80cadd",
-  "capturedAt": "2026-12-22T02:14:27.875Z",
+  "buildSha": "46fc555f718b7b3402f11c5ff6abb5ff21658f7d",
+  "capturedAt": "2026-12-22T02:31:06.816Z",
   "appUrl": "http://localhost:3032",
   "engine": "Chromium 148.0.7778.96 (Playwright)",
   "fixture": "Fresh synthetic accounts on a disposable PostgreSQL database; synthetic 16x16 PNG test upload; synthetic 503/400 outage routing for pending/recovery states; no real person, gym, photo or health data.",

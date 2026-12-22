@@ -89,9 +89,11 @@ docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
 Phase 3 verification evidence is recorded in [docs/repnotch/testing.md](docs/repnotch/testing.md), including exact commands, counts, failures fixed, environment and limitations. At the time of writing the candidate passed:
 
 - `npm run typecheck`, `npm run lint` (only the inherited unused-variable warning in `lib/import/gpx.ts`), `npm run build`.
-- Unit/component tests: **232 files / 5,336 tests** on the development tree before final release gate; integration tests against disposable PostgreSQL: **76 files / 995 tests**.
-- Browser matrices (Chromium + WebKit, real production build + PostgreSQL): Repnotch flows and Phase 1 Machine Day regression; plus desktop/phone viewport, 200% text, keyboard, focus, contrast and axe checks.
-- Local Docker (arm64 Colima) and CI linux/amd64 build/smoke: health, signup, setup, offline resume/finish/reconnect sync-once, backup v20, restart persistence and isolated `pg_dump` restore. Exact results and final counts are in the testing document.
+- Unit/component tests: **232 files / 5,364 tests passed**; integration tests against disposable PostgreSQL: **77 files / 1,000 tests passed**.
+- Shared contract tests: decisions 15/15, read model 14/14, native event contract 6/6; showcase walkthrough and axe 0 violations; staged product site + preserved demo root verified at 390 and 1440 (axe 0, no broken images/overflow/remote requests).
+- Browser matrices (Chromium + WebKit, real production build + PostgreSQL): Repnotch **30/30** (15 flows on each engine, including the native pairing UI and media removal) and Phase 1 Machine Day **33 passed / 1 expected WebKit skip**; upstream Playwright suite **77/77** under UTC clock (the inherited FIT history test is timezone-dependent, and the WebKit offline-navigation reload case is covered by Chromium). Exact environment, failures and limitations are in the testing document.
+- Native iOS companion: Xcode 27.1 simulator build succeeded; Swift contract/store tests **6/6** passed; app launched and its empty Connection state was captured. No physical iPhone, real HealthKit data or camera pairing was tested.
+- Docker: GitHub Actions `linux/amd64` image build/smoke on the final commit; local arm64 Colima rebuild was blocked by low Docker VM disk (1.1 GB free after removing our old image/container/cache while leaving unrelated images intact). Phase 2's local Docker smoke remains historical evidence; details and CI result are in the testing document.
 
 ### Reproduce locally
 

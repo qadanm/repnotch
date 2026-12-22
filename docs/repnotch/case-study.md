@@ -196,4 +196,4 @@ Phase 2 shipped the working machine log, but the forensic audit found the signed
 - The original equipment SVGs are generic recognition drawings, not model-specific manuals; no load/setup is inferred from them.
 - Bodyweight/measurements/photos and older upstream progress cards remain visible below the new machine-progress section on Progress rather than being fully collapsed, to preserve inherited workflows and tests; the default view of `/progress` leads with exact-machine data.
 - Preference snapshots freeze plan/display choices for new drafts; editing an old draft's order/unit still uses the existing draft actions (variant swap before set one, Do later, etc.), not the preferences form.
-- No native HealthKit integration is claimed in the browser; any companion work is separately labelled and gated.
+- No native HealthKit integration exists in the browser. The optional iOS companion source is included as experimental with server pairing/ingest/receipt tests and a passing simulator build, but physical iPhone HealthKit/camera behavior remains unverified; no Watch writer is shipped.

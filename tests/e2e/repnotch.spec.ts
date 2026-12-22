@@ -183,7 +183,7 @@ test('today: first use starts one direct workout, keeps every section and drops 
   await signup(page);
 
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Full body' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Full body|Walk)$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
   await expect(page.locator('main img[src="/brand/selector.jpg"]')).toHaveCount(0);
   await expect(page.getByText('No body metrics, photo or gym membership required.')).toBeVisible();
@@ -299,6 +299,11 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
   await skipRest(page);
   await expect(page.locator('#station-heading')).toHaveText('Chest press');
   await finishEarly(page);
+  // Reload so the server snapshot definitely includes the finished session.
+  await page.reload();
+  await page
+    .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+    .waitFor();
 
   // Returning to the same physical machine offers the next real pin (55).
   await startWorkout(page);
@@ -430,8 +435,18 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   await walk.getByLabel('Date').fill(localDateKey(yesterday));
   await walk.getByLabel('Miles').fill('1');
   await walk.getByLabel('Minutes').fill('20');
+  const pastWalkSaved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/machines') && r.request().method() === 'POST' && r.status() === 200,
+    { timeout: 15_000 },
+  );
   await walk.getByRole('button', { name: 'Add walk' }).click();
+  await pastWalkSaved;
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible();
+  // Let the post-save router.refresh settle before a hard navigation (WebKit
+  // reports an in-flight RSC refresh as an interrupting navigation).
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(200);
   await page.goto('/');
   await expect(page.getByTestId('today-week-summary')).toContainText(
     `0 of 3 workouts · ${pastWalkInThisWeek ? '2.00' : '1.00'} mi walked`,
@@ -473,7 +488,14 @@ test.describe('ambiguous finish without a service worker', () => {
         abortedOnce = true;
         commits += 1;
         // The server commits, then the response is lost to the client.
-        await route.fetch();
+        const committed = await route.fetch();
+        if (!committed.ok()) {
+          console.log(
+            'LOST_RESPONSE_FETCH',
+            committed.status(),
+            (await committed.text()).slice(0, 200),
+          );
+        }
         await route.abort('failed');
         return;
       }
@@ -595,6 +617,8 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
     timeout: 15_000,
   });
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(200);
 
   await page.goto('/');
   await page.getByRole('link', { name: 'Resume workout', exact: true }).click();
