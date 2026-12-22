@@ -181,7 +181,7 @@ export function PreferencesForm({
   }
 
   const fieldClass =
-    'min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base disabled:opacity-60';
+    'h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base disabled:opacity-60';
 
   return (
     <form className="grid gap-5" onSubmit={(e) => void apply(e)} noValidate>

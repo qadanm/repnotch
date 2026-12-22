@@ -224,7 +224,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
               {t('machineLabel')}
             </span>
             <select
-              className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+              className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
               value={chosenKey}
               onChange={(e) => setSelectedKey(e.target.value)}
             >

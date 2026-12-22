@@ -402,7 +402,7 @@ export function StationCard({
           <select
             id={effortId}
             name="effort"
-            className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-medium"
+            className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-medium"
             value={effortValue}
             onChange={(e) =>
               onEntryChange(
