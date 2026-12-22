@@ -28,17 +28,10 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 50, maxAgeSeconds: 7 * 24 * 60 * 60 },
         },
       },
-      {
-        // GET API: NetworkFirst (programs, sessions, exercises change over time).
-        urlPattern: ({ url, request }) =>
-          url.pathname.startsWith('/api/') && request.method === 'GET',
-        handler: 'NetworkFirst',
-        options: {
-          cacheName: 'api-get',
-          networkTimeoutSeconds: 4,
-          expiration: { maxEntries: 100, maxAgeSeconds: 24 * 60 * 60 },
-        },
-      },
+      // Phase 4: /api/* is network-only. Authenticated API responses (native
+      // pairing/receipts/recovery, machines snapshots, history) must never sit
+      // in CacheStorage where another account on the same origin could read
+      // them. Offline shell continuity comes from the page cache + IndexedDB.
       {
         // Static assets: CacheFirst (long-lived).
         urlPattern: ({ url }) =>

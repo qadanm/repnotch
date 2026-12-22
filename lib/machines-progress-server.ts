@@ -12,7 +12,6 @@ import {
   normalizeMachineNumber,
   roundTo,
   stationIndex,
-  stationVariantByName,
   type Effort,
   type StationId,
   type Variant,
@@ -27,9 +26,13 @@ export interface MachineProgressPoint {
 
 export interface MachineProgressGroup {
   key: string;
-  station: StationId;
-  variant: Variant;
+  // Exact physical identity, or null for legacy/unknown equipment. Unknown
+  // groups are displayed separately and never feed load suggestions.
+  station: StationId | null;
+  variant: Variant | null;
   machineNumber: string;
+  unknown: boolean;
+  unknownLabel?: string;
   points: MachineProgressPoint[];
 }
 
@@ -45,17 +48,48 @@ export interface MachineProgressData {
   walks: WalkProgressEntry[];
 }
 
-function identityFor(exercise: { name: string; machineKey: string | null }): {
+function parseExactExerciseIdentity(machineKey: string | null): {
   station: StationId;
   variant: Variant;
 } | null {
-  if (exercise.machineKey) {
-    const [station, variant, ...rest] = exercise.machineKey.split(':');
-    if (rest.length === 0 && isStationId(station) && isVariant(variant)) {
-      return { station, variant };
-    }
+  if (!machineKey) return null;
+  const [station, variant, ...rest] = machineKey.split(':');
+  if (rest.length === 0 && isStationId(station) && isVariant(variant)) {
+    return { station, variant };
   }
-  return stationVariantByName(exercise.name);
+  return null;
+}
+
+function parseExactEquipmentKey(machineKey: string | null): {
+  station: StationId;
+  variant: Variant;
+  machineNumber: string;
+} | null {
+  if (!machineKey) return null;
+  const [station, variant, number, ...rest] = machineKey.split(':');
+  if (rest.length > 0 || !isStationId(station) || !isVariant(variant)) return null;
+  const machineNumber = normalizeMachineNumber(number ?? '');
+  return { station, variant, machineNumber };
+}
+
+// Exact identity comes only from stored machine keys. Exercise names are never
+// treated as proof of a physical machine; older sets without exact keys go to
+// a separate unknown-identity bucket for their exercise name.
+function identityFor(
+  exercise: { name: string; machineKey: string | null },
+  equipmentKey: string | null,
+): { station: StationId; variant: Variant; machineNumber: string } | null {
+  const fromExercise = parseExactExerciseIdentity(exercise.machineKey);
+  const fromEquipment = parseExactEquipmentKey(equipmentKey);
+  if (fromExercise) {
+    return {
+      station: fromExercise.station,
+      variant: fromExercise.variant,
+      machineNumber: fromEquipment ? fromEquipment.machineNumber : '',
+    };
+  }
+  if (fromEquipment) return fromEquipment;
+  return null;
 }
 
 export async function loadMachineProgress(userId: string): Promise<MachineProgressData> {
@@ -96,42 +130,61 @@ export async function loadMachineProgress(userId: string): Promise<MachineProgre
 
   const byKey = new Map<string, MachineProgressGroup>();
   for (const set of sets) {
-    const identity = identityFor(set.exercise);
-    if (!identity) continue;
-    let machineNumber = '';
-    if (set.gymEquipment?.machineNumber != null) {
-      machineNumber = normalizeMachineNumber(set.gymEquipment.machineNumber);
-    } else if (set.gymEquipment?.machineKey) {
-      const parts = set.gymEquipment.machineKey.split(':');
-      if (parts.length === 3) machineNumber = normalizeMachineNumber(parts[2]);
+    const identity = identityFor(set.exercise, set.gymEquipment?.machineKey ?? null);
+    let group: MachineProgressGroup;
+    if (!identity) {
+      const unknownKey = `unknown:${set.exercise.name}`;
+      group =
+        byKey.get(unknownKey) ??
+        ({
+          key: unknownKey,
+          station: null,
+          variant: null,
+          machineNumber: '',
+          unknown: true,
+          unknownLabel: set.exercise.name,
+          points: [],
+        } satisfies MachineProgressGroup);
+      byKey.set(unknownKey, group);
+    } else {
+      let machineNumber = identity.machineNumber;
+      if (set.gymEquipment?.machineNumber != null) {
+        machineNumber = normalizeMachineNumber(set.gymEquipment.machineNumber);
+      }
+      const key = machineKey(identity.station, identity.variant, machineNumber);
+      group =
+        byKey.get(key) ??
+        ({
+          key,
+          station: identity.station,
+          variant: identity.variant,
+          machineNumber,
+          unknown: false,
+          points: [],
+        } satisfies MachineProgressGroup);
+      byKey.set(key, group);
     }
-    const key = machineKey(identity.station, identity.variant, machineNumber);
-    const group =
-      byKey.get(key) ??
-      ({
-        key,
-        station: identity.station,
-        variant: identity.variant,
-        machineNumber,
-        points: [],
-      } satisfies MachineProgressGroup);
     group.points.push({
       at: set.completedAt.getTime(),
       lb: roundTo(kgToLb(set.weight), 2),
       reps: set.reps,
       effort: effortFromStored({ rir: set.rir, notes: set.notes }),
     });
-    byKey.set(key, group);
   }
 
-  const machines = [...byKey.values()].sort(
-    (a, b) =>
+  const machines = [...byKey.values()].sort((a, b) => {
+    if (a.unknown !== b.unknown) return a.unknown ? 1 : -1;
+    if (!a.station || !b.station || !a.variant || !b.variant) {
+      return (a.unknownLabel ?? '').localeCompare(b.unknownLabel ?? '');
+    }
+    return (
       stationIndex(a.station) - stationIndex(b.station) ||
       exerciseMachineKey(a.station, a.variant).localeCompare(
         exerciseMachineKey(b.station, b.variant),
       ) ||
-      a.machineNumber.localeCompare(b.machineNumber),
-  );
+      a.machineNumber.localeCompare(b.machineNumber)
+    );
+  });
 
   const walks: WalkProgressEntry[] = walkSets.map((set) => {
     const imported =

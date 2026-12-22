@@ -163,7 +163,14 @@ async function logSet(page: Page, lb: number, reps: number, easy: boolean) {
 }
 
 async function finishEarly(page: Page) {
-  await page.getByRole('button', { name: 'Finish early' }).click();
+  const direct = page.getByRole('button', { name: 'Finish early', exact: true });
+  if (await direct.isVisible().catch(() => false)) {
+    await direct.click();
+  } else {
+    // On focused rest the secondary finish/undo actions live in the Plan sheet.
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish early' }).click();
+  }
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Save partial workout' }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
@@ -186,8 +193,11 @@ test('today: first use starts one direct workout, keeps every section and drops 
   await expect(page.getByRole('heading', { name: /^(Full body|Walk)$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
   await expect(page.locator('main img[src="/brand/selector.jpg"]')).toHaveCount(0);
-  await expect(page.getByText('No body metrics, photo or gym membership required.')).toBeVisible();
-  await expect(page.locator('#other-training')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add walk', exact: true })).toBeVisible();
+  // Phase 4 keeps Today a compact day agenda: account/tools live in More.
+  await expect(page.locator('#other-training')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('@capture.invalid');
   await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
 
   const bottomNav = page.getByRole('navigation', { name: 'Sections' });
@@ -196,7 +206,15 @@ test('today: first use starts one direct workout, keeps every section and drops 
   }
   await bottomNav.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'More', level: 1 })).toBeVisible();
-  for (const href of ['/progress', '/programs', '/coach', '/chat', '/exercises', '/settings']) {
+  for (const href of [
+    '/progress',
+    '/programs',
+    '/coach',
+    '/chat',
+    '/exercises',
+    '/settings',
+    '/more/preferences',
+  ]) {
     await expect(page.locator(`main a[href="${href}"]`)).toBeVisible();
   }
   await expect(bottomNav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute(
@@ -241,22 +259,29 @@ test('today: first use starts one direct workout, keeps every section and drops 
   expect(errors).toEqual([]);
 });
 
-test('today: a suggested walking day offers the walk first', async ({ page }) => {
-  // Tuesday 22 Dec 2026, local browser calendar: a default walking day.
-  await page.clock.install({ time: new Date(2026, 11, 22, 9, 0, 0) });
+test('today: a suggested walking day offers the walk first and a real Log walk dialog', async ({
+  page,
+}) => {
+  // Tuesday 15 Dec 2026 (in the recent past so a synthetic walk timestamp is
+  // never in the server's future), local calendar: a default walk-first day.
+  await page.clock.install({ time: new Date(2026, 11, 15, 9, 0, 0) });
   await signup(page);
-  const logWalk = page.getByRole('link', { name: 'Log a walk' });
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  const logWalk = page.getByRole('button', { name: 'Log walk', exact: true });
   await expect(logWalk).toBeVisible();
-  await expect(logWalk).toHaveAttribute('href', '/machines#walk-heading');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start optional workout' })).toBeVisible();
+  // The walk card remains a second real entry point.
+  await expect(page.getByRole('button', { name: 'Add walk', exact: true })).toBeVisible();
+
   await logWalk.click();
-  await expect(page).toHaveURL(/\/machines#walk-heading$/);
-  await expect(page.getByRole('heading', { name: 'Daily walk' })).toBeInViewport();
-  const walkBox = await page.locator('#walk').boundingBox();
-  const planBox = await page.getByRole('heading', { name: 'Today', exact: true }).boundingBox();
-  expect(walkBox).not.toBeNull();
-  expect(planBox).not.toBeNull();
-  expect(walkBox!.y).toBeLessThan(planBox!.y);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Miles').fill('1');
+  await dialog.getByLabel('Minutes').fill('20');
+  await dialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('today-week-summary')).toContainText('1.00 mi walked');
 });
 
 test('today: an unfinished circuit is resumed before any new start', async ({ page }) => {
@@ -728,7 +753,12 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   // Two past local dates (server real time is later; timestamps stay valid).
   await page.clock.install({ time: new Date(2026, 11, 15, 10, 0, 0) });
   await signup(page);
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  // Dec 15 2026 is a Tuesday (walk-first under default preferences); start the
+  // explicit workout from the Train screen.
+  await page.goto('/machines');
+  await page
+    .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+    .click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 50, 10, false);
   await skipRest(page);
@@ -805,6 +835,242 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   await expect(walkRow).toContainText('Manual');
   await page.getByRole('button', { name: 'All time' }).click();
   await expect(walkingSummary).toContainText('across all recorded history');
+});
+
+test.describe('pending finish projection without a service worker', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('pending finish survives reload, blocks a second draft in another tab, and clears after the exact receipt', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    await signup(page);
+    // A second tab opened while idle still shows Start after the first tab
+    // finishes; the store transaction guard (not React state) must block it.
+    const staleTab = await context.newPage();
+    await staleTab.goto('/machines');
+    await expect(staleTab.locator('#plan-heading')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await expect(page.locator('#station-heading')).toHaveText('Leg press');
+    await logSet(page, 50, 10, true);
+    await skipRest(page);
+    await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
+
+    let first = true;
+    await page.route('**/api/machines', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (first) {
+        first = false;
+        // The server commits, then the response is lost to this tab.
+        await route.fetch();
+        await route.abort('failed');
+        return;
+      }
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Synthetic temporary outage' }),
+      });
+    });
+
+    await page.getByRole('button', { name: 'Finish early', exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Save partial workout' }).click();
+    await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
+    await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
+
+    // The stale idle tab still shows its old Start button; clicking it must
+    // fail closed inside the same IndexedDB transaction and create no draft.
+    await staleTab.getByRole('button', { name: 'Start full body · 8 machines' }).click();
+    await expect(staleTab.getByText(/waiting for a saved receipt/)).toBeVisible();
+    await expect(staleTab.locator('#station-heading')).toHaveCount(0);
+    const staleDrafts = await staleTab.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('GymCoachDB');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise<unknown[]>((resolve, reject) => {
+        const tx = db.transaction('machineDrafts', 'readonly');
+        const request = tx.objectStore('machineDrafts').getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return rows.length;
+    });
+    expect(staleDrafts).toBe(0);
+    await staleTab.close();
+
+    // Today shows pending, not saved, and never invites a second draft.
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Workout saved on this device' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/);
+    await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+
+    // The pending state survives reload; the immutable operation stays queued.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Workout saved on this device' })).toBeVisible();
+
+    // Owner-scoped receipt check confirms the exact committed session.
+    await page.getByRole('button', { name: 'Review sync', exact: true }).first().click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Check save status' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Check save status' }).click();
+    await expect(sheet.getByText('Everything is saved on the server.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await sheet.locator('details summary').click();
+    await expect(
+      sheet.getByRole('link', { name: 'Review or correct saved session' }),
+    ).toHaveAttribute('href', /\/history\/[^/]+\/edit$/);
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    // Today now shows the confirmed partial session and offers an explicit
+    // second start only after confirmation.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Partial workout recorded' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View session' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start another in Train' })).toBeVisible();
+    const backup = (await (await page.request.get('/api/backup')).json()) as {
+      sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+    };
+    expect(
+      backup.sessions.filter((session) =>
+        session.sets.some((set) => set.exerciseName !== 'Walking'),
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+test('today: a walk is independently loggable on a lift day and partial walks sum without duplicates', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // Pick this week's Monday (a default lifting day) at a past/current timestamp.
+  const real = new Date();
+  const offset = (real.getDay() + 6) % 7;
+  const clockTime = new Date(real);
+  if (offset > 0) {
+    clockTime.setDate(real.getDate() - offset);
+    clockTime.setHours(9, 0, 0, 0);
+  }
+  await page.clock.install({ time: clockTime });
+  await signup(page);
+
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  for (const [miles, minutes, total] of [
+    ['0.5', '10', '0.50 / 1 mi today'],
+    ['0.5', '15', '1.00 / 1 mi today'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Log walk', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Miles').fill(miles);
+    await dialog.getByLabel('Minutes').fill(minutes);
+    await dialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(total).first()).toBeVisible({ timeout: 15_000 });
+  }
+  await expect
+    .poll(async () => {
+      const dump = (await (await page.request.get('/api/backup')).json()) as {
+        sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+      };
+      return dump.sessions.filter((session) =>
+        session.sets.some((set) => set.exerciseName === 'Walking'),
+      ).length;
+    })
+    .toBe(2);
+  await page.reload();
+  await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible();
+  await expect(page.getByTestId('today-week-summary')).toContainText('1.00 mi walked');
+
+  // Two separate walk operations, each stored once, never merged into one row.
+  const backup = (await (await page.request.get('/api/backup')).json()) as {
+    sessions: Array<{ sets: Array<{ exerciseName: string | null; distanceM: number | null }> }>;
+  };
+  const walks = backup.sessions.filter((session) =>
+    session.sets.some((set) => set.exerciseName === 'Walking'),
+  );
+  expect(walks).toHaveLength(2);
+  const totalMeters = walks.reduce((sum, session) => sum + (session.sets[0]?.distanceM ?? 0), 0);
+  expect(totalMeters).toBeGreaterThan(1609);
+  expect(totalMeters).toBeLessThan(1610);
+});
+
+test('preferences: custom training days and a disabled walk goal drive Today and Train', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // Tuesday 15 Dec 2026 (past, local calendar).
+  await page.clock.install({ time: new Date(2026, 11, 15, 9, 0, 0) });
+  await signup(page);
+  await page.goto('/more/preferences');
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('No unsaved changes');
+
+  // Default Mon/Wed/Fri -> only Tuesday; disable the walk goal.
+  for (const day of ['Mon', 'Wed', 'Fri']) {
+    await page.getByRole('checkbox', { name: new RegExp(day) }).click();
+  }
+  await page.getByRole('checkbox', { name: /Tue/ }).click();
+  await page.getByLabel('Track a daily walk goal').uncheck();
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Apply preferences' }).click();
+  await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId('preferences-dirty-status')).toHaveText('No unsaved changes');
+
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /Tue/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Mon/ })).not.toBeChecked();
+  await expect(page.getByLabel('Track a daily walk goal')).not.toBeChecked();
+
+  // Tuesday is now a chosen lifting day: Start workout primary, independent
+  // Log walk still available, walk goal explicitly off.
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.getByText('Walk goal off').first()).toBeVisible();
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 1 workouts');
+
+  // Wednesday is not scheduled and walk goal is off: calm optional start,
+  // independent walk, and no "walking day" pressure on Train.
+  await page.clock.setSystemTime(new Date(2026, 11, 16, 9, 0, 0));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await page.goto('/machines');
+  await expect(page.getByRole('heading', { name: 'Optional day', level: 1 })).toBeVisible();
+});
+
+test('account switch in another tab hides the previous account workout until sign-in', async ({
+  page,
+  context,
+}) => {
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await logSet(page, 45, 11, false);
+  await skipRest(page);
+  await expect(page.getByText('Set 1 · 45 lb × 11')).toBeVisible();
+
+  const otherTab = await context.newPage();
+  await otherTab.goto('/more');
+  await otherTab.locator('main').getByRole('button', { name: 'Log out' }).click();
+  await expect(otherTab).toHaveURL(/\/login$/);
+  await otherTab.close();
+
+  // The still-open tab sees the shared account change and hides its workout.
+  await expect(page.getByRole('heading', { name: /Signed in to another account/ })).toBeVisible();
+  await expect(page.locator('#station-heading')).toHaveCount(0);
+  await expect(page.getByText('Set 1 · 45 lb × 11')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
 });
 
 test.describe('upgrade with a synthetic outage', () => {

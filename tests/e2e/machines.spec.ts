@@ -225,7 +225,14 @@ async function gotoHistory(page: Page, expectedSessions: number) {
 }
 
 async function finishEarly(page: Page) {
-  await page.getByRole('button', { name: 'Finish early' }).click();
+  const direct = page.getByRole('button', { name: 'Finish early', exact: true });
+  if (await direct.isVisible().catch(() => false)) {
+    await direct.click();
+  } else {
+    // On focused rest the secondary finish/undo actions live in the Plan sheet.
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish early' }).click();
+  }
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Save partial workout' }).click();
 }
@@ -284,7 +291,8 @@ test('new account: Today starts one direct workout with blank weight and no fake
   await signup(page);
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
-  await expect(page.getByText('No body metrics, photo or gym membership required.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.locator('#other-training')).toHaveCount(0);
   await openMachines(page);
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Log set 1 of 2' })).toBeDisabled();

@@ -15,6 +15,7 @@ import {
   parseDisplayWeightToLb,
 } from '@/lib/machines-units';
 import type { MachineWeightUnit } from '@/lib/machines-preferences';
+import type { WatchMirrorController } from '@/components/machines/use-watch-mirror';
 import { variantName, type StationId } from '@/lib/machines';
 import {
   Dialog,
@@ -29,14 +30,31 @@ interface PlanProps {
   onOpenChange: (open: boolean) => void;
   draft: MachineDraft;
   disabled?: boolean;
+  setCount?: number;
+  busy?: boolean;
+  onUndo?: () => void;
+  onFinish?: () => void;
+  watchMirror?: WatchMirrorController;
   onSelect: (station: StationId) => void;
 }
 
 // The plan sheet shows the draft's real order, not a static catalog ordinal:
 // deferred stations move to the end, completed ones stay marked, and only
 // incomplete stations are selectable.
-export function PlanSheet({ open, onOpenChange, draft, disabled = false, onSelect }: PlanProps) {
+export function PlanSheet({
+  open,
+  onOpenChange,
+  draft,
+  disabled = false,
+  setCount = 0,
+  busy = false,
+  onUndo,
+  onFinish,
+  watchMirror,
+  onSelect,
+}: PlanProps) {
   const s = useTranslations('machines.session');
+  const mirrorT = useTranslations('machines.watchMirror');
   const allDone = draft.order.every((station) => stationSetsOf(draft, station).length >= 2);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,6 +121,85 @@ export function PlanSheet({ open, onOpenChange, draft, disabled = false, onSelec
             );
           })}
         </ol>
+        {(onUndo && !allDone) || (onFinish && !allDone) ? (
+          <div className="grid gap-2 border-t border-border pt-3">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {s('sessionActions')}
+            </h3>
+            {onFinish && !allDone && setCount > 0 ? (
+              <button
+                type="button"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                onClick={onFinish}
+                disabled={disabled || busy}
+              >
+                {s('finishEarly')}
+              </button>
+            ) : null}
+            {onUndo && setCount > 0 && !allDone ? (
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+                onClick={onUndo}
+                disabled={disabled || busy}
+              >
+                {s('undoLast')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {watchMirror && watchMirror.devices.length > 0 ? (
+          <div className="grid gap-2 border-t border-border pt-3">
+            <h3 className="font-display text-base font-bold">{mirrorT('title')}</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">{mirrorT('intro')}</p>
+            {watchMirror.devices.length > 1 ? (
+              <label className="grid gap-1 text-xs">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {mirrorT('deviceLabel')}
+                </span>
+                <select
+                  className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+                  value={watchMirror.deviceId}
+                  onChange={(e) => watchMirror.setDeviceId(e.target.value)}
+                  disabled={watchMirror.enabled}
+                >
+                  {watchMirror.devices.map((device) => (
+                    <option key={device.id} value={device.id}>
+                      {device.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <button
+              type="button"
+              className={[
+                'inline-flex min-h-12 items-center justify-center rounded-xl border px-4 text-sm font-semibold',
+                watchMirror.enabled
+                  ? 'border-[hsl(var(--signal))] bg-[hsl(var(--signal))]/10 text-foreground'
+                  : 'border-border bg-background hover:bg-secondary',
+              ].join(' ')}
+              onClick={() => watchMirror.setEnabled(!watchMirror.enabled)}
+              disabled={watchMirror.devices.length === 0}
+              data-testid="watch-mirror-toggle"
+            >
+              {watchMirror.enabled ? mirrorT('disable') : mirrorT('enable')}
+            </button>
+            <p
+              role="status"
+              data-testid="watch-mirror-status"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              {watchMirror.status ?? mirrorT('notMirroring')}
+            </p>
+            {watchMirror.error && (
+              <p role="alert" className="text-xs font-semibold text-[hsl(var(--accent-text))]">
+                {watchMirror.error}
+              </p>
+            )}
+            <p className="text-xs leading-relaxed text-muted-foreground">{mirrorT('staleNote')}</p>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

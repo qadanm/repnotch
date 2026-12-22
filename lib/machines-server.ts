@@ -7,6 +7,8 @@ import {
   effortFromStored,
   exerciseMachineKey,
   getStation,
+  isStationId,
+  isVariant,
   getVariant,
   kgToLb,
   localDay,
@@ -18,7 +20,6 @@ import {
   pound,
   roundTo,
   SETS_PER_STATION,
-  stationVariantByName,
   stations,
   validateLiftSets,
   variantName,
@@ -28,6 +29,8 @@ import {
   type MachineSnapshot,
   type NormalizedMachineInput,
   type PreviousResult,
+  type StationId,
+  type Variant,
   type WeekSessionData,
 } from '@/lib/machines';
 
@@ -361,13 +364,24 @@ interface RawSetRow {
 
 function liftFromSetRow(row: RawSetRow): Lift | null {
   if (row.exercise.category === 'CARDIO') return null;
-  const identity =
-    parseExerciseMachineKey(row.exercise.machineKey) ?? stationVariantByName(row.exercise.name);
+  // Only an exact stored machine key can provide a previous result or load
+  // suggestion. Legacy rows identified only by display name are unknown
+  // equipment and never prefill another machine.
+  const exerciseIdentity = parseExerciseMachineKey(row.exercise.machineKey);
+  const equipmentKey = row.gymEquipment?.machineKey ?? null;
+  const equipmentParts = equipmentKey ? equipmentKey.split(':') : [];
+  const equipmentIdentity =
+    equipmentParts.length === 3 && isStationId(equipmentParts[0]) && isVariant(equipmentParts[1])
+      ? { station: equipmentParts[0] as StationId, variant: equipmentParts[1] as Variant }
+      : null;
+  const identity = exerciseIdentity ?? equipmentIdentity;
   if (!identity) return null;
   const number =
     row.gymEquipment && row.gymEquipment.machineNumber != null
       ? normalizeMachineNumber(row.gymEquipment.machineNumber)
-      : '';
+      : equipmentParts.length === 3
+        ? normalizeMachineNumber(equipmentParts[2] ?? '')
+        : '';
   return {
     station: identity.station,
     variant: identity.variant,

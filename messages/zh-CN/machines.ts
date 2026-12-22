@@ -49,5 +49,8 @@ export const machines = {
     ...en.machineProgress,
     option: '{name} · {sets, plural, other {# 组}}',
     totalSets: '{count, plural, other {已记录 # 组}}',
+    unknownName: '未识别器械 · {exercise}',
+    unknownHint: '没有精确器械身份的旧记录会单独保留，不用于建议起始重量。',
+    unknownOption: '{name} · {sets, plural, other {# 组}}（未知器械身份）',
   },
 };

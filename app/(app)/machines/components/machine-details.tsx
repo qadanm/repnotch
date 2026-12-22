@@ -116,6 +116,25 @@ function MachineDetailsForm({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
+  const initial = {
+    seat: setup?.seat ?? '',
+    adjustments: setup?.adjustments ?? '',
+    pins: (setup?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
+    step: setup?.stepLb != null ? formatDisplayWeight(setup.stepLb, weightUnit) : '',
+    mode: ((setup?.stackPinsLb.length ?? 0) > 0
+      ? 'pins'
+      : setup?.stepLb != null
+        ? 'step'
+        : 'none') as ProgressionMode,
+    number: machineNumber,
+  };
+  const dirty =
+    seat !== initial.seat ||
+    adjustments !== initial.adjustments ||
+    pins !== initial.pins ||
+    step !== initial.step ||
+    mode !== initial.mode ||
+    (!hasSets && number !== initial.number);
 
   function photoErrorText(result: Exclude<PhotoActionResult, 'ok'>): string {
     if (result === 'decode') return t('photoReadError');
@@ -486,6 +505,14 @@ function MachineDetailsForm({
           {formError}
         </p>
       )}
+      <p
+        role="status"
+        className={
+          dirty ? 'text-sm font-semibold text-foreground' : 'text-sm text-muted-foreground'
+        }
+      >
+        {dirty ? t('unsaved') : t('noChanges')}
+      </p>
 
       <div className="grid grid-cols-2 gap-2.5">
         <button
@@ -511,6 +538,7 @@ function MachineDetailsForm({
 export function MachineDetailsSheet({ open, ...props }: Props) {
   const t = useTranslations('machines.details');
   const s = useTranslations('machines.session');
+  const artT = useTranslations('machines.art');
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent
@@ -523,6 +551,15 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
           </DialogTitle>
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
+        <div className="grid gap-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- original local vector artwork */}
+          <img
+            src={`/repnotch/machines/${props.station}-${props.variant}.svg`}
+            alt=""
+            className="h-36 w-full rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          />
+          <p className="text-xs text-muted-foreground">{artT('note')}</p>
+        </div>
         <MachineDetailsForm
           key={`${props.station}:${props.variant}:${props.machineNumber}`}
           {...props}

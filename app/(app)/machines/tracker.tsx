@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { isTrainingDay } from '@/lib/machines-read-model.mjs';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   AlertDialog,
@@ -18,7 +19,6 @@ import type { MachineDraftRecord, MachineOutboxRecord } from '@/lib/indexeddb';
 import {
   STATION_IDS,
   isStationId,
-  isSuggestedLiftDay,
   isVariant,
   localDay,
   machineKey,
@@ -90,6 +90,7 @@ import {
 } from '@/lib/machines-sync';
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
+import { useWatchMirror } from '@/components/machines/use-watch-mirror';
 import { RestTimer } from './components/rest-timer';
 import { ReviewCard } from './components/review-card';
 import { StationCard } from './components/station-card';
@@ -179,6 +180,7 @@ export default function Tracker({
   const [accountChanged, setAccountChanged] = useState(false);
   const [outbox, setOutbox] = useState<MachineOutboxRecord[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [idleNotice, setIdleNotice] = useState<string | null>(null);
   const [, setOccupiedNotice] = useState<string | null>(null);
   const [deferSnapshot, setDeferSnapshot] = useState<{
     name: string;
@@ -194,6 +196,8 @@ export default function Tracker({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [receipts, setReceipts] = useState<Record<string, ReceiptResult>>({});
+  const [headerStatic, setHeaderStatic] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
 
   const pageInstanceRef = useRef<string | null>(null);
   const loggingRef = useRef(false);
@@ -574,6 +578,7 @@ export default function Tracker({
   );
 
   const activeDraft = record?.draft ?? null;
+  const watchMirror = useWatchMirror({ userId, draft: activeDraft });
   const stale = activeDraft ? isDraftStale(activeDraft, nowMs || activeDraft.startedAt) : false;
   const isComplete = activeDraft ? draftComplete(activeDraft) : false;
   const todayComplete = todaySummary?.full ?? false;
@@ -586,11 +591,20 @@ export default function Tracker({
     ? t('header.activeTitle')
     : todayComplete
       ? t('header.doneTodayTitle')
-      : isSuggestedLiftDay(displayNow)
+      : isTrainingDay(displayNow, preferences.trainingDays)
         ? t('header.liftDayTitle')
-        : t('header.walkDayTitle');
+        : preferences.walkGoalEnabled
+          ? t('header.walkDayTitle')
+          : t('header.optionalDayTitle');
 
-  const showWalkFirst = !activeDraft && !isSuggestedLiftDay(displayNow);
+  const unresolvedLift = outbox.some(
+    (op) => op.kind === 'lift' && (op.status !== 'saved' || !op.serverId),
+  );
+
+  const showWalkFirst =
+    !activeDraft &&
+    preferences.walkGoalEnabled &&
+    !isTrainingDay(displayNow, preferences.trainingDays);
 
   useEffect(() => {
     if (loading || window.location.hash !== '#walk-heading') return;
@@ -663,6 +677,16 @@ export default function Tracker({
       setOccupiedNotice(null);
       setNowMs(now);
     } catch (err) {
+      if (err instanceof MachineStorageError && err.code === 'unresolved-finish') {
+        setIdleNotice(t('draft.unresolvedFinish'));
+        setNowMs(Date.now());
+        try {
+          await refreshOutbox();
+        } catch {
+          // The notice still explains the guard.
+        }
+        return;
+      }
       handleStoreError(err);
     }
   }
@@ -1455,6 +1479,34 @@ export default function Tracker({
   const currentStationSets = activeDraft ? stationSetsOf(activeDraft, currentStation).length : 0;
   const busy = logging || finishing || conflict;
 
+  // Keep the session header sticky only while it is a small share of the
+  // visible viewport. At 320px/200% or short landscape it becomes static so
+  // the station and Log button never lose half the screen; no actions are hidden.
+  useEffect(() => {
+    if (!activeDraft) {
+      setHeaderStatic(false);
+      return;
+    }
+    const el = headerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const height = el.getBoundingClientRect().height;
+      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      const next = height > viewport * 0.24 || window.innerWidth < 360 || viewport < 500;
+      setHeaderStatic((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, [activeDraft, setCount, loading]);
+
   const alerts = (
     <>
       {accountChanged && (
@@ -1491,10 +1543,12 @@ export default function Tracker({
     </>
   );
 
-  const activeFooter =
+  const activeFooter = (restMode: boolean) =>
     activeDraft && !isComplete && !stale ? (
       <div className="grid gap-2">
-        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+        <div
+          className={restMode ? 'grid gap-2' : 'grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2'}
+        >
           <button
             type="button"
             className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
@@ -1503,7 +1557,7 @@ export default function Tracker({
           >
             {s('recordedSets', { count: setCount })}
           </button>
-          {setCount > 0 ? (
+          {!restMode && setCount > 0 ? (
             <button
               type="button"
               className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
@@ -1512,11 +1566,9 @@ export default function Tracker({
             >
               {s('finishEarly')}
             </button>
-          ) : (
-            <span />
-          )}
+          ) : null}
         </div>
-        {setCount > 0 && (
+        {!restMode && setCount > 0 && (
           <button
             type="button"
             className="inline-flex min-h-11 items-center justify-center self-start rounded-lg px-2 text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
@@ -1601,7 +1653,10 @@ export default function Tracker({
   return (
     <div className="flex min-h-screen min-w-0 flex-1 flex-col">
       {activeDraft ? (
-        <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur">
+        <header
+          ref={headerRef}
+          className={`${headerStatic ? 'relative' : 'sticky top-0'} z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur ${styles.activeHeader}`}
+        >
           <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
             <Link
               href="/"
@@ -1613,7 +1668,7 @@ export default function Tracker({
               className="mx-auto text-center font-mono text-xs font-bold text-muted-foreground"
               aria-live="polite"
             >
-              {s('setsCount', { done: setCount })}
+              {accountChanged ? '—' : s('setsCount', { done: setCount })}
             </p>
             <button
               type="button"
@@ -1655,6 +1710,24 @@ export default function Tracker({
           <p role="status" className={styles.loading}>
             {t('draft.opening')}
           </p>
+        ) : accountChanged ? (
+          <section
+            className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
+            aria-labelledby="account-changed-heading"
+          >
+            <h2
+              id="account-changed-heading"
+              className="font-display text-2xl font-bold tracking-tight"
+            >
+              {t('draft.accountChanged')}
+            </h2>
+            <Link
+              href="/login"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
+            >
+              {t('draft.signInAgain')}
+            </Link>
+          </section>
         ) : activeDraft ? (
           <>
             <SyncStatusBar
@@ -1698,7 +1771,7 @@ export default function Tracker({
                   onReturn={() => void skipRest()}
                   disabled={busy}
                 />
-                {activeFooter}
+                {activeFooter(true)}
               </>
             ) : !stale ? (
               <>
@@ -1725,7 +1798,7 @@ export default function Tracker({
                   onMoveToEnd={() => void moveToEnd()}
                   onOpenDetails={() => setDetailsOpen(true)}
                 />
-                {activeFooter}
+                {activeFooter(false)}
               </>
             ) : null}
           </>
@@ -1738,6 +1811,11 @@ export default function Tracker({
               onOpenDetails={() => setSyncOpen(true)}
             />
             {alerts}
+            {idleNotice && (
+              <p role="alert" className="text-sm font-semibold text-[hsl(var(--accent-text))]">
+                {idleNotice}
+              </p>
+            )}
             <header className="grid gap-1">
               <p className="rn-label">{displayDate}</p>
               <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
@@ -1766,20 +1844,27 @@ export default function Tracker({
                 <p className={styles.hint}>{t('plan.completeToday')}</p>
               ) : (
                 <p className={styles.hint}>
-                  {isSuggestedLiftDay(displayNow) ? t('plan.introLift') : t('plan.introWalk')}
+                  {isTrainingDay(displayNow, preferences.trainingDays)
+                    ? t('plan.introLift')
+                    : preferences.walkGoalEnabled
+                      ? t('plan.introWalk')
+                      : t('plan.introOpen')}
                 </p>
               )}
               <p className={styles.guideSummary}>{t('plan.guideSummary')}</p>
               <button
                 type="button"
                 className={styles.primaryButton}
-                onClick={() => void startWorkout()}
+                onClick={() => (unresolvedLift ? setSyncOpen(true) : void startWorkout())}
               >
-                {todayComplete
-                  ? t('plan.startAnother')
-                  : isSuggestedLiftDay(displayNow)
-                    ? t('plan.start')
-                    : t('plan.openPlan')}
+                {unresolvedLift
+                  ? t('today.reviewSync')
+                  : todayComplete
+                    ? t('plan.startAnother')
+                    : isTrainingDay(displayNow, preferences.trainingDays) ||
+                        !preferences.walkGoalEnabled
+                      ? t('plan.start')
+                      : t('plan.openPlan')}
               </button>
               <Link href="/history" className={styles.inlineLink}>
                 {t('plan.historyLink')}
@@ -1830,6 +1915,25 @@ export default function Tracker({
             onOpenChange={setPlanOpen}
             draft={activeDraft}
             disabled={busy || stale}
+            setCount={setCount}
+            onUndo={
+              setCount > 0
+                ? () => {
+                    setPlanOpen(false);
+                    void undoLast();
+                  }
+                : undefined
+            }
+            onFinish={
+              setCount > 0 && !isComplete
+                ? () => {
+                    setPlanOpen(false);
+                    requestFinish();
+                  }
+                : undefined
+            }
+            busy={logging || finishing}
+            watchMirror={watchMirror}
             onSelect={(station) => {
               if (station === activeDraft.current) return;
               void selectStation(station);

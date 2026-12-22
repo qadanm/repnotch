@@ -32,7 +32,13 @@ export const LEGACY_KEY_PREFIX = 'machine-day:';
 
 export class MachineStorageError extends Error {
   constructor(
-    public readonly code: 'malformed' | 'insecure-context' | 'conflict' | 'lease' | 'unavailable',
+    public readonly code:
+      | 'malformed'
+      | 'insecure-context'
+      | 'conflict'
+      | 'lease'
+      | 'unavailable'
+      | 'unresolved-finish',
     message: string,
   ) {
     super(message);
