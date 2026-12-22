@@ -1,21 +1,28 @@
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ApiError, handleApiError, parseJsonBody } from '@/lib/api';
 import { db } from '@/lib/db';
+import { lockMachineUser } from '@/lib/machines-server';
 import { rateLimit } from '@/lib/rate-limit';
 import {
   NATIVE_SCOPES,
   clientIp,
+  ensureAccountBinding,
   generateDeviceToken,
+  getServerInstanceId,
   hashChallenge,
   hashDeviceToken,
   hashPairingCode,
   nativeDeviceView,
+  normalizedOrigin,
   normalizePairingCode,
+  pairingBindingResponse,
 } from '@/lib/native/pairing';
 
 const bodySchema = z
   .object({
+    protocolVersion: z.number().int().optional(),
     challenge: z.string().min(32).max(128).optional(),
     code: z.string().min(8).max(16).optional(),
     sourceId: z.string().uuid(),
@@ -28,11 +35,12 @@ const bodySchema = z
 
 // POST /api/native/pair
 // Exchanges a browser-created one-time challenge (or manual short code) for a
-// 32-byte device bearer token. No ambient cookie/JWT is accepted here. The
+// scoped device bearer token. No ambient cookie/JWT is accepted here. The
 // challenge expires after 5 minutes and is consumed in the same transaction
-// that creates or re-enables the device. Production native clients require
-// verified HTTPS (loopback allowed only for simulator development); no CORS
-// headers are returned because the companion calls this directly.
+// that creates/rotates the device. v1 clients receive the original response
+// shape; protocolVersion 2 also returns the verified server/account/device
+// binding used for partitioned local storage. A v2 exchange for an already
+// active source rotates the token/epoch under the same user+device lock.
 export async function POST(req: Request) {
   try {
     const rl = rateLimit(`native-pair-exchange:${clientIp(req)}`, 10, 60_000);
@@ -72,8 +80,12 @@ export async function POST(req: Request) {
     const tokenHash = hashDeviceToken(token);
     const tokenLast4 = token.slice(-4);
     const deviceName = body.deviceName?.trim() || 'iPhone companion';
+    const protocolVersion = body.protocolVersion === 2 ? 2 : 1;
+    const instanceId = await getServerInstanceId();
+    const origin = normalizedOrigin(req);
 
-    const device = await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
+      await lockMachineUser(tx, challengeRow!.userId);
       const consumed = await tx.nativePairingChallenge.updateMany({
         where: {
           id: challengeRow!.id,
@@ -85,17 +97,26 @@ export async function POST(req: Request) {
       });
       if (consumed.count !== 1) throw new ApiError(401, 'Invalid or expired pairing code.');
 
+      const accountBinding = await ensureAccountBinding(tx, challengeRow!.userId);
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: challengeRow!.userId },
+        select: { displayName: true },
+      });
+      const accountLabel = user.displayName?.trim() || 'Repnotch account';
       const existing = await tx.nativeDevice.findUnique({
         where: { userId_sourceId: { userId: challengeRow!.userId, sourceId: body.sourceId } },
       });
-      if (existing && !existing.revokedAt) {
+      if (existing?.revokedAt === null && protocolVersion !== 2) {
         throw new ApiError(
           409,
           'This device source is already paired. Revoke it before pairing again.',
         );
       }
+      let device;
       if (existing) {
-        return tx.nativeDevice.update({
+        await tx.$queryRaw`SELECT id FROM "NativeDevice" WHERE id = ${existing.id} FOR UPDATE`;
+        await tx.nativeWatchMirror.deleteMany({ where: { deviceId: existing.id } });
+        device = await tx.nativeDevice.update({
           where: { id: existing.id },
           data: {
             name: deviceName,
@@ -105,30 +126,47 @@ export async function POST(req: Request) {
             bodyMassOptIn: body.bodyMassOptIn,
             revokedAt: null,
             lastUsedAt: null,
+            deviceId: existing.deviceId ?? randomUUID(),
+            accountBinding,
+            epoch: existing.epoch + 1,
+          },
+        });
+      } else {
+        device = await tx.nativeDevice.create({
+          data: {
+            userId: challengeRow!.userId,
+            name: deviceName,
+            sourceId: body.sourceId,
+            tokenHash,
+            tokenLast4,
+            scopes: [...NATIVE_SCOPES],
+            bodyMassOptIn: body.bodyMassOptIn,
+            deviceId: randomUUID(),
+            accountBinding,
+            epoch: 1,
           },
         });
       }
-      return tx.nativeDevice.create({
-        data: {
-          userId: challengeRow!.userId,
-          name: deviceName,
-          sourceId: body.sourceId,
-          tokenHash,
-          tokenLast4,
-          scopes: [...NATIVE_SCOPES],
-          bodyMassOptIn: body.bodyMassOptIn,
-        },
-      });
+      return { device, accountBinding, accountLabel };
     });
 
-    return NextResponse.json(
-      {
-        token,
-        device: nativeDeviceView(device),
-        scopes: [...NATIVE_SCOPES],
-      },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
+    const responseBody: Record<string, unknown> = {
+      token,
+      device: nativeDeviceView(result.device),
+      scopes: [...NATIVE_SCOPES],
+    };
+    if (protocolVersion === 2) {
+      responseBody.protocolVersion = 2;
+      responseBody.accountLabel = result.accountLabel;
+      responseBody.binding = pairingBindingResponse({
+        origin,
+        instanceId,
+        accountBinding: result.accountBinding,
+        deviceId: result.device.deviceId ?? result.device.id,
+        epoch: result.device.epoch,
+      });
+    }
+    return NextResponse.json(responseBody, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return handleApiError(err);
   }

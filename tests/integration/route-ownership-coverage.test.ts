@@ -55,6 +55,7 @@ const COVERED_ELSEWHERE: Record<string, string> = {
   // Optional native companion (Phase 3): cross-account revoke and device-scoped receipts are tested there.
   'app/api/native/devices/[id]/route.ts': 'tests/integration/native-health.test.ts',
   'app/api/native/receipts/[opId]/route.ts': 'tests/integration/native-health.test.ts',
+  'app/api/native/reviews/[id]/resolve/route.ts': 'tests/integration/native-health.test.ts',
 };
 
 // Routes that take a resource id in the request body AND are not already

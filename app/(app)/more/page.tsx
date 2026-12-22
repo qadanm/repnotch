@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { requireSession } from '@/lib/auth';
+import { ensureLegacyReviews } from '@/lib/native/reviews';
+import { db } from '@/lib/db';
 import {
   BarChart3,
   BookOpen,
@@ -29,6 +32,20 @@ const TRAINING_LINKS = [
 // desktop rail repeats them so nothing is hidden on wide screens.
 export default async function MorePage() {
   const t = await getTranslations('navigation');
+  const dashboardT = await getTranslations('dashboard');
+  const format = await getFormatter();
+  const session = await requireSession();
+  // Inherited legacy session runner: keep an unfinished generic workout
+  // reachable here instead of crowding Today.
+  await ensureLegacyReviews(session.userId).catch(() => {});
+  const nativeReviewCount = await db.nativeHealthReview.count({
+    where: { userId: session.userId, state: 'open' },
+  });
+  const inProgressSession = await db.session.findFirst({
+    where: { userId: session.userId, finishedAt: null },
+    orderBy: { startedAt: 'desc' },
+    select: { id: true, startedAt: true },
+  });
   return (
     <main className="flex-1 px-4 py-6 sm:px-6">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -38,6 +55,34 @@ export default async function MorePage() {
           </h1>
           <p className="text-[15px] text-muted-foreground">{t('moreSubtitle')}</p>
         </header>
+
+        {inProgressSession ? (
+          <section aria-labelledby="more-active-session-heading" className="grid gap-2">
+            <h2 id="more-active-session-heading" className="rn-label">
+              {dashboardT('activeSession')}
+            </h2>
+            <Link
+              href={`/session/${inProgressSession.id}`}
+              className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-base font-semibold hover:bg-secondary/60"
+            >
+              <span className="min-w-0">
+                <span className="block">{dashboardT('resumeSession')}</span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {dashboardT('startedOn', {
+                    name: dashboardT('sessionFallback'),
+                    date: format.dateTime(inProgressSession.startedAt, {
+                      day: '2-digit',
+                      month: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })}
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </section>
+        ) : null}
 
         <section aria-labelledby="more-training-heading" className="grid gap-2">
           <h2 id="more-training-heading" className="rn-label">
@@ -66,6 +111,23 @@ export default async function MorePage() {
           <h2 id="more-account-heading" className="rn-label">
             {t('moreAccount')}
           </h2>
+          {nativeReviewCount > 0 && (
+            <Link
+              href="/settings#health-reviews"
+              className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-base font-semibold hover:bg-secondary/60"
+            >
+              <span className="min-w-0 flex-1">
+                {(await getTranslations('machines.nativeReviews'))('title')}
+              </span>
+              <span
+                data-testid="more-review-count"
+                className="rounded-full bg-[hsl(var(--signal))] px-2 py-0.5 font-mono text-xs font-bold text-[#141716]"
+              >
+                {nativeReviewCount}
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          )}
           <Link
             href="/settings"
             className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-base font-semibold hover:bg-secondary/60"

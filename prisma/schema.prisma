@@ -69,6 +69,10 @@ model User {
   nativeDevices     NativeDevice[]
   nativePairingChallenges NativePairingChallenge[]
   nativeHealthReceipts NativeHealthReceipt[]
+  nativeSamples     NativeHealthSample[]
+  nativeReviews     NativeHealthReview[]
+  nativeWatchMirrors NativeWatchMirror[]
+  nativeAccountBinding String? @unique
   mcpBackfillAudits McpHistoricalEquipmentBackfillAudit[]
   mcpWriteAudits    McpWriteAudit[]
   activeGymId      String?
@@ -815,12 +819,17 @@ model NativeDevice {
   sourceId      String
   tokenHash     String    @unique
   tokenLast4    String
+  // Phase 4 v2 verified binding. Nullable only for legacy v1 device rows.
+  deviceId      String?   @unique
+  accountBinding String?
+  epoch         Int       @default(1)
   scopes        String[]  @default(["health:import", "health:receipt:read"])
   bodyMassOptIn Boolean   @default(false)
   createdAt     DateTime  @default(now())
   lastUsedAt    DateTime?
   revokedAt     DateTime?
   receipts      NativeHealthReceipt[]
+  watchMirror   NativeWatchMirror?
 
   @@unique([userId, sourceId])
   @@index([userId, revokedAt])
@@ -850,6 +859,11 @@ model NativeHealthReceipt {
   sourceId          String
   kind              String
   fingerprint       String
+  // Phase 4 additive v2 fields; v1 rows keep defaults.
+  protocolVersion   Int      @default(1)
+  sampleKey         String?
+  reviewId          String?
+  instanceId        String?
   eventAt           DateTime
   status            String
   reason            String?
@@ -859,4 +873,95 @@ model NativeHealthReceipt {
 
   @@unique([deviceId, operationId, kind])
   @@index([userId, createdAt])
+}
+
+
+// Stable opaque identity of this self-hosted database. Never derived from the
+// hostname/env; restored backups keep it, a fresh database gets a new random
+// value. Used to bind native queues to this exact server instance.
+model ServerInstance {
+  key        String   @id
+  instanceId String   @unique
+  createdAt  DateTime @default(now())
+}
+
+// Stable pseudonymous HealthKit sample identity inside one account+instance.
+// sampleKey is a SHA-256-derived opaque key; raw HealthKit UUIDs are not
+// retained. One row links an imported record and/or keeps a source tombstone.
+model NativeHealthSample {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instanceId        String
+  sampleKey         String
+  kind              String
+  sourceId          String
+  eventAt           DateTime
+  sessionId         String?
+  bodyweightEntryId String?
+  receiptId         String?
+  tombstone         Boolean  @default(false)
+  tombstoneAt       DateTime?
+  createdAt         DateTime @default(now())
+
+  @@unique([userId, instanceId, sampleKey])
+  @@index([userId, createdAt])
+}
+
+// Durable, owner-resolvable review for a quarantined native health event.
+// The receipt outcome stays immutable; this row carries the minimal typed data
+// needed to actually resolve the item and an optimistic revision guard.
+model NativeHealthReview {
+  id                       String    @id @default(cuid())
+  userId                   String
+  user                     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instanceId               String
+  sampleKey                String?
+  sampleId                 String?
+  receiptId                String?
+  deviceId                 String?
+  kind                     String
+  reason                   String
+  state                    String    @default("open")
+  revision                 Int       @default(1)
+  payload                  Json?
+  eventAt                  DateTime?
+  resolution               String?
+  resolutionNote           String?
+  resolutionIdempotencyKey String?
+  linkedSessionId          String?
+  linkedBodyweightEntryId  String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  resolvedAt               DateTime?
+
+  @@index([userId, state])
+  @@index([receiptId])
+  @@unique([receiptId, reason])
+}
+
+
+// Ephemeral opt-in read-only watch projection. Contains no weights, reps,
+// health samples, notes, tokens or account identifiers; expires within 60-120s.
+// One active projection per paired device; replaced atomically with monotonic
+// session/epoch/seq and cleared on disable, end, rotation or revocation.
+model NativeWatchMirror {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId    String        @unique
+  device      NativeDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  sessionId   String
+  epoch       Int
+  seq         Int
+  mode        String
+  done        Int
+  total       Int
+  station     String
+  restEndsAt  DateTime?
+  sentAt      DateTime
+  expiresAt   DateTime
+  updatedAt   DateTime      @updatedAt
+
+  @@index([userId, updatedAt])
 }
