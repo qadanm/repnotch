@@ -408,7 +408,7 @@ export function PreferencesForm({
         </p>
       )}
 
-      <div className="sticky bottom-2 z-10 grid gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
+      <div className="preferences-apply-bar sticky z-10 grid gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
         <p
           role="status"
           data-testid="preferences-dirty-status"

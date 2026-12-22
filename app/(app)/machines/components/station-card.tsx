@@ -306,7 +306,16 @@ export function StationCard({
               <input
                 id={weightId}
                 name="lb"
-                className="h-[56px] w-full min-w-0 flex-1 bg-transparent px-1 text-center font-display text-[1.65rem] font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className={[
+                  'h-[56px] w-full min-w-0 flex-1 bg-transparent px-0 text-center font-display font-bold leading-none tracking-tight outline-none [appearance:textfield] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+                  // Long converted values such as 24.95 kg (5 chars) or 1102.5
+                  // must stay fully visible between the 44px stepper buttons.
+                  loadText.length >= 6
+                    ? 'text-[1.2rem]'
+                    : loadText.length >= 5
+                      ? 'text-[1.4rem]'
+                      : 'text-[1.65rem]',
+                ].join(' ')}
                 type="number"
                 inputMode="decimal"
                 step="any"

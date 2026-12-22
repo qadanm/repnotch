@@ -90,7 +90,9 @@ async function signup(page: Page, name = 'Machine E2E', email = uniqueEmail()) {
 }
 
 async function openMachines(page: Page) {
-  const start = page.getByRole('button', { name: 'Start workout', exact: true });
+  // On a default walk-first weekday Today's secondary action is "Start optional
+  // workout"; both it and a lifting-day "Start workout" open the same draft.
+  const start = page.getByRole('button', { name: /^(Start workout|Start optional workout)$/ });
   const resume = page.getByRole('link', { name: 'Resume workout', exact: true });
   await expect(start.or(resume).first()).toBeVisible();
   if (await start.count()) await start.click();
@@ -288,6 +290,9 @@ function healthXml(workouts: HealthWorkoutFixture[], masses: HealthMassFixture[]
 test('new account: Today starts one direct workout with blank weight and no fake data', async ({
   page,
 }) => {
+  // Deterministic Monday (default lifting day) so Start workout is the primary
+  // Today action regardless of the real weekday CI runs on.
+  await page.clock.install({ time: new Date(2026, 11, 21, 10, 0, 0) });
   await signup(page);
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();

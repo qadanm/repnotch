@@ -477,6 +477,7 @@ export const machines = {
     open: 'Open sync details',
     close: 'Close',
     idle: 'Everything is saved on the server.',
+    offlineShort: 'Offline',
     pendingSaved: 'Saved on this device · {count} waiting to sync',
     actionRequired: '{count, plural, one {# item needs attention} other {# items need attention}}',
     syncing: 'Saving…',

@@ -1171,7 +1171,11 @@ export default function Tracker({
       values.machineNumber !== chosenMachineNumber(draft, station, variant) &&
       stationSetsOf(draft, station).length === 0
     ) {
-      return switchMachine(values.machineNumber);
+      // Switch to the chosen physical unit first, then still save the seat,
+      // notes and pin setup the user entered in the same Details sheet. Before
+      // Phase 4 this returned after switching and silently discarded them.
+      const switched = await switchMachine(values.machineNumber);
+      if (switched !== 'ok') return switched;
     }
     if (!hasSecureCrypto()) {
       setStorageIssue({ code: 'insecure', fatal: false });
@@ -1954,6 +1958,14 @@ export default function Tracker({
             variant={currentVariant}
             machineNumber={currentMachineNumber}
             setup={currentSetup}
+            setupForNumber={(number) =>
+              machineSetupFor(
+                effectiveSetups,
+                currentStation,
+                currentVariant,
+                normalizeMachineNumber(number),
+              )
+            }
             photoUrl={currentPhotoUrl}
             hasSets={currentStationSets > 0}
             weightUnit={activeWeightUnit}

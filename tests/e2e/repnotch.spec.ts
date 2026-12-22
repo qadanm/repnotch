@@ -62,6 +62,10 @@ function uniqueEmail(prefix = 'repnotch') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
 }
 
+// Deterministic Monday (a default lifting day) in the recent past so tests that
+// exercise Today's direct Start action do not depend on the real weekday.
+const LIFT_DAY = new Date(2026, 11, 21, 10, 0, 0);
+
 async function signup(page: Page) {
   const email = uniqueEmail();
   await page.goto('/signup');
@@ -187,6 +191,7 @@ test('today: first use starts one direct workout, keeps every section and drops 
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
 
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
@@ -285,6 +290,7 @@ test('today: a suggested walking day offers the walk first and a real Log walk d
 });
 
 test('today: an unfinished circuit is resumed before any new start', async ({ page }) => {
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page).toHaveURL(/\/machines$/);
@@ -312,6 +318,7 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
   page,
 }) => {
   test.setTimeout(120_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -338,12 +345,14 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
   ).toBeVisible();
   await expect(page.getByText(/Seat 4/).first()).toBeVisible();
 
-  // Switching to a second physical unit reloads only its own (empty) history.
-  await saveSetup(page, { machineNumber: '2' }, { expectResponse: false });
+  // Switching to a second physical unit reloads only its own (empty) history,
+  // and setup entered in the same Details sheet is kept, not silently dropped.
+  await saveSetup(page, { machineNumber: '2', seat: '7', pins: '60, 70' });
   await expect(page.getByText(/Machine #2/).first()).toBeVisible();
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await expect(page.getByText('First visit on this machine')).toBeVisible();
   await expect(page.getByText(/Try 55 lb/)).toHaveCount(0);
+  await expect(page.getByText(/Seat 7/).first()).toBeVisible();
 
   // The stale load from machine 1 must never come back after a reload.
   await page.reload();
@@ -372,7 +381,7 @@ test('pins: a real next pin is offered, a second unit starts clean and survives 
 test('circuit: rest announces readiness once, never auto-logs, and defer can be undone', async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -417,7 +426,12 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   page,
 }) => {
   await signup(page);
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  // Start from Train so this test never depends on whether the real current
+  // day is a default lifting day; its date assertions below use the real day.
+  await page.goto('/machines');
+  await page
+    .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+    .click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 40, 10, false);
   await skipRest(page);
@@ -498,6 +512,7 @@ test.describe('ambiguous finish without a service worker', () => {
     page,
   }) => {
     test.setTimeout(90_000);
+    await page.clock.install({ time: LIFT_DAY });
     await signup(page);
     await page.getByRole('button', { name: 'Start workout', exact: true }).click();
     await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -577,6 +592,7 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   page,
 }) => {
   test.setTimeout(150_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.goto('/more');
   await page.getByRole('link', { name: 'Training preferences' }).click();
@@ -845,6 +861,7 @@ test.describe('pending finish projection without a service worker', () => {
     context,
   }) => {
     test.setTimeout(120_000);
+    await page.clock.install({ time: LIFT_DAY });
     await signup(page);
     // A second tab opened while idle still shows Start after the first tab
     // finishes; the store transaction guard (not React state) must block it.
@@ -1053,6 +1070,7 @@ test('account switch in another tab hides the previous account workout until sig
   page,
   context,
 }) => {
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
@@ -1077,6 +1095,7 @@ test('watch mirror: opt-in from active session sends sparse read-only projection
   page,
 }) => {
   test.setTimeout(120_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   const userId = await page.evaluate(() =>
     window.localStorage.getItem('gymcoach-signed-in-account'),
@@ -1401,6 +1420,7 @@ test('correction: edit an unsubmitted set offline without changing current input
   context,
 }) => {
   test.setTimeout(90_000);
+  await page.clock.install({ time: LIFT_DAY });
   await signup(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');

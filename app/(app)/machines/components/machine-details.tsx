@@ -71,6 +71,7 @@ interface Props {
   hasSets: boolean;
   weightUnit?: MachineWeightUnit;
   disabled?: boolean;
+  setupForNumber?: (machineNumber: string) => MachineSetupRecord | null;
   onSelectVariant: (variant: Variant) => Promise<void> | void;
   onSaveSetup: (values: SetupFormValues) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
   onPickPhoto: (file: File) => Promise<PhotoActionResult>;
@@ -88,6 +89,7 @@ function MachineDetailsForm({
   hasSets,
   weightUnit = 'LB',
   disabled = false,
+  setupForNumber,
   onSelectVariant,
   onSaveSetup,
   onPickPhoto,
@@ -113,6 +115,7 @@ function MachineDetailsForm({
   const [saving, setSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const setupTouched = useRef(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
@@ -127,6 +130,17 @@ function MachineDetailsForm({
         ? 'step'
         : 'none') as ProgressionMode,
     number: machineNumber,
+  };
+  const applySetupFields = (target: MachineSetupRecord | null) => {
+    setSeat(target?.seat ?? '');
+    setAdjustments(target?.adjustments ?? '');
+    setPins(
+      (target?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
+    );
+    setStep(target?.stepLb != null ? formatDisplayWeight(target.stepLb, weightUnit) : '');
+    setMode(
+      (target?.stackPinsLb.length ?? 0) > 0 ? 'pins' : target?.stepLb != null ? 'step' : 'none',
+    );
   };
   const dirty =
     seat !== initial.seat ||
@@ -289,7 +303,15 @@ function MachineDetailsForm({
             maxLength={6}
             placeholder={t('machinePlaceholder')}
             value={hasSets ? machineNumber : number}
-            onChange={(e) => setNumber(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setNumber(next);
+              // Typing a different physical unit loads that unit's own saved
+              // setup, unless the user has already edited setup fields here.
+              if (!setupTouched.current && setupForNumber) {
+                applySetupFields(setupForNumber(next));
+              }
+            }}
             disabled={disabled || hasSets || switching}
           />
         </label>
@@ -314,7 +336,10 @@ function MachineDetailsForm({
               maxLength={35}
               placeholder={t('seatPlaceholder')}
               value={seat}
-              onChange={(e) => setSeat(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setSeat(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
@@ -329,7 +354,10 @@ function MachineDetailsForm({
               maxLength={200}
               placeholder={t('adjustmentsPlaceholder')}
               value={adjustments}
-              onChange={(e) => setAdjustments(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setAdjustments(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
@@ -355,6 +383,7 @@ function MachineDetailsForm({
                 value={option.id}
                 checked={mode === option.id}
                 onChange={() => {
+                  setupTouched.current = true;
                   setMode(option.id);
                   setFormError(null);
                 }}
@@ -380,7 +409,10 @@ function MachineDetailsForm({
               inputMode="decimal"
               placeholder={t('pinsPlaceholder')}
               value={pins}
-              onChange={(e) => setPins(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setPins(e.target.value);
+              }}
               disabled={disabled}
               aria-invalid={formError != null ? true : undefined}
             />
@@ -400,7 +432,10 @@ function MachineDetailsForm({
               min="0"
               max={MAX_LB}
               value={step}
-              onChange={(e) => setStep(e.target.value)}
+              onChange={(e) => {
+                setupTouched.current = true;
+                setStep(e.target.value);
+              }}
               disabled={disabled}
             />
           </label>
