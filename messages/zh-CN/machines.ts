@@ -39,5 +39,10 @@ export const machines = {
     pendingSync: '{count, plural, other {# 项等待同步}}',
     noRequirements: '无需身体数据、照片或健身房会员。',
     illustrationNote: 'Repnotch 编辑插图。',
+    needsAttention: '{count, plural, other {# 项需要处理}}',
+  },
+  sync: {
+    ...en.sync,
+    actionRequired: '{count, plural, other {# 项需要处理}}',
   },
 };

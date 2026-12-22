@@ -23,8 +23,12 @@
     --card-foreground: 160 7% 8.4%;
     --popover: 0 0% 100%;
     --popover-foreground: 160 7% 8.4%;
-    --primary: 12.8 100% 57.6%;
-    --primary-foreground: 160 7% 8.4%;
+    /* Phase 3: ink primary actions on paper (signal is an accent, not a CTA). */
+    --primary: 160 7% 8.4%;
+    --primary-foreground: 51.4 28% 95.1%;
+    --signal: 12.8 100% 57.6%;
+    --signal-foreground: 160 7% 8.4%;
+    --accent-text: 15.6 88% 35%;
     --secondary: 51.4 15.6% 91.2%;
     --secondary-foreground: 160 7% 8.4%;
     --muted: 51.4 15.6% 91.2%;
@@ -48,8 +52,11 @@
     --card-foreground: 51.4 28% 95.1%;
     --popover: 150 5.4% 14.5%;
     --popover-foreground: 51.4 28% 95.1%;
-    --primary: 12.8 100% 57.6%;
+    --primary: 51.4 28% 95.1%;
     --primary-foreground: 160 7% 8.4%;
+    --signal: 12.8 100% 57.6%;
+    --signal-foreground: 160 7% 8.4%;
+    --accent-text: 16.4 100% 71.4%;
     --secondary: 144 5.4% 18.2%;
     --secondary-foreground: 51.4 28% 95.1%;
     --muted: 150 5.4% 14.5%;

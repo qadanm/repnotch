@@ -22,7 +22,7 @@ import {
   lbToKg,
   machineNumberPattern,
   normalizeLiftSets,
-  rirForEffort,
+  rirForStoredEffort,
   stations,
   validateLiftSets,
   type LiftValidationCode,
@@ -53,6 +53,8 @@ const liftSetSchema = z.object({
   lb: z.number().finite().positive().max(MAX_LB),
   reps: z.number().int().min(1).max(MAX_REPS),
   easy: z.boolean().nullable().default(null),
+  // Phase 3 explicit optional effort; absent on older callers.
+  effort: z.boolean().nullable().optional(),
   at: z.number().int().positive().max(8640000000000000),
 });
 
@@ -255,7 +257,7 @@ export async function POST(req: Request) {
                 setNumber: index + 1,
                 weight: lbToKg(set.lb),
                 reps: set.reps,
-                rir: rirForEffort(set.easy),
+                rir: rirForStoredEffort(set),
                 completedAt: new Date(set.at),
               },
             });

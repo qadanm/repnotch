@@ -436,6 +436,7 @@ export function buildLiftOperationBody(
     lb: number;
     reps: number;
     easy: boolean | null;
+    effort?: boolean | null;
     at: number;
   }>,
 ): string {
@@ -449,6 +450,7 @@ export function buildLiftOperationBody(
       lb: set.lb,
       reps: set.reps,
       easy: set.easy,
+      ...(set.effort !== undefined ? { effort: set.effort } : {}),
       at: set.at,
     })),
   });

@@ -1,4 +1,4 @@
-import { AppHeader } from '@/components/shared/app-header';
+import { AppShell } from '@/components/shared/app-shell';
 import { SyncBootstrap } from '@/components/shared/sync-bootstrap';
 import { getCurrentUserId } from '@/lib/auth';
 
@@ -8,10 +8,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // this account (issue #490).
   const userId = await getCurrentUserId();
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="min-h-screen lg:flex">
       <SyncBootstrap userId={userId} />
-      <AppHeader userId={userId} />
-      {children}
+      <AppShell userId={userId}>{children}</AppShell>
     </div>
   );
 }

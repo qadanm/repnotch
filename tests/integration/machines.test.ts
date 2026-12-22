@@ -579,3 +579,50 @@ it('keeps machine setup and identity through a backup export and restore (v19)',
   expect(snapshotB.setups.some((setup) => setup.key === 'leg-press:standard:')).toBe(true);
   expect(snapshotB.previous.find((p) => p.key === 'leg-press:standard:')?.sets).toHaveLength(2);
 });
+
+it('returns a receipt only for an owned operation and never reveals a foreign one', async () => {
+  const { GET: getReceipt } = await import('@/app/api/machines/receipt/route');
+  const owner = await account('receipt-owner@example.invalid');
+  const other = await account('receipt-other@example.invalid');
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const id = crypto.randomUUID();
+  const saved = await post(owner, {
+    kind: 'lift',
+    id,
+    sets: [
+      liftSet('leg-press', { lb: 50, reps: 10, easy: null, effort: null, at: Date.now() - 4000 }),
+    ],
+  });
+  expect(saved.status).toBe(200);
+  const { id: sessionId } = (await saved.json()) as { id: string };
+
+  const request = (opId: string, accountId: string | null) =>
+    getReceipt(
+      new Request(`http://localhost/api/machines/receipt?opId=${encodeURIComponent(opId)}`, {
+        headers: accountId ? { 'x-account': accountId } : {},
+      }),
+    );
+
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const owned = await request(id, owner);
+  expect(owned.status).toBe(200);
+  const ownedJson = (await owned.json()) as {
+    status: string;
+    opId: string;
+    sessionId: string;
+    fingerprint: string;
+  };
+  expect(ownedJson).toMatchObject({ status: 'confirmed', opId: id, sessionId });
+  expect(ownedJson.fingerprint).toMatch(/^[a-f0-9]{64}$/);
+
+  vi.mocked(getCurrentUserId).mockResolvedValue(other);
+  const foreign = await request(id, other);
+  expect(foreign.status).toBe(200);
+  await expect(foreign.json()).resolves.toEqual({ status: 'not-found', opId: id });
+
+  vi.mocked(getCurrentUserId).mockResolvedValue(owner);
+  const missing = await request(crypto.randomUUID(), owner);
+  await expect(missing.json()).resolves.toMatchObject({ status: 'not-found' });
+  expect((await request('not-a-uuid', owner)).status).toBe(400);
+  expect((await request(id, other)).status).toBe(403);
+});

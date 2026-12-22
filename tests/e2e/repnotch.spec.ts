@@ -5,8 +5,6 @@ import { test, expect, type Page } from '@playwright/test';
 // PostgreSQL database. Every test creates its own synthetic account; no
 // production data, tokens or real photos are used.
 
-const PIN_LABEL = 'Actual stack pins in lb (optional)';
-
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -76,45 +74,92 @@ async function signup(page: Page) {
 }
 
 async function startWorkout(page: Page) {
-  await page.getByRole('button', { name: /Start full body|Open full body plan/ }).click();
+  if ((await page.locator('#station-heading').count()) === 0) {
+    await page
+      .getByRole('button', { name: /Start full body|Start another full body|Open full body plan/ })
+      .click();
+  }
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
 }
 
-async function ensureSetupOpen(page: Page) {
-  const details = page.locator('details', { hasText: 'Machine photo and settings' }).first();
-  const open = await details.evaluate((el) => (el as HTMLDetailsElement).open);
-  if (!open) await details.locator('summary').click();
-  return details;
+async function openDetails(page: Page) {
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
-async function saveSetup(page: Page, values: { seat?: string; pins?: string }) {
-  await ensureSetupOpen(page);
-  if (values.seat !== undefined) await page.getByLabel('Seat position').fill(values.seat);
-  if (values.pins !== undefined) await page.getByLabel(PIN_LABEL).fill(values.pins);
-  const persisted = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/machines/setup') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 15_000 },
-  );
-  await page.getByRole('button', { name: 'Save setup' }).click();
-  await persisted;
-  await expect(page.getByText('Setup saved.').first()).toBeVisible({ timeout: 15_000 });
+async function closeDetails(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function saveSetup(
+  page: Page,
+  values: { machineNumber?: string; seat?: string; pins?: string },
+  options: { expectResponse?: boolean } = {},
+) {
+  const dialog = await openDetails(page);
+  if (values.machineNumber !== undefined) {
+    await dialog.getByLabel('Machine label (optional)').fill(values.machineNumber);
+  }
+  if (values.seat !== undefined) await dialog.getByLabel('Seat position').fill(values.seat);
+  if (values.pins !== undefined) {
+    const pinsRadio = dialog.getByRole('radio', { name: /Enter available pin weights/ });
+    if (!(await pinsRadio.isChecked())) await pinsRadio.check();
+    await dialog.getByLabel(/Available pin weights/).fill(values.pins);
+  }
+  const persisted =
+    options.expectResponse === false
+      ? null
+      : page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/machines/setup') &&
+            response.request().method() === 'POST' &&
+            response.status() === 200,
+          { timeout: 15_000 },
+        );
+  await dialog.getByRole('button', { name: 'Save details' }).click();
+  if (persisted) await persisted;
+  await expect(dialog).toBeHidden();
+}
+
+async function uploadPhoto(page: Page, buffer: Buffer = PHOTO_PNG) {
+  const dialog = await openDetails(page);
+  const details = dialog.locator('details');
+  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+    await details.locator('summary').click();
+  }
+  await dialog.getByLabel('Choose photo').setInputFiles({
+    name: 'synthetic-gym.png',
+    mimeType: 'image/png',
+    buffer,
+  });
+  await expect(dialog.getByText('Photo saved on this device.')).toBeVisible({ timeout: 15_000 });
+  await closeDetails(page);
 }
 
 async function skipRest(page: Page) {
-  const skip = page.getByRole('button', { name: 'Skip', exact: true });
-  if ((await skip.count()) > 0) await skip.click();
+  if ((await page.getByTestId('rest-panel').count()) === 0) return;
+  const early = page.getByRole('button', { name: /End rest early/ });
+  if ((await early.count()) > 0) await early.click();
+  else await page.getByRole('button', { name: /Return to set/ }).click();
+  await expect(page.getByTestId('rest-panel')).toHaveCount(0);
+  await expect(page.locator('#station-heading')).toBeVisible();
 }
 
 async function logSet(page: Page, lb: number, reps: number, easy: boolean) {
-  await page.getByLabel('Weight (lb)').fill(String(lb));
-  await page.getByLabel('Reps · aim for 10 to 12').fill(String(reps));
-  const easyBox = page.getByLabel('I had at least 2 reps left');
-  if (easy) await easyBox.check();
-  else await easyBox.uncheck();
+  await page.getByLabel('Load (lb)', { exact: true }).fill(String(lb));
+  await page.getByLabel('Reps', { exact: true }).fill(String(reps));
+  await page.getByLabel('Effort (optional)').selectOption(easy ? 'easy' : 'unknown');
   await page.getByRole('button', { name: /Log set [12] of 2/ }).click();
+  await expect
+    .poll(async () => {
+      const rest = await page.getByTestId('rest-panel').count();
+      const review = await page.locator('#review-heading').count();
+      return rest + review;
+    })
+    .toBeGreaterThan(0);
 }
 
 async function finishEarly(page: Page) {
@@ -130,7 +175,7 @@ function localDateKey(date: Date): string {
   ).padStart(2, '0')}`;
 }
 
-test('today: first use starts with machines, keeps every section and drops zoom clamp', async ({
+test('today: first use starts one direct workout, keeps every section and drops zoom clamp', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -138,29 +183,27 @@ test('today: first use starts with machines, keeps every section and drops zoom 
   await signup(page);
 
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Your last set, right where you left it.' }),
-  ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Start with machines' }).first()).toBeVisible();
-  const skip = page.getByRole('link', { name: 'Skip setup' });
-  await expect(skip).toHaveAttribute('href', '#other-training');
+  await expect(page.getByRole('heading', { name: 'Full body' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await expect(page.locator('main img[src="/brand/selector.jpg"]')).toHaveCount(0);
   await expect(page.getByText('No body metrics, photo or gym membership required.')).toBeVisible();
   await expect(page.locator('#other-training')).toBeVisible();
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
 
-  const nav = page.getByRole('navigation', { name: 'Sections' });
-  for (const name of [
-    'Home',
-    'Machines',
-    'History',
-    'Progress',
-    'Coach',
-    'Chat',
-    'Programs',
-    'Catalog',
-    'Settings',
-  ]) {
-    await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  const bottomNav = page.getByRole('navigation', { name: 'Sections' });
+  for (const name of ['Today', 'Train', 'History', 'More']) {
+    await expect(bottomNav.getByRole('link', { name, exact: true })).toBeVisible();
   }
+  await bottomNav.getByRole('link', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'More', level: 1 })).toBeVisible();
+  for (const href of ['/progress', '/programs', '/coach', '/chat', '/exercises', '/settings']) {
+    await expect(page.locator(`main a[href="${href}"]`)).toBeVisible();
+  }
+  await expect(bottomNav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.getByRole('link', { name: 'Repnotch' }).first().click();
 
   const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
   expect(viewport).not.toMatch(/maximum-scale|user-scalable\s*=\s*no/i);
@@ -198,14 +241,15 @@ test('today: first use starts with machines, keeps every section and drops zoom 
   expect(errors).toEqual([]);
 });
 
-test('today: a suggested walking day opens the walk first', async ({ page }) => {
-  // Tuesday 22 Dec 2026, local browser calendar: a suggested walking day.
+test('today: a suggested walking day offers the walk first', async ({ page }) => {
+  // Tuesday 22 Dec 2026, local browser calendar: a default walking day.
   await page.clock.install({ time: new Date(2026, 11, 22, 9, 0, 0) });
   await signup(page);
-  const openWalk = page.getByRole('link', { name: 'Open today’s walk' });
-  await expect(openWalk).toBeVisible();
-  await expect(openWalk).toHaveAttribute('href', '/machines#walk-heading');
-  await openWalk.click();
+  const logWalk = page.getByRole('link', { name: 'Log a walk' });
+  await expect(logWalk).toBeVisible();
+  await expect(logWalk).toHaveAttribute('href', '/machines#walk-heading');
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
+  await logWalk.click();
   await expect(page).toHaveURL(/\/machines#walk-heading$/);
   await expect(page.getByRole('heading', { name: 'Daily walk' })).toBeInViewport();
   const walkBox = await page.locator('#walk').boundingBox();
@@ -217,91 +261,79 @@ test('today: a suggested walking day opens the walk first', async ({ page }) => 
 
 test('today: an unfinished circuit is resumed before any new start', async ({ page }) => {
   await signup(page);
-  await page.goto('/machines');
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page).toHaveURL(/\/machines$/);
   await startWorkout(page);
   await logSet(page, 45, 11, false);
+  await skipRest(page);
   await expect(page.getByText('Set 1 · 45 lb × 11')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Repnotch' }).click();
+  // Exit preserves the draft; Today then offers Resume before any new start.
+  await page.getByRole('link', { name: 'Exit', exact: true }).click();
   await expect(page).toHaveURL('/');
-  const resume = page.getByRole('link', { name: 'Resume unfinished circuit' });
+  const resume = page.getByRole('link', { name: 'Resume workout', exact: true });
   await expect(resume).toBeVisible();
-  await expect(page.getByText('1 of 16 sets logged · saved on this phone')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Start with machines', exact: true })).toHaveCount(0);
+  await expect(page.getByText('1 of 16 sets logged')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toHaveCount(0);
 
   await resume.click();
   await expect(page).toHaveURL(/\/machines$/);
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await expect(page.getByText('Set 1 · 45 lb × 11')).toBeVisible();
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('45');
 });
 
 test('pins: a real next pin is offered, a second unit starts clean and survives reload; gaps hold', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await signup(page);
-  await page.goto('/machines');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await startWorkout(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await saveSetup(page, { seat: '4', pins: '50, 55, 60' });
 
   await logSet(page, 50, 12, true);
-  await expect(page.getByText('Set 1 · 50 lb × 12')).toBeVisible();
   await skipRest(page);
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('50');
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('50');
   await logSet(page, 50, 12, true);
-  await expect(page.locator('#station-heading')).toHaveText('Chest press');
   await skipRest(page);
+  await expect(page.locator('#station-heading')).toHaveText('Chest press');
   await finishEarly(page);
 
   // Returning to the same physical machine offers the next real pin (55).
-  await page.getByRole('button', { name: /Start full body|Open full body plan/ }).click();
-  await expect(page.locator('#station-heading')).toHaveText('Leg press');
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('55');
+  await startWorkout(page);
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('55');
   await expect(
     page.getByText('Try 55 lb. Both sets had 12+ reps with 2+ left, and this is the next pin.'),
   ).toBeVisible();
   await expect(page.getByText(/Seat 4/).first()).toBeVisible();
 
   // Switching to a second physical unit reloads only its own (empty) history.
-  await ensureSetupOpen(page);
-  await page.getByLabel('Machine number (optional)').fill('2');
-  await page.getByRole('button', { name: 'Save setup' }).click();
+  await saveSetup(page, { machineNumber: '2' }, { expectResponse: false });
   await expect(page.getByText(/Machine #2/).first()).toBeVisible();
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('');
-  await expect(page.getByText('First visit · Choose a comfortable starting weight.')).toBeVisible();
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
+  await expect(page.getByText('First visit on this machine')).toBeVisible();
   await expect(page.getByText(/Try 55 lb/)).toHaveCount(0);
 
   // The stale load from machine 1 must never come back after a reload.
   await page.reload();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await expect(page.getByText(/Machine #2/).first()).toBeVisible();
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('');
-  await expect(page.getByText('First visit · Choose a comfortable starting weight.')).toBeVisible();
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
+  await expect(page.getByText('First visit on this machine')).toBeVisible();
   await expect(page.getByText(/Try 55 lb/)).toHaveCount(0);
 
   // Machine 2 keeps its own settings; switching back restores machine 1.
   await saveSetup(page, { seat: '9', pins: '60, 70' });
-  await ensureSetupOpen(page);
-  await page.getByLabel('Machine number (optional)').fill('');
-  await page.getByRole('button', { name: 'Save setup' }).click();
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('55');
+  await saveSetup(page, { machineNumber: '' }, { expectResponse: false });
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('55');
   await expect(page.getByText(/Try 55 lb/)).toBeVisible();
 
   // Changing the real stack to 50, 60 makes the next pin too large a jump.
-  await ensureSetupOpen(page);
-  await page.getByLabel(PIN_LABEL).fill('50, 60');
-  const gapPersisted = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/machines/setup') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 15_000 },
-  );
-  await page.getByRole('button', { name: 'Save setup' }).click();
-  await gapPersisted;
+  await saveSetup(page, { pins: '50, 60' });
   await page.reload();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('50');
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('50');
   await expect(
     page.getByText('Repeat 50 lb. The next pin is more than 10% heavier.'),
   ).toBeVisible();
@@ -312,43 +344,51 @@ test('circuit: rest announces readiness once, never auto-logs, and defer can be 
 }) => {
   await page.clock.install();
   await signup(page);
-  await page.goto('/machines');
-  await startWorkout(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 50, 10, false);
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(page.getByText('Seat 4')).toHaveCount(0);
+  // Rest replaces the station form: no second logging surface underneath.
+  await expect(page.locator('#station-heading')).toHaveCount(0);
 
   // Rest expires while the tab is open: readiness once, no automatic set.
   await page.clock.fastForward(91_000);
+  await expect(page.getByTestId('rest-panel')).toBeVisible();
   await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.getByText('Rest done. Ready for set 2.')).toBeVisible();
-  await expect(page.getByText('1 of 16 sets logged')).toBeVisible();
+  await expect(page.getByText('1 / 16 sets')).toBeVisible();
   await page.getByRole('button', { name: 'Return to set 2' }).click();
-  await expect(page.getByLabel('Weight (lb)')).toBeFocused();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await expect(page.locator('#station-heading')).toBeFocused();
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('50');
 
   // Do later keeps the logged set and preserves typed values on return.
   await page.getByRole('button', { name: 'Do later' }).click();
   await expect(page.getByText(/Leg press moved to the end/)).toBeVisible();
   await expect(page.locator('#station-heading')).toHaveText('Chest press');
-  await expect(page.getByText('1 of 16 sets logged')).toBeVisible();
+  await expect(page.getByText('1 / 16 sets')).toBeVisible();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
-  await expect(page.getByLabel('Weight (lb)')).toHaveValue('50');
+  await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('50');
 
-  // Defer again: the station list shows it at the end with its partial work.
+  // Defer again: the Plan sheet shows it at the end with its partial work.
   await page.getByRole('button', { name: 'Do later' }).click();
   await expect(page.locator('#station-heading')).toHaveText('Chest press');
-  await page.locator('details', { hasText: 'Workout ·' }).locator('summary').click();
-  await expect(page.getByRole('button', { name: /Go to Leg press, 1 of 2 sets/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const plan = page.getByRole('dialog');
+  await expect(plan.getByRole('button', { name: /Go to Leg press, 1 \/ 2, To do/ })).toBeVisible();
+  await page.keyboard.press('Escape');
 });
 
 test('walking: editable event dates, partial accumulation and weekly machine loads table', async ({
   page,
 }) => {
   await signup(page);
-  await page.goto('/machines');
-  await startWorkout(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(page.locator('#station-heading')).toHaveText('Leg press');
   await logSet(page, 40, 10, false);
   await skipRest(page);
   await finishEarly(page);
@@ -358,7 +398,6 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   const legRow = table.getByRole('row', { name: /Leg press/ });
   await expect(legRow).toContainText('40 lb × 10');
 
-  const walk = page.locator('section', { has: page.getByRole('heading', { name: 'Daily walk' }) });
   const today = new Date();
   const todayKey = localDateKey(today);
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
@@ -366,6 +405,9 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   // Monday; otherwise it counts toward last week's total instead.
   const pastWalkInThisWeek = today.getDay() !== 1;
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const openWalk = () =>
+    page.locator('section', { has: page.getByRole('heading', { name: 'Daily walk' }) });
+  let walk = openWalk();
   await expect(walk.getByLabel('Date')).toHaveAttribute('max', todayKey);
   await expect(walk.getByLabel('Date')).toHaveValue(todayKey);
 
@@ -377,27 +419,36 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
       timeout: 15_000,
     });
   }
-  await expect(page.getByText('0 of 3 full workouts · 1 of 7 mile goals')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('today-week-summary')).toContainText(
+    '0 of 3 workouts · 1.00 mi walked',
+  );
 
   // A past day's walk counts on that day, not today.
+  await page.goto('/machines');
+  walk = openWalk();
   await walk.getByLabel('Date').fill(localDateKey(yesterday));
   await walk.getByLabel('Miles').fill('1');
   await walk.getByLabel('Minutes').fill('20');
   await walk.getByRole('button', { name: 'Add walk' }).click();
-  await expect(
-    page.getByText(`0 of 3 full workouts · ${pastWalkInThisWeek ? '2' : '1'} of 7 mile goals`),
-  ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('today-week-summary')).toContainText(
+    `0 of 3 workouts · ${pastWalkInThisWeek ? '2.00' : '1.00'} mi walked`,
+  );
 
   // Future dates are refused without changing totals.
+  await page.goto('/machines');
+  walk = openWalk();
   await walk.getByLabel('Date').fill(localDateKey(tomorrow));
   await walk.getByLabel('Miles').fill('1');
   await walk.getByLabel('Minutes').fill('20');
   await walk.getByRole('button', { name: 'Add walk' }).click();
   await expect(walk.getByText('Choose today or an earlier date.')).toBeVisible();
-  await expect(
-    page.getByText(`0 of 3 full workouts · ${pastWalkInThisWeek ? '2' : '1'} of 7 mile goals`),
-  ).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('today-week-summary')).toContainText(
+    `0 of 3 workouts · ${pastWalkInThisWeek ? '2.00' : '1.00'} mi walked`,
+  );
 });
 
 test.describe('upgrade with a synthetic outage', () => {
@@ -409,25 +460,10 @@ test.describe('upgrade with a synthetic outage', () => {
   test('upgrade: same-origin draft, photo, setup and queued walk reopen, sync once and export', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     await signup(page);
     await page.goto('/machines');
-    await startWorkout(page);
-    await saveSetup(page, { seat: '4', pins: '50, 55, 60' });
-
-    // Device-local synthetic photo.
-    await ensureSetupOpen(page);
-    await page.getByLabel('Choose photo').setInputFiles({
-      name: 'synthetic-gym.png',
-      mimeType: 'image/png',
-      buffer: PHOTO_PNG,
-    });
-    await expect(page.getByText('Photo saved on this device.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByAltText('Leg press setup photo')).toBeVisible();
-
-    // Persisted workout draft (the same stores and schema version as Phase 1).
-    await logSet(page, 50, 10, false);
-    await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
+    await expect(page.locator('#plan-heading')).toBeVisible();
 
     // Queue a walk while the server has a synthetic outage, so the immutable
     // outbox row survives a reload and must sync exactly once.
@@ -458,21 +494,21 @@ test.describe('upgrade with a synthetic outage', () => {
     await walk.getByLabel('Miles').fill('0.5');
     await walk.getByLabel('Minutes').fill('10');
     await walk.getByRole('button', { name: 'Add walk' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: /1 item waiting to sync/ }),
-    ).toBeVisible({
+    await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/, {
       timeout: 15_000,
     });
     await expect.poll(() => walkPosts).toBeGreaterThanOrEqual(1);
-    // Let the 503 settle into the persisted queued state before reopening.
     await expect
-      .poll(() =>
-        page
-          .getByRole('status')
-          .filter({ hasText: /item waiting to sync/ })
-          .count(),
-      )
-      .toBeGreaterThan(0);
+      .poll(async () => (await page.getByTestId('sync-status').textContent()) ?? '')
+      .toContain('waiting to sync');
+
+    // Start the circuit from the idle Train screen, then set up the machine,
+    // add a synthetic private photo and log one set on this device.
+    await page.getByRole('button', { name: /Start full body|Open full body plan/ }).click();
+    await expect(page.locator('#station-heading')).toHaveText('Leg press');
+    await saveSetup(page, { seat: '4', pins: '50, 55, 60' });
+    await uploadPhoto(page);
+    await logSet(page, 50, 10, false);
 
     const stored = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -508,26 +544,34 @@ test.describe('upgrade with a synthetic outage', () => {
     expect(stored.queuedKinds).toContain('walk');
     expect(stored.photoBytes).toBeGreaterThan(0);
 
-    // Reopen after the "upgrade": everything is restored from the same origin
-    // and the queued walk syncs once.
+    // Reopen after the "upgrade": the draft and queued walk survive and the
+    // walk syncs exactly once.
     failWalk = false;
     walkPosts = 0;
     await page.reload();
+    await expect(page.getByTestId('rest-panel')).toBeVisible();
+    await expect.poll(() => walkPosts, { timeout: 20_000 }).toBe(1);
+    await skipRest(page);
     await expect(page.locator('#station-heading')).toHaveText('Leg press');
     await expect(page.getByText('Set 1 · 50 lb × 10')).toBeVisible();
     await expect(page.getByAltText('Leg press setup photo')).toBeVisible();
     await expect(page.getByText(/Seat 4/).first()).toBeVisible();
-    await expect(page.getByText('0.50 / 1 mile today')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('status').filter({ hasText: /item waiting to sync/ })).toHaveCount(
-      0,
-    );
+    await expect
+      .poll(async () => (await page.getByTestId('sync-status').textContent()) ?? '')
+      .not.toContain('waiting to sync');
     expect(walkPosts).toBe(1);
 
-    // Finish the draft and verify the server export has one walk, one lift and
-    // the physical machine setup, but never the device-local photo.
+    // Finish the draft; the idle Train screen then reflects the saved walk.
     await finishEarly(page);
+    await expect(page.getByText('0.50 / 1 mile today')).toBeVisible({ timeout: 20_000 });
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Machine day|Walking day|Workout complete/ }),
+    ).toBeVisible();
+    await expect(page.getByText('0.50 / 1 mile today')).toBeVisible();
+
+    // Verify the server export has one walk, one lift and the physical machine
+    // setup, but never the device-local photo.
     const backupRes = await page.request.get('/api/backup');
     expect(backupRes.ok()).toBe(true);
     const backup = (await backupRes.json()) as {

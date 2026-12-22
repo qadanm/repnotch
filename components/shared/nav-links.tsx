@@ -2,48 +2,65 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import {
+  BarChart3,
+  BookOpen,
+  ClipboardList,
+  Dumbbell,
+  History,
+  Home,
+  Lightbulb,
+  MessageSquare,
+  MoreHorizontal,
+  Settings,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
-  { href: '/', label: 'home' },
-  { href: '/machines', label: 'machines' },
-  { href: '/history', label: 'history' },
-  { href: '/progress', label: 'progress' },
-  { href: '/coach', label: 'coach' },
-  { href: '/chat', label: 'chat' },
-  { href: '/programs', label: 'programs' },
-  { href: '/exercises', label: 'catalog' },
-  { href: '/settings', label: 'settings' },
+  { href: '/', label: 'today', icon: Home, exact: true },
+  { href: '/machines', label: 'train', icon: Dumbbell },
+  { href: '/history', label: 'history', icon: History },
+  { href: '/progress', label: 'progress', icon: BarChart3 },
+  { href: '/programs', label: 'programs', icon: ClipboardList },
+  { href: '/coach', label: 'coach', icon: Lightbulb },
+  { href: '/chat', label: 'chat', icon: MessageSquare },
+  { href: '/exercises', label: 'catalog', icon: BookOpen },
+  { href: '/settings', label: 'settings', icon: Settings },
+  { href: '/more', label: 'more', icon: MoreHorizontal },
 ] as const;
 
-// Calm horizontal navigation. It scrolls inside its own row on narrow screens
-// so every section stays reachable without wrapping into a wall of links or
-// pushing the page sideways. The active item is marked by weight, colour and
-// an underline, never by colour alone.
+export function isNavLinkActive(pathname: string, href: string, exact = false): boolean {
+  if (exact || href === '/') return pathname === href;
+  if (href === '/history') return pathname.startsWith('/history');
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+// Desktop named rail: every destination is visible with a text label, so no
+// row is clipped or silently scrolled off-screen.
 export function NavLinks() {
   const pathname = usePathname();
-  const locale = useLocale();
   const t = useTranslations('navigation');
   return (
-    <nav aria-label={t('sections')} className="rn-rule border-t bg-background/95 px-2 sm:px-4">
-      <ul className="-mx-0.5 flex items-center gap-0.5 overflow-x-auto px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={t('sections')} className="px-3">
+      <ul className="flex flex-col gap-1">
         {LINKS.map((link) => {
-          const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+          const active = isNavLinkActive(pathname, link.href, 'exact' in link);
+          const Icon = link.icon;
           return (
-            <li key={link.href} className="shrink-0">
+            <li key={link.href}>
               <Link
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium',
-                  locale === 'zh-CN' && 'whitespace-nowrap',
+                  'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium',
                   active
-                    ? 'bg-secondary font-semibold text-foreground after:absolute after:inset-x-3 after:bottom-1 after:h-[3px] after:rounded-full after:bg-primary'
+                    ? 'bg-secondary font-semibold text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[hsl(var(--signal))]'
                     : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
                 )}
               >
-                {t(link.label)}
+                <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+                <span className="truncate">{t(link.label)}</span>
               </Link>
             </li>
           );

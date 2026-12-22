@@ -256,3 +256,36 @@ describe('entry validation and stale drafts', () => {
     expect(stations).toHaveLength(8);
   });
 });
+
+describe('correct any unsubmitted set by its durable local ID', () => {
+  const first = log(newDraft('fixture-draft', NOW), 'leg-press', NOW, { lb: 50, reps: 12 });
+  const second = log(first, 'leg-press', NOW + REST_MS, { lb: 50, reps: 12, easy: true });
+  const full = log(second, 'chest-press', NOW + REST_MS * 2, { lb: 40, reps: 10 });
+  const edit = {
+    type: 'EDIT_SET',
+    localId: full.sets[0]!.localId,
+    lb: 45,
+    reps: 11,
+    easy: null,
+  } as const;
+  it('changes only the targeted values, preserving equipment, time, draft and current entry', () => {
+    const next = machineReducer(full, edit);
+    expect(next.sets[0]).toEqual({ ...full.sets[0], lb: 45, reps: 11, easy: null });
+    expect(next.sets.slice(1)).toEqual(full.sets.slice(1));
+    expect({ ...next, sets: full.sets }).toEqual(full);
+    expect(full.sets[0]?.lb).toBe(50);
+  });
+  it('rejects missing ID, invalid values and repeated identical edits', () => {
+    for (const change of [
+      { localId: 'missing' },
+      { lb: -1 },
+      { lb: Infinity },
+      { reps: 0 },
+      { reps: 1.5 },
+    ]) {
+      expect(machineReducer(full, { ...edit, ...change })).toBe(full);
+    }
+    const once = machineReducer(full, edit);
+    expect(machineReducer(once, edit)).toBe(once);
+  });
+});

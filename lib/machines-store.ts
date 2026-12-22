@@ -537,3 +537,31 @@ export async function deleteMachinePhoto(
 export async function listMachinePhotos(userId: string): Promise<MachinePhotoRecord[]> {
   return getDB().machinePhotos.where('userId').equals(userId).toArray();
 }
+
+// Confirms a receipt that was found on the server for an operation whose
+// response may have been lost. It never edits the immutable body; it only
+// moves the local row to saved with the server session id.
+export async function confirmOutboxOp(
+  userId: string,
+  opId: string,
+  serverId: string,
+  now: number,
+): Promise<boolean> {
+  const db = getDB();
+  return db.transaction('rw', db.machineOutbox, async () => {
+    const key = outboxKey(userId, opId);
+    const row = await db.machineOutbox.get(key);
+    if (!row || row.status === 'saved') return Boolean(row);
+    await db.machineOutbox.put({
+      ...row,
+      status: 'saved',
+      serverId,
+      lastError: null,
+      nextAttemptAt: null,
+      claimedBy: null,
+      claimedAt: null,
+      savedAt: now,
+    });
+    return true;
+  });
+}

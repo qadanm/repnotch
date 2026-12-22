@@ -1,6 +1,6 @@
 {
   "name": "repnotch",
-  "version": "0.1.0-beta.1",
+  "version": "0.2.0-beta.1",
   "private": true,
   "description": "Repnotch — a machine training log that remembers your setup, works around busy equipment and follows the pins on your stack.",
   "license": "MIT",
@@ -27,8 +27,9 @@
     "db:generate": "prisma generate",
     "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('prisma/schema.prisma'))require('child_process').execSync('prisma generate',{stdio:'inherit'})\"",
     "test:repnotch": "playwright test --config playwright.repnotch.config.ts",
-    "checks:repnotch": "node --test repnotch/engineering/decisions.test.mjs && node repnotch/showcase/build.mjs && node repnotch/checks/walkthrough.mjs && node repnotch/checks/a11y.mjs",
-    "licenses:repnotch": "node scripts/repnotch-licenses.mjs"
+    "checks:repnotch": "node scripts/repnotch-version-check.mjs && node --test repnotch/engineering/decisions.test.mjs && node --test repnotch/engineering/read-model.test.mjs && node repnotch/showcase/build.mjs && node repnotch/checks/walkthrough.mjs && node repnotch/checks/a11y.mjs",
+    "licenses:repnotch": "node scripts/repnotch-licenses.mjs",
+    "version:check:repnotch": "node scripts/repnotch-version-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",

@@ -10,9 +10,7 @@ import { getHomeInsight } from '@/lib/home-insight';
 import { getTrainingDisplayName } from '@/i18n/training-names';
 import { programDisplayName } from '@/lib/generated-sessions';
 import { loadMachineSnapshot } from '@/lib/machines-server';
-import { isSuggestedLiftDay, localDay, metersToMiles, weeklySummary } from '@/lib/machines';
-import { TodayMachineActions } from '@/components/shared/today-machine-actions';
-import { WeekStrip } from '@/app/(app)/machines/components/week-strip';
+import { TodayDashboard } from '@/components/shared/today-dashboard';
 
 const DAY_KEYS = [
   'monday',
@@ -33,22 +31,6 @@ export default async function DashboardPage() {
   const session = await requireSession();
 
   const snapshot = await loadMachineSnapshot(session.userId);
-  const now = new Date(snapshot.now);
-  const summary = weeklySummary(
-    snapshot.weekSessions.map((s) => ({ at: s.at, sets: s.sets, walkMeters: s.walkMeters })),
-    now,
-  );
-  const todayKey = localDay(now);
-  const todayWalkMeters = snapshot.weekSessions
-    .filter((s) => localDay(new Date(s.at)) === todayKey)
-    .reduce((total, s) => total + s.walkMeters, 0);
-  const walkingDay = !isSuggestedLiftDay(now);
-  const dateLabel = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(now);
-
   // Look for an unfinished session to offer resuming it.
   const inProgressSession = await db.session.findFirst({
     where: { userId: session.userId, finishedAt: null },
@@ -74,64 +56,8 @@ export default async function DashboardPage() {
 
   return (
     <main className="flex-1 px-4 py-6 sm:px-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <p className="rn-label">{dateLabel}</p>
-          <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.875rem] sm:leading-[1.06]">
-            {machineT('header.todayLabel')}
-          </h1>
-        </div>
-
-        <section
-          aria-labelledby="machine-today-heading"
-          className="overflow-hidden rounded-2xl border border-border bg-card"
-        >
-          <div className="grid sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <div className="flex min-w-0 flex-col gap-3 p-5 sm:p-6">
-              <p className="rn-label flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-2.5 rounded-full bg-primary"
-                />
-                {machineT('today.eyebrow')}
-              </p>
-              <h2
-                id="machine-today-heading"
-                className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem] sm:leading-[1.06]"
-              >
-                {machineT('today.headline')}
-              </h2>
-              <p className="max-w-prose text-[15px] leading-relaxed text-muted-foreground">
-                {machineT('today.body')}
-              </p>
-              <TodayMachineActions userId={session.userId} walkingDay={walkingDay} />
-              <p className="text-xs text-muted-foreground">{machineT('today.noRequirements')}</p>
-            </div>
-            <div className="relative hidden min-h-56 sm:block">
-              {/* eslint-disable-next-line @next/next/no-img-element -- static local editorial artwork */}
-              <img
-                src="/brand/selector.jpg"
-                alt=""
-                className="absolute inset-0 size-full object-cover object-[center_38%]"
-              />
-              <span className="absolute bottom-2 right-2 max-w-[10.5rem] bg-black/75 px-2 py-1 text-[10px] leading-tight text-white">
-                {machineT('today.illustrationNote')}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section
-          aria-label={machineT('nav')}
-          className="rounded-xl border border-border bg-card p-4 sm:p-5"
-        >
-          <WeekStrip summary={summary} now={now} />
-          <p className="mt-3 border-t border-border pt-3 text-sm font-semibold">
-            {machineT('today.walkToday', {
-              miles: metersToMiles(todayWalkMeters).toFixed(2),
-            })}
-          </p>
-        </section>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-7">
+        <TodayDashboard userId={session.userId} snapshot={snapshot} />
 
         <section
           id="other-training"

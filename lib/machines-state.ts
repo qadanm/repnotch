@@ -32,11 +32,17 @@ export interface Entry {
   readonly lb: string;
   readonly reps: string;
   readonly easy: boolean;
+  // Phase 3 explicit optional effort: true = at least 2 reps left,
+  // false = fewer than 2 left, null/undefined = not recorded. Missing values
+  // (including legacy entries) stay unknown and never become "easy".
+  readonly effort?: boolean | null;
 }
 
 export interface DraftSet extends Lift {
   // Local id for React keys and for safe selection of the exact set to undo.
   readonly localId: string;
+  // Present on Phase 3 sets; absent on old drafts (where easy=false is unknown).
+  readonly effort?: boolean | null;
 }
 
 export interface MachineDraft {
@@ -58,7 +64,7 @@ export interface MachineDraft {
 }
 
 export type MachineAction =
-  | { type: 'SET_ENTRY'; field: keyof Entry; value: string | boolean }
+  | { type: 'SET_ENTRY'; field: keyof Entry; value: string | boolean | null }
   | {
       type: 'SELECT_STATION';
       station: StationId;
@@ -78,11 +84,22 @@ export type MachineAction =
       machineNumber: string;
       lb: number;
       reps: number;
-      easy: boolean;
+      easy: boolean | null;
+      // Explicit optional effort; absent means legacy easy=true is evidence
+      // and easy=false/null is unknown.
+      effort?: boolean | null;
       at: number;
       localId: string;
       // Prefill for the station selected next, computed by the controller.
       nextEntry: Entry | null;
+    }
+  | {
+      type: 'EDIT_SET';
+      localId: string;
+      lb: number;
+      reps: number;
+      easy: boolean | null;
+      effort?: boolean | null;
     }
   | { type: 'UNDO_LAST'; localId?: string }
   | { type: 'EXTEND_REST'; now: number }
@@ -256,11 +273,15 @@ function orderPosition(order: readonly StationId[], station: StationId): number 
 
 export function machineReducer(draft: MachineDraft, action: MachineAction): MachineDraft {
   switch (action.type) {
-    case 'SET_ENTRY':
-      return {
-        ...draft,
-        entry: { ...draft.entry, [action.field]: action.value } as Entry,
-      };
+    case 'SET_ENTRY': {
+      const entry = { ...draft.entry, [action.field]: action.value } as Entry;
+      // Selecting explicit effort keeps the legacy boolean in step when the
+      // action came from the three-way effort control.
+      if (action.field === 'effort') {
+        (entry as { easy: boolean }).easy = action.value === true;
+      }
+      return { ...draft, entry };
+    }
 
     case 'SELECT_STATION':
       if (!isStationId(action.station)) return draft;
@@ -316,6 +337,7 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
         lb: action.lb,
         reps: action.reps,
         easy: action.easy,
+        ...(action.effort !== undefined ? { effort: action.effort } : {}),
         at: action.at,
       };
       const sets = [...draft.sets, set];
@@ -331,6 +353,7 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
         lb: formatEntryNumber(set.lb),
         reps: String(set.reps),
         easy: false,
+        ...(action.effort !== undefined ? { effort: null } : {}),
       };
       let entryStation: StationId | null = action.station;
 
@@ -358,6 +381,37 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
       };
     }
 
+    case 'EDIT_SET': {
+      // In-place correction of an unsubmitted draft, keyed by durable local ID.
+      // Preserve order, equipment, rest deadline, identity and unsaved entry.
+      const original = draft.sets.find((set) => set.localId === action.localId);
+      if (!original) return draft;
+      const { lb, reps } = action;
+      const nextEasy = action.effort !== undefined ? action.effort === true : action.easy;
+      const nextEffort = action.effort !== undefined ? action.effort : original.effort;
+      if (
+        original.lb === lb &&
+        original.reps === reps &&
+        original.easy === nextEasy &&
+        (action.effort === undefined || original.effort === nextEffort)
+      ) {
+        return draft;
+      }
+      const sets = draft.sets.map((set) => {
+        if (set.localId !== action.localId) return set;
+        const next: DraftSet = {
+          ...set,
+          lb,
+          reps,
+          easy: nextEasy,
+          ...(action.effort !== undefined ? { effort: nextEffort } : {}),
+        };
+        return next;
+      });
+      if (!validateLiftSets(sets, { allowPartial: true }).ok) return draft;
+      return { ...draft, sets };
+    }
+
     case 'UNDO_LAST': {
       const last = draft.sets.at(-1);
       if (!last) return draft;
@@ -376,6 +430,7 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
           lb: formatEntryNumber(last.lb),
           reps: String(last.reps),
           easy: last.easy === true,
+          ...(last.effort !== undefined ? { effort: last.effort } : {}),
         },
         entryStation: last.station,
         // Cancel the removed set's timer.

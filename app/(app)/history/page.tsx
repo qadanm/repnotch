@@ -7,6 +7,7 @@ import { applyBodyweight, totalVolume } from '@/lib/stats';
 import { formatWeight } from '@/lib/units';
 import { cardioDistanceUnit, formatDistance, formatDuration } from '@/lib/cardio';
 import { HistoryFilters } from '@/components/history/history-filters';
+import { HistoryTabs } from '@/components/history/history-tabs';
 import { LogPastWorkoutButton } from '@/components/history/log-past-workout-button';
 import {
   HistoryCalendar,
@@ -178,6 +179,8 @@ export default async function HistoryPage(props: { searchParams: Promise<SearchP
             }))}
           />
         </div>
+
+        <HistoryTabs active="sessions" />
 
         <HistoryFilters
           programs={programs}

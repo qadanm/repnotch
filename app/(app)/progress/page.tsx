@@ -38,6 +38,7 @@ import { PhotosCard } from '@/components/progress/photos-card';
 import { ConditioningCard } from '@/components/progress/conditioning-card';
 import { cardioDistanceUnit } from '@/lib/cardio';
 import { RecordsCard } from '@/components/progress/records-card';
+import { HistoryTabs } from '@/components/history/history-tabs';
 
 interface SearchParams {
   exerciseId?: string;
@@ -45,11 +46,7 @@ interface SearchParams {
 
 const RECENT_WEEKS = 12;
 
-export default async function ProgressPage(
-  props: {
-    searchParams: Promise<SearchParams>;
-  }
-) {
+export default async function ProgressPage(props: { searchParams: Promise<SearchParams> }) {
   const t = await getTranslations('progress');
   const exerciseT = await getTranslations('exercises');
   const searchParams = await props.searchParams;
@@ -102,13 +99,10 @@ export default async function ProgressPage(
     where: { userId: auth.userId },
     select: { muscleGroup: true, mev: true, mrv: true },
   });
-  const volumeTargets: Record<string, { mev: number; mrv: number }> =
-    Object.fromEntries(
-      volumeTargetRows.map((t) => [t.muscleGroup, { mev: t.mev, mrv: t.mrv }]),
-    );
-  const usesBodyweightById = new Map(
-    exercisesWithSets.map((e) => [e.id, e.usesBodyweight]),
+  const volumeTargets: Record<string, { mev: number; mrv: number }> = Object.fromEntries(
+    volumeTargetRows.map((t) => [t.muscleGroup, { mev: t.mev, mrv: t.mrv }]),
   );
+  const usesBodyweightById = new Map(exercisesWithSets.map((e) => [e.id, e.usesBodyweight]));
 
   // Finished sessions over the window, for the consistency card.
   const finishedSessions = await db.session.findMany({
@@ -124,8 +118,7 @@ export default async function ProgressPage(
     { weeklyFrequency: user?.weeklyFrequency ?? null, windowWeeks: RECENT_WEEKS },
   );
 
-  const selectedExerciseId =
-    searchParams.exerciseId ?? exercisesWithSets[0]?.id;
+  const selectedExerciseId = searchParams.exerciseId ?? exercisesWithSets[0]?.id;
 
   // Max load + 1RM for the selected exercise, over all available history,
   // plus its target goal (issue #90) fetched in parallel.
@@ -158,9 +151,7 @@ export default async function ProgressPage(
   ]);
 
   const selectedUsesBodyweight =
-    selectedExerciseId != null
-      ? (usesBodyweightById.get(selectedExerciseId) ?? false)
-      : false;
+    selectedExerciseId != null ? (usesBodyweightById.get(selectedExerciseId) ?? false) : false;
   const adjustedExerciseSets = applyBodyweight(
     exerciseSets.map((s) => ({
       weight: s.weight,
@@ -243,17 +234,14 @@ export default async function ProgressPage(
   // current week has data.
   const currentWeekKey = isoWeekKey(new Date());
   const latestCompletedWeek =
-    [...weeklySetsPoints]
-      .reverse()
-      .find((w) => w.weekKey !== currentWeekKey) ??
+    [...weeklySetsPoints].reverse().find((w) => w.weekKey !== currentWeekKey) ??
     weeklySetsPoints[weeklySetsPoints.length - 1];
   // Frequency for the exact week the landmarks card displays, so volume and
   // frequency describe the same week per muscle group.
-  const frequencyForWeek =
-    latestCompletedWeek
-      ? weeklyFrequencyPoints.find((w) => w.weekKey === latestCompletedWeek.weekKey)
-          ?.byMuscleGroup ?? {}
-      : {};
+  const frequencyForWeek = latestCompletedWeek
+    ? (weeklyFrequencyPoints.find((w) => w.weekKey === latestCompletedWeek.weekKey)
+        ?.byMuscleGroup ?? {})
+    : {};
   const volumeLandmarks = latestCompletedWeek
     ? {
         weekKey: latestCompletedWeek.weekKey,
@@ -262,24 +250,22 @@ export default async function ProgressPage(
         mev: WEEKLY_SETS_MEV,
         mrv: WEEKLY_SETS_MRV,
         byMuscleGroup: Object.fromEntries(
-          Object.entries(latestCompletedWeek.byMuscleGroup).map(
-            ([group, sets]) => {
-              const band = resolveVolumeBand(group, volumeTargets);
-              return [
-                group,
-                {
-                  sets,
-                  // Distinct training days for this muscle in the same week
-                  // (issue #225). 0 when the muscle was not trained.
-                  frequency: frequencyForWeek[group] ?? 0,
-                  zone: classifyWeeklySets(sets, band.mev, band.mrv),
-                  mev: band.mev,
-                  mrv: band.mrv,
-                  custom: band.custom,
-                },
-              ];
-            },
-          ),
+          Object.entries(latestCompletedWeek.byMuscleGroup).map(([group, sets]) => {
+            const band = resolveVolumeBand(group, volumeTargets);
+            return [
+              group,
+              {
+                sets,
+                // Distinct training days for this muscle in the same week
+                // (issue #225). 0 when the muscle was not trained.
+                frequency: frequencyForWeek[group] ?? 0,
+                zone: classifyWeeklySets(sets, band.mev, band.mrv),
+                mev: band.mev,
+                mrv: band.mrv,
+                custom: band.custom,
+              },
+            ];
+          }),
         ),
       }
     : null;
@@ -331,9 +317,7 @@ export default async function ProgressPage(
       return {
         exerciseId: exo.id,
         exerciseName: exo.name,
-        muscleGroup: exerciseT(
-          `muscleGroups.${muscleGroupMessageKeys[exo.muscleGroup]}`,
-        ),
+        muscleGroup: exerciseT(`muscleGroups.${muscleGroupMessageKeys[exo.muscleGroup]}`),
         sessions: points.length,
         firstWeight: first.maxWeight,
         firstDate: first.date,
@@ -348,17 +332,13 @@ export default async function ProgressPage(
       };
     }),
   );
-  const recap = recapRows.filter(
-    (r): r is NonNullable<typeof r> => r !== null,
-  );
+  const recap = recapRows.filter((r): r is NonNullable<typeof r> => r !== null);
 
   // Program-level deload recommendation: aggregates the stalled flags above
   // with the most recent readiness check-ins. Display-only. Stale check-ins
   // are excluded so the trigger reflects the current block, not dead data.
   const readinessSince = new Date();
-  readinessSince.setUTCDate(
-    readinessSince.getUTCDate() - DELOAD_READINESS_MAX_AGE_DAYS,
-  );
+  readinessSince.setUTCDate(readinessSince.getUTCDate() - DELOAD_READINESS_MAX_AGE_DAYS);
   const recentCheckins = await db.readinessCheckin.findMany({
     where: { userId: auth.userId, createdAt: { gte: readinessSince } },
     orderBy: { createdAt: 'desc' },
@@ -454,9 +434,7 @@ export default async function ProgressPage(
   );
 
   const deload = recommendDeload({
-    stalledExerciseNames: recap
-      .filter((r) => r.stalled)
-      .map((r) => r.exerciseName),
+    stalledExerciseNames: recap.filter((r) => r.stalled).map((r) => r.exerciseName),
     recentReadiness: recentCheckins.map((c) => c.readiness),
   });
 
@@ -472,6 +450,8 @@ export default async function ProgressPage(
           <TrendingUp className="size-6" />
           <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
         </div>
+
+        <HistoryTabs active="progress" />
 
         <BodyweightCard
           entries={bodyweightEntries.map((e) => ({
@@ -535,9 +515,7 @@ export default async function ProgressPage(
               exercises={exercisesWithSets.map((e) => ({
                 id: e.id,
                 name: e.name,
-                muscleGroup: exerciseT(
-                  `muscleGroups.${muscleGroupMessageKeys[e.muscleGroup]}`,
-                ),
+                muscleGroup: exerciseT(`muscleGroups.${muscleGroupMessageKeys[e.muscleGroup]}`),
               }))}
               selectedExerciseId={selectedExerciseId}
               exercisePoints={exercisePoints}
@@ -565,9 +543,7 @@ export default async function ProgressPage(
               selectedBestE1RM={selectedBestE1RM}
               selectedUsesBodyweight={selectedUsesBodyweight}
             />
-            {records.length > 0 && (
-              <RecordsCard records={records} unit={unit} />
-            )}
+            {records.length > 0 && <RecordsCard records={records} unit={unit} />}
           </>
         )}
       </div>

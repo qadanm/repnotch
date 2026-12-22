@@ -4,7 +4,9 @@
 set -eu
 test -z "$(git status --porcelain)" || { echo 'Review uncommitted files first'; exit 1; }
 test -f repnotch/showcase/build.mjs
+node scripts/repnotch-version-check.mjs
 node --test repnotch/engineering/decisions.test.mjs
+node --test repnotch/engineering/read-model.test.mjs
 node repnotch/showcase/build.mjs
 node repnotch/checks/walkthrough.mjs
 dest=$(mktemp -d)
