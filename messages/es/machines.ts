@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio guardado.',
     noCardioYet: 'No hay cardio registrado. Añádelo solo si quieres.',
     cardioReviewLink: 'Revisar en Ajustes → Importaciones',
+    gym: 'Gimnasio',
+    legacySavedToAccount: 'Guardado en tu cuenta (confirmación heredada por ID exacto)',
   },
   cardio: {
     ...en.cardio,
@@ -91,6 +93,9 @@ export const machines = {
     discard: 'Descartar esta entrada',
     saveError: 'No se pudo guardar esta entrada de cardio en este dispositivo. Inténtalo de nuevo.',
     saved: 'Cardio guardado.',
+    distanceConverted:
+      'Convertido desde {from}; se conserva la distancia física. Edita el número para registrar una nueva medición.',
+    speedConverted: 'Convertido desde {from}. Edita el número para registrar una nueva medición.',
   },
   sync: {
     ...en.sync,
@@ -102,6 +107,27 @@ export const machines = {
     reviewHelp:
       'Esta actividad puede solaparse con un registro existente. No se combinó nada. Revísala antes de que cuente como confirmada.',
     openReview: 'Abrir revisiones',
+    receiptNotFound:
+      'Aún no guardado en el servidor. Reintenta este registro; el ID de operación y los detalles no cambian.',
+    receiptFailed:
+      'No se pudo comprobar el estado de guardado. Sigue pendiente en este dispositivo. Inténtalo cuando estés en línea.',
+    receiptAccountChanged:
+      'La cuenta cambió. Vuelve a iniciar sesión antes de comprobar este registro.',
+    receiptStaleGeneration:
+      'Este registro pertenece a una generación de cuenta anterior y no se confirmó. No se reintentará automáticamente. Descarga una copia de recuperación y revísala antes de continuar.',
+    receiptConflict:
+      'Ya existe un registro guardado con este ID de operación y otros detalles, así que no se confirmó. Descarga una copia de recuperación y revísala en lugar de reintentar.',
+    receiptUnverified:
+      'El servidor tiene una copia guardada pero no pudo verificar su coincidencia canónica exacta. No se cuenta como confirmada.',
+    receiptUnverifiedUnknown:
+      'No se pudo derivar la huella canónica exacta, así que no puede contarse como confirmada. Exporta una copia de recuperación antes de continuar.',
+    receiptLegacyConfirmed:
+      'Confirmado en el servidor mediante el recibo heredado de ID exacto. El registro v1 original no tiene huella canónica.',
+    staleGenerationHelp:
+      'Capturado antes de una restauración de cuenta. Descarga una copia de recuperación y revísala en Sincronización y recuperación.',
+    conflictHelp:
+      'Este ID de operación ya se guardó con otros detalles. Descarga una copia de recuperación y revísala.',
+    technicalDetails: 'Detalles técnicos',
   },
   details: {
     ...en.details,
@@ -123,5 +149,29 @@ export const machines = {
     walkEnabled: 'Mostrar una meta diaria personal de caminata (opcional)',
     summaryDaysNone:
       'Sin días de entrenamiento planificados; igualmente puedes empezar un entrenamiento de máquinas cualquier día.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Ninguna máquina identificada',
+    unidentifiedWhy:
+      'La carga empieza en blanco. Elige la máquina exacta o sigue sin identificarla.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Cardio opcional',
+    cardioIntro:
+      'Duración registrada por actividad y fecha local. La distancia se muestra solo cuando se midió; no se asumen metas ni totales.',
+    cardioEmpty: 'No hay cardio registrado en este rango. El cardio es opcional.',
+    cardioDate: 'Fecha',
+    cardioDurationColumn: 'Duración',
+    cardioDistanceColumn: 'Distancia',
+    cardioNotMeasured: 'No medida',
+    cardioGroupSummary: '{count, plural, one {# registro} other {# registros}} · {duration}',
+    cardioGroupDistance: 'Distancia medida {distance}',
+    cardioGroupNoDistance: 'Sin distancia medida',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'La meta antigua de caminata está activada (opcional): {goal}. No se usa para los totales de progreso.',
   },
 };

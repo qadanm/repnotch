@@ -203,3 +203,79 @@ describe('Phase 7 activity switching', () => {
     expect(JSON.parse(raw)).not.toHaveProperty('details');
   });
 });
+
+describe('Phase 7 cardio unit conversion and visible validation', () => {
+  it('converts distance and treadmill speed explicitly without drift across toggles', async () => {
+    const dialog = open();
+    choose(dialog, 'Treadmill');
+    fireEvent.change(dialog.querySelector('input[name="minutes"]')!, { target: { value: '15' } });
+    fireEvent.change(dialog.querySelector('input[name="distance"]')!, { target: { value: '1' } });
+    fireEvent.change(dialog.querySelector('input[name="speed"]')!, { target: { value: '5' } });
+    const unit = dialog.querySelector<HTMLSelectElement>('select[name="distanceUnit"]')!;
+    fireEvent.change(unit, { target: { value: 'km' } });
+    expect(dialog.querySelector<HTMLInputElement>('input[name="distance"]')!.value).toBe(
+      '1.609344',
+    );
+    expect(dialog.querySelector<HTMLInputElement>('input[name="speed"]')!.value).toBe('8.05');
+    expect(within(dialog).getByText(/Converted from 1 mi/)).toBeTruthy();
+    expect(within(dialog).getByText(/Converted from 5 mph/)).toBeTruthy();
+    fireEvent.change(unit, { target: { value: 'mi' } });
+    expect(dialog.querySelector<HTMLInputElement>('input[name="distance"]')!.value).toBe('1');
+    expect(dialog.querySelector<HTMLInputElement>('input[name="speed"]')!.value).toBe('5');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save cardio' }));
+    await waitFor(() => expect(mocks.enqueue).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (mocks.enqueue.mock.calls[0] as unknown as [string, string, string, string])[3],
+    );
+    expect(body).toMatchObject({
+      activity: 'treadmill',
+      durationSec: 900,
+      distance: { value: 1, unit: 'mi' },
+      details: { speedKmh: 8.05 },
+    });
+  });
+
+  it('clears the converted label when the user types a new measurement', () => {
+    const dialog = open();
+    choose(dialog, 'Walk');
+    fireEvent.change(dialog.querySelector('input[name="distance"]')!, { target: { value: '1' } });
+    fireEvent.change(dialog.querySelector('select[name="distanceUnit"]')!, {
+      target: { value: 'km' },
+    });
+    expect(within(dialog).getByText(/Converted from 1 mi/)).toBeTruthy();
+    fireEvent.change(dialog.querySelector('input[name="distance"]')!, {
+      target: { value: '2' },
+    });
+    expect(within(dialog).queryByText(/Converted from 1 mi/)).toBeNull();
+  });
+
+  it('reopens details for an active optional-field error and never keeps a hidden block', () => {
+    const dialog = open();
+    choose(dialog, 'Treadmill');
+    const details = dialog.querySelector('details')!;
+    expect(details.open).toBe(false);
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(true);
+    fireEvent.change(dialog.querySelector('input[name="speed"]')!, { target: { value: 'abc' } });
+    expect(within(dialog).getByRole('alert').textContent).toContain('Enter speed');
+    details.open = false;
+    fireEvent(details, new Event('toggle'));
+    // The invalid active field cannot hide behind collapsed details.
+    expect(details.open).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'Save cardio' })).toBeDisabled();
+  });
+
+  it('keeps common fields and drops incompatible equipment when switching activity', () => {
+    const dialog = open();
+    choose(dialog, 'Treadmill');
+    fireEvent.change(dialog.querySelector('input[name="minutes"]')!, { target: { value: '12' } });
+    fireEvent.change(dialog.querySelector('input[name="distance"]')!, { target: { value: '2' } });
+    fireEvent.change(dialog.querySelector('input[name="speed"]')!, { target: { value: '4' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change activity' }));
+    choose(dialog, 'Elliptical');
+    expect(dialog.querySelector<HTMLInputElement>('input[name="minutes"]')!.value).toBe('12');
+    expect(dialog.querySelector<HTMLInputElement>('input[name="distance"]')!.value).toBe('2');
+    expect(dialog.querySelector('input[name="speed"]')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Save cardio' })).not.toBeDisabled();
+  });
+});

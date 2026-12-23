@@ -296,15 +296,10 @@ export async function POST(req: Request) {
     }
     const raw = await parseJsonBody(req, input, { maxBytes: MAX_BODY_BYTES });
     const now = Date.now();
-    const ownedGymIds = new Set<string>();
-    if (raw.kind === 'cardio' && raw.gymId) {
-      const ownedGym = await db.gym.findFirst({
-        where: { id: raw.gymId, userId },
-        select: { id: true },
-      });
-      if (ownedGym) ownedGymIds.add(ownedGym.id);
-    }
-    const data = normalizeInput(raw, now, (gymId) => ownedGymIds.has(gymId));
+    // Gym ownership for raw v3 cardio is re-checked under the owner lock
+    // below (before any review or mutation) so a deletion race cannot slip a
+    // review in between a pre-lock lookup and the transaction.
+    const data = normalizeInput(raw, now, () => true);
     const opId = data.kind === 'cardio' ? data.opId : data.id;
     const importKey = 'machines:' + opId;
     const fingerprint =
@@ -357,6 +352,17 @@ export async function POST(req: Request) {
             return priorReview.state === 'open'
               ? reviewRequiredResponse(priorReview)
               : reviewResolvedResponse(priorReview);
+          }
+          // Re-check gym ownership after the owner lock and before any review
+          // creation or session mutation (deletion race protection).
+          let ownedGymId: string | null = null;
+          if (data.gymId) {
+            const gym = await tx.gym.findFirst({
+              where: { id: data.gymId, userId },
+              select: { id: true },
+            });
+            if (!gym) throw new ApiError(403, 'Gym does not belong to this account.');
+            ownedGymId = gym.id;
           }
           const placeholderStart = Date.parse(`${data.localDate}T12:00:00.000Z`);
           const startMs = data.interval ? Date.parse(data.interval.start) : placeholderStart;
@@ -418,15 +424,6 @@ export async function POST(req: Request) {
               },
             });
             return reviewRequiredResponse(review);
-          }
-          let ownedGymId: string | null = null;
-          if (data.gymId) {
-            const gym = await tx.gym.findFirst({
-              where: { id: data.gymId, userId },
-              select: { id: true },
-            });
-            if (!gym) throw new ApiError(403, 'Gym does not belong to this account.');
-            ownedGymId = gym.id;
           }
           const exerciseName =
             data.activity === 'walk'

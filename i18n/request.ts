@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { getRequestConfig } from 'next-intl/server';
 import { defaultLocale, isLocale, localeCookieName } from './config';
 import { loadMessages } from './messages';
+import { normalizeViewerTimeZone, VIEWER_TIME_ZONE_COOKIE } from '@/lib/viewer-time-zone';
 
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();
@@ -11,6 +12,6 @@ export default getRequestConfig(async () => {
   return {
     locale,
     messages: await loadMessages(locale),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: normalizeViewerTimeZone(cookieStore.get(VIEWER_TIME_ZONE_COOKIE)?.value) ?? 'UTC',
   };
 });

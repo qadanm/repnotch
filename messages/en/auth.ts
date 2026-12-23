@@ -1,4 +1,10 @@
 export const auth = {
+  brand: {
+    eyebrow: 'Machine-first training log',
+    title: 'Know your machine. Keep your progress.',
+    body: 'Remember the seat, pads and real pins for each physical machine. Optional cardio, honest saves and offline recovery — on a server you run.',
+    note: 'Free and open source · Self-hosted · Optional cardio, never a daily walk requirement.',
+  },
   login: {
     title: 'Sign in',
     description: 'Access your training log.',

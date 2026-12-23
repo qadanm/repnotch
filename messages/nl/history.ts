@@ -25,6 +25,7 @@ export const history = {
     today: 'Vandaag',
     workoutCount: '{count, plural, one {# training} other {# trainingen}}',
     noSessions: 'Geen afgeronde trainingen op deze datum.',
+    timeNotRecorded: 'Tijd niet vastgelegd',
   },
   detail: {
     downloadTcx: '.tcx downloaden',
@@ -79,6 +80,10 @@ export const history = {
     reviewOpen: 'Overlapcontrole open',
     reviewResolved: 'Overlap gecontroleerd',
     noDistanceRecorded: 'Geen afstand vastgelegd',
+    partialMachineWorkoutTitle: 'Gedeeltelijke machinetraining',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Alleen datum',
+    moreActions: 'Meer acties',
   },
   saveAsWorkout: {
     button: 'Opslaan als training',

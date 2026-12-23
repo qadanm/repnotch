@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: 'Registro de entrenamiento centrado en máquinas',
+    title: 'Conoce tu máquina. Conserva tu progreso.',
+    body: 'Recuerda el asiento, los acolchados y los pines reales de cada máquina física. Cardio opcional, guardados honestos y recuperación sin conexión — en un servidor tuyo.',
+    note: 'Gratis y de código abierto · Autoalojado · Cardio opcional, nunca un objetivo diario de caminata.',
+  },
   login: {
     title: 'Iniciar sesión',
     description: 'Accede a tu registro de entrenamiento.',

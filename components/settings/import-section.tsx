@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { FileUp, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,6 @@ import {
 import { useExerciseName } from '@/components/shared/use-exercise-name';
 import { AppleHealthImport } from '@/components/settings/apple-health-import';
 import { StravaImport } from '@/components/settings/strava-import';
-import { cn } from '@/lib/utils';
 
 // Client-side mirror of the server cap (the server re-enforces it).
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -211,7 +210,6 @@ const FORMAT_META: Record<
 // written), then explicitly confirm.
 // `distanceUnit`: the unit the activity previews read in (issue #582).
 export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: DistanceUnit } = {}) {
-  const locale = useLocale();
   const t = useTranslations('settings.imports');
   const common = useTranslations('common');
   const intl = useFormatter();
@@ -442,8 +440,8 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className={cn('flex items-end gap-2', locale === 'zh-CN' && 'flex-wrap')}>
-          <div className="space-y-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="import-format">{t('source')}</Label>
             <Select value={format} onValueChange={(v) => switchFormat(v as ImportFormat)}>
               <SelectTrigger id="import-format" className="h-9 w-28">
@@ -462,7 +460,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
             </Select>
           </div>
           {meta.hasUnitToggle && (
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="strong-unit">{t('strongUnit')}</Label>
               <Select value={unit} onValueChange={(v) => setUnit(v as 'KG' | 'LB')}>
                 <SelectTrigger id="strong-unit" className="h-9 w-28">
@@ -476,9 +474,18 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
             </div>
           )}
           {!hasOwnPicker && (
-            <Button variant="outline" onClick={pickFile} disabled={busy} className="min-h-tap">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}
-              <span className="ml-2">
+            <Button
+              variant="outline"
+              onClick={pickFile}
+              disabled={busy}
+              className="min-h-tap h-auto max-w-full min-w-0 whitespace-normal break-words py-2 text-left"
+            >
+              {busy ? (
+                <Loader2 className="size-4 shrink-0 animate-spin" />
+              ) : (
+                <FileUp className="size-4 shrink-0" />
+              )}
+              <span className="ml-2 min-w-0 [overflow-wrap:anywhere]">
                 {isFit
                   ? t('chooseFitFiles')
                   : isCardioActivity
@@ -542,7 +549,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
                 ),
               )}
             </ul>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={confirmFitBatch}
@@ -587,7 +594,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
                 <li className="text-amber-700 dark:text-amber-400">{t('duplicateWarning')}</li>
               )}
             </ul>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={confirmImport} disabled={busy} className="min-h-tap">
                 {busy ? <Loader2 className="size-4 animate-spin" /> : null}
                 <span className={busy ? 'ml-2' : ''}>{t('confirm')}</span>
@@ -651,7 +658,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
               </div>
             )}
 
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={confirmImport}

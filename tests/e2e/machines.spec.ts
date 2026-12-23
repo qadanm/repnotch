@@ -425,7 +425,7 @@ test('occupied: seat, variant and photos stay separate per variant and survive r
   // Swap to the alternative variant: its own blank setup and no photo.
   await page.getByRole('button', { name: 'Swap to Horizontal leg press' }).click();
   await expect(page.locator('#station-heading')).toHaveText('Horizontal leg press');
-  await expect(page.getByText('Unidentified machine — blank load')).toBeVisible();
+  await expect(page.getByText('No machine identified')).toBeVisible();
   await expect(page.getByAltText('Horizontal leg press setup photo')).toHaveCount(0);
 
   await saveDetails(page, { seat: '7' });
@@ -804,12 +804,19 @@ test.describe('outbox action-required state without a service worker', () => {
     await expect(sheet.getByRole('button', { name: 'Retry save' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Download recovery copy' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Check save status' })).toBeVisible();
+    // The technical operation UUID stays behind a disclosure, not in the
+    // primary recovery surface.
+    await expect(sheet.getByText(/Operation ID:/)).toBeHidden();
+    await sheet.locator('details', { hasText: 'Technical details' }).locator('summary').click();
     await expect(sheet.getByText(/Operation ID:/)).toBeVisible();
 
-    // Receipt lookup is honest: this operation was never saved.
+    // Receipt lookup is honest: this operation was never saved and retry
+    // keeps the same immutable operation ID and payload.
     await sheet.getByRole('button', { name: 'Check save status' }).click();
     await expect(
-      sheet.getByText('No saved copy was found on the server for this item.'),
+      sheet.getByText(
+        'Not saved on the server yet. Retry this saved item; the operation ID and details stay unchanged.',
+      ),
     ).toBeVisible();
 
     // The action-required state is persisted across a reload.
@@ -950,13 +957,16 @@ test('walking: two half-mile walks total one mile and do not inflate strength to
   await page.goto('/machines');
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible();
   await page.goto('/progress');
-  const walkSummary = page.getByTestId('walking-progress-summary');
-  await expect(walkSummary).toContainText('48 planned walk days');
-  await expect(walkSummary).toContainText('1.00 mi walked');
-  const walkTable = page.getByRole('table', { name: 'Walking by local date' });
-  await expect(walkTable.locator('tbody tr').filter({ hasText: '1.00 mi' }).first()).toContainText(
-    'Manual',
-  );
+  const cardioSummary = page.getByTestId('cardio-progress-summary');
+  await expect(cardioSummary).toContainText('Walk');
+  await expect(cardioSummary).toContainText('2 entries · 20:00');
+  await expect(cardioSummary).toContainText('Measured distance 1.61 km');
+  const walkGroup = page.getByTestId('cardio-group-activity:walk');
+  await expect(walkGroup.getByRole('table')).toContainText('20:00');
+  await expect(walkGroup.getByRole('table')).toContainText('1.61 km');
+  await expect(walkGroup.getByRole('table')).toContainText('Manual');
+  // No planned walk goal pressure in progress.
+  await expect(page.getByText(/planned walk days/i)).toHaveCount(0);
 });
 
 test('measurements: optional body metrics live under History > Progress, not the machine tracker', async ({

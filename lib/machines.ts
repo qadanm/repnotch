@@ -12,6 +12,8 @@
 
 import { nextPin } from './machines-decisions.mjs';
 
+import { dateKeyInTimeZone } from './history-calendar';
+
 export const STATION_IDS = [
   'leg-press',
   'chest-press',
@@ -737,7 +739,8 @@ export function suggestion(
 // Local calendar and weekly progress
 // ============================================================
 
-export function localDay(d: Date): string {
+export function localDay(d: Date, timeZone?: string): string {
+  if (timeZone) return dateKeyInTimeZone(d, timeZone);
   return [
     d.getFullYear(),
     String(d.getMonth() + 1).padStart(2, '0'),
@@ -747,10 +750,21 @@ export function localDay(d: Date): string {
 
 // Monday through Sunday of the user's local calendar week, including DST and
 // year boundaries. Built from local calendar fields, never by adding 24h.
-export function week(d: Date): string[] {
-  const mondayOffset = (d.getDay() + 6) % 7;
+export function week(d: Date, timeZone?: string): string[] {
+  if (!timeZone) {
+    const mondayOffset = (d.getDay() + 6) % 7;
+    return Array.from({ length: 7 }, (_, i) =>
+      localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - mondayOffset + i)),
+    );
+  }
+  const todayKey = dateKeyInTimeZone(d, timeZone);
+  const [year, month, day] = todayKey.split('-').map(Number);
+  const noon = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, 12));
+  const mondayOffset = (noon.getUTCDay() + 6) % 7;
   return Array.from({ length: 7 }, (_, i) =>
-    localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - mondayOffset + i)),
+    new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) - mondayOffset + i))
+      .toISOString()
+      .slice(0, 10),
   );
 }
 
@@ -790,8 +804,12 @@ export interface WeekSummary {
 // exact 1609.344 m goal despite binary floating point.
 export const WALK_GOAL_EPSILON_M = 1;
 
-export function weeklySummary(sessions: readonly DaySessionSummary[], now: Date): WeekSummary {
-  const days = week(now);
+export function weeklySummary(
+  sessions: readonly DaySessionSummary[],
+  now: Date,
+  timeZone?: string,
+): WeekSummary {
+  const days = week(now, timeZone);
   const daySet = new Set(days);
   const stats = new Map(
     days.map((day) => [
@@ -808,7 +826,7 @@ export function weeklySummary(sessions: readonly DaySessionSummary[], now: Date)
   );
 
   for (const session of sessions) {
-    const day = session.localDate ?? localDay(new Date(session.at));
+    const day = session.localDate ?? localDay(new Date(session.at), timeZone);
     const bucket = stats.get(day);
     if (!bucket || !daySet.has(day)) continue;
     const liftSets = session.sets.filter(

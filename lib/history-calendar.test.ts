@@ -3,9 +3,14 @@ import {
   buildHistoryCsvHref,
   buildMonthGrid,
   dateKeyInTimeZone,
+  compareHistorySessions,
   formatMonthKey,
+  getMonthDateKeyBounds,
   getMonthQueryRange,
+  hasRecordedClock,
+  historySessionDateKey,
   isDateKey,
+  isDateOnlyHistorySession,
   parseMonthKey,
   resolveCalendarTimeZone,
   shiftCalendarMonth,
@@ -75,5 +80,71 @@ describe('history calendar helpers', () => {
   it('exports the full history, narrowed only by the program filter', () => {
     expect(buildHistoryCsvHref(undefined)).toBe('/api/history/csv');
     expect(buildHistoryCsvHref('program-1')).toBe('/api/history/csv?programId=program-1');
+  });
+});
+
+describe('history date-only and month-boundary projection', () => {
+  it('keeps date-only rows on their stored local date in every viewer zone', () => {
+    const dateOnly = {
+      id: 'a',
+      startedAt: '2026-12-22T12:00:00.000Z',
+      localDate: '2026-12-22',
+      datePrecision: 'date-only',
+    };
+    for (const zone of ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/Los_Angeles']) {
+      expect(historySessionDateKey(dateOnly, zone)).toBe('2026-12-22');
+    }
+    expect(hasRecordedClock(dateOnly)).toBe(false);
+    expect(isDateOnlyHistorySession(dateOnly)).toBe(true);
+  });
+
+  it('uses the real instant for timed and legacy sessions in the selected zone', () => {
+    const timed = {
+      id: 'b',
+      startedAt: '2026-12-22T06:55:00.000Z',
+      localDate: '2026-12-22',
+      datePrecision: 'interval',
+    };
+    expect(historySessionDateKey(timed, 'America/Los_Angeles')).toBe('2026-12-21');
+    expect(historySessionDateKey(timed, 'Asia/Tokyo')).toBe('2026-12-22');
+    expect(hasRecordedClock(timed)).toBe(true);
+    const legacy = { id: 'c', startedAt: '2026-12-22T06:55:00.000Z' };
+    expect(historySessionDateKey(legacy, 'America/Los_Angeles')).toBe('2026-12-21');
+    // Invalid/missing date-only metadata falls back to the real instant.
+    expect(
+      historySessionDateKey(
+        {
+          startedAt: '2026-12-22T06:55:00.000Z',
+          localDate: '2026-02-30',
+          datePrecision: 'date-only',
+        },
+        'UTC',
+      ),
+    ).toBe('2026-12-22');
+  });
+
+  it('sorts timed rows before date-only rows with a stable ID tie-break', () => {
+    const rows = [
+      {
+        id: 'z',
+        startedAt: '2026-12-22T12:00:00.000Z',
+        localDate: '2026-12-22',
+        datePrecision: 'date-only',
+      },
+      { id: 'b', startedAt: '2026-12-22T10:00:00.000Z' },
+      { id: 'a', startedAt: '2026-12-22T10:00:00.000Z' },
+    ];
+    expect([...rows].sort(compareHistorySessions).map((r) => r.id)).toEqual(['a', 'b', 'z']);
+  });
+
+  it('builds exact localDate month bounds across year and leap boundaries', () => {
+    expect(getMonthDateKeyBounds({ year: 2026, monthIndex: 11 })).toEqual({
+      firstKey: '2026-12-01',
+      nextFirstKey: '2027-01-01',
+    });
+    expect(getMonthDateKeyBounds({ year: 2024, monthIndex: 1 })).toEqual({
+      firstKey: '2024-02-01',
+      nextFirstKey: '2024-03-01',
+    });
   });
 });

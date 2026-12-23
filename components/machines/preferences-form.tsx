@@ -23,6 +23,7 @@ import {
   parseMachinePreferencesInput,
   type MachinePlanPreferences,
 } from '@/lib/machines-preferences';
+import { EquipmentArt } from '@/components/machines/equipment-art';
 
 type DayNameKey =
   | 'monday'
@@ -189,8 +190,8 @@ export function PreferencesForm({
     'h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base disabled:opacity-60';
 
   return (
-    <form className="grid gap-5" onSubmit={(e) => void apply(e)} noValidate>
-      <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <form className="grid gap-4 pb-2" onSubmit={(e) => void apply(e)} noValidate>
+      <section className="grid gap-3 rounded-[20px] border border-border bg-card p-4">
         <div className="grid gap-1">
           <h2 className="font-display text-xl font-bold tracking-tight">{t('daysTitle')}</h2>
           <p className="text-sm text-muted-foreground">{t('daysHelp')}</p>
@@ -226,7 +227,7 @@ export function PreferencesForm({
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="grid gap-3 rounded-[20px] border border-border bg-card p-4">
         <h2 className="font-display text-xl font-bold tracking-tight">{t('walkTitle')}</h2>
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
@@ -259,13 +260,11 @@ export function PreferencesForm({
             disabled={!form.walkGoalEnabled}
           />
         </label>
-        <p className="text-xs leading-relaxed text-muted-foreground">{t('walkGoalHelp')}</p>
       </section>
 
-      <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="grid gap-3 rounded-[20px] border border-border bg-card p-4">
         <div className="grid gap-1">
           <h2 className="font-display text-xl font-bold tracking-tight">{t('unitsTitle')}</h2>
-          <p className="text-sm text-muted-foreground">{t('unitsHelp')}</p>
         </div>
         <div
           className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2"
@@ -299,7 +298,7 @@ export function PreferencesForm({
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="grid gap-3 rounded-[20px] border border-border bg-card p-4">
         <div className="grid gap-1">
           <h2 className="font-display text-xl font-bold tracking-tight">{t('planTitle')}</h2>
           <p className="text-sm text-muted-foreground">{t('planHelp')}</p>
@@ -317,10 +316,10 @@ export function PreferencesForm({
               <li
                 key={station}
                 data-testid={`pref-station-${station}`}
-                className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.4fr)] sm:items-end"
+                className="grid gap-2.5 rounded-2xl border border-border bg-background p-2.5 sm:grid-cols-[auto_2.75rem_minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,5.5rem)] sm:items-center"
               >
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-flex size-8 items-center justify-center rounded-lg bg-secondary font-mono text-xs font-bold">
+                <div className="flex items-center gap-1">
+                  <span className="inline-flex size-8 items-center justify-center rounded-lg bg-secondary text-xs font-bold text-foreground">
                     {index + 1}
                   </span>
                   <button
@@ -328,7 +327,7 @@ export function PreferencesForm({
                     aria-label={t('moveUp', { name })}
                     disabled={index === 0}
                     onClick={() => moveStation(index, -1)}
-                    className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-card hover:bg-secondary disabled:opacity-35"
+                    className="rn-button size-11 min-h-11 rounded-xl px-0 disabled:opacity-35"
                   >
                     <ArrowUp className="size-4" aria-hidden="true" />
                   </button>
@@ -337,44 +336,37 @@ export function PreferencesForm({
                     aria-label={t('moveDown', { name })}
                     disabled={index === form.stationOrder.length - 1}
                     onClick={() => moveStation(index, 1)}
-                    className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-card hover:bg-secondary disabled:opacity-35"
+                    className="rn-button size-11 min-h-11 rounded-xl px-0 disabled:opacity-35"
                   >
                     <ArrowDown className="size-4" aria-hidden="true" />
                   </button>
                 </div>
+                <EquipmentArt
+                  id={`${station}-${variant}`}
+                  fallback={`/repnotch/machines/${station}-${variant}.svg`}
+                  className="rn-art-tile hidden size-11 shrink-0 object-contain sm:block"
+                />
                 <p className="min-w-0 break-words font-display text-base font-bold leading-tight">
                   {name}
                 </p>
-                <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                  <label className="grid gap-1 text-xs">
-                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      {t('variantLabel')}
-                    </span>
-                    <select
-                      aria-label={`${station} ${t('variantLabel')}`}
-                      className={fieldClass}
-                      value={variant}
-                      onChange={(e) => setVariant(station, e.target.value as Variant)}
-                    >
-                      <option value="standard">{variantName(station, 'standard')}</option>
-                      <option value="alternative">{variantName(station, 'alternative')}</option>
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-xs">
-                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      {t('machineLabel')}
-                    </span>
-                    <input
-                      aria-label={`${station} ${t('machineLabel')}`}
-                      className={fieldClass}
-                      type="text"
-                      maxLength={6}
-                      placeholder={t('machinePlaceholder')}
-                      value={machineValue}
-                      onChange={(e) => setMachine(station, variant, e.target.value)}
-                    />
-                  </label>
-                </div>
+                <select
+                  aria-label={`${station} ${t('variantLabel')}`}
+                  className={fieldClass}
+                  value={variant}
+                  onChange={(e) => setVariant(station, e.target.value as Variant)}
+                >
+                  <option value="standard">{variantName(station, 'standard')}</option>
+                  <option value="alternative">{variantName(station, 'alternative')}</option>
+                </select>
+                <input
+                  aria-label={`${station} ${t('machineLabel')}`}
+                  className={fieldClass}
+                  type="text"
+                  maxLength={6}
+                  placeholder={t('machinePlaceholder')}
+                  value={machineValue}
+                  onChange={(e) => setMachine(station, variant, e.target.value)}
+                />
               </li>
             );
           })}
@@ -408,7 +400,7 @@ export function PreferencesForm({
         </p>
       )}
 
-      <div className="preferences-apply-bar sticky z-10 grid gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
+      <div className="preferences-apply-bar sticky z-10 grid gap-2 rounded-[20px] border border-border bg-card/95 p-3 backdrop-blur">
         <p
           role="status"
           data-testid="preferences-dirty-status"
@@ -421,18 +413,14 @@ export function PreferencesForm({
         <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
           <button
             type="button"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            className="rn-button min-h-12 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
             onClick={reset}
             disabled={saving}
           >
             <RotateCcw className="size-4" aria-hidden="true" />
             {t('reset')}
           </button>
-          <button
-            type="submit"
-            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            disabled={saving}
-          >
+          <button type="submit" className="rn-primary w-full" disabled={saving}>
             {saving ? t('saving') : t('apply')}
           </button>
         </div>

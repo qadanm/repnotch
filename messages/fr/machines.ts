@@ -39,6 +39,8 @@ export const machines = {
     cardioSaved: 'Cardio enregistré.',
     noCardioYet: 'Aucun cardio enregistré. Ajoute-le seulement si tu le souhaites.',
     cardioReviewLink: 'Vérifier dans Réglages → Importations',
+    gym: 'Salle',
+    legacySavedToAccount: 'Enregistré sur votre compte (confirmation héritée par ID exact)',
   },
   cardio: {
     ...en.cardio,
@@ -90,6 +92,10 @@ export const machines = {
     discard: 'Supprimer cette saisie',
     saveError: 'Impossible d’enregistrer ce cardio sur cet appareil. Réessaie.',
     saved: 'Cardio enregistré.',
+    distanceConverted:
+      'Converti depuis {from} ; la distance physique est conservée. Modifie le nombre pour enregistrer une nouvelle mesure.',
+    speedConverted:
+      'Converti depuis {from}. Modifie le nombre pour enregistrer une nouvelle mesure.',
   },
   sync: {
     ...en.sync,
@@ -100,6 +106,26 @@ export const machines = {
     reviewHelp:
       'Cette activité peut chevaucher un enregistrement existant. Rien n’a été fusionné. Vérifie-la avant qu’elle soit confirmée.',
     openReview: 'Ouvrir les vérifications',
+    receiptNotFound:
+      'Pas encore enregistré sur le serveur. Réessaie cet élément ; l’ID d’opération et les détails restent inchangés.',
+    receiptFailed:
+      'Impossible de vérifier l’état d’enregistrement. Il reste en attente sur cet appareil. Réessaie une fois en ligne.',
+    receiptAccountChanged: 'Compte modifié. Reconnecte-toi avant de vérifier cet élément.',
+    receiptStaleGeneration:
+      'Cet élément appartient à une génération de compte antérieure et n’a pas été confirmé. Il ne sera pas relancé automatiquement. Télécharge une copie de récupération et vérifie-la avant d’agir.',
+    receiptConflict:
+      'Une copie enregistrée avec cet ID d’opération existe déjà avec d’autres détails ; elle n’a donc pas été confirmée. Télécharge une copie de récupération et vérifie-la plutôt que de réessayer.',
+    receiptUnverified:
+      'Le serveur a une copie enregistrée mais n’a pas pu vérifier sa correspondance canonique exacte. Elle n’est pas comptée comme confirmée.',
+    receiptUnverifiedUnknown:
+      'L’empreinte canonique exacte n’a pas pu être dérivée ; l’élément ne peut pas être compté comme confirmé. Exporte une copie de récupération avant d’agir.',
+    receiptLegacyConfirmed:
+      'Confirmé sur le serveur via le reçu hérité par ID exact. L’élément v1 d’origine n’a pas d’empreinte canonique.',
+    staleGenerationHelp:
+      'Capturé avant une restauration de compte. Télécharge une copie de récupération et vérifie-la dans Synchronisation et récupération.',
+    conflictHelp:
+      'Cet ID d’opération a déjà été enregistré avec d’autres détails. Télécharge une copie de récupération et vérifie-la.',
+    technicalDetails: 'Détails techniques',
   },
   details: {
     ...en.details,
@@ -121,5 +147,29 @@ export const machines = {
     walkEnabled: 'Afficher un objectif quotidien personnel de marche (facultatif)',
     summaryDaysNone:
       'Aucun jour d’entraînement prévu ; tu peux quand même commencer une séance machines n’importe quel jour.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Aucune machine identifiée',
+    unidentifiedWhy:
+      'La charge démarre vide. Choisis la machine exacte ou continue sans l’identifier.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Cardio facultatif',
+    cardioIntro:
+      'Durée enregistrée par activité et date locale. La distance n’est affichée que si elle a été mesurée ; aucun objectif ni total n’est supposé.',
+    cardioEmpty: 'Aucun cardio enregistré sur cette période. Le cardio est facultatif.',
+    cardioDate: 'Date',
+    cardioDurationColumn: 'Durée',
+    cardioDistanceColumn: 'Distance',
+    cardioNotMeasured: 'Non mesurée',
+    cardioGroupSummary: '{count, plural, one {# entrée} other {# entrées}} · {duration}',
+    cardioGroupDistance: 'Distance mesurée {distance}',
+    cardioGroupNoDistance: 'Aucune distance mesurée',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'L’ancien objectif de marche est activé (facultatif) : {goal}. Il n’est pas utilisé pour les totaux de progression.',
   },
 };

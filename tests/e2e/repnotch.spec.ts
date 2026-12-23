@@ -594,7 +594,7 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
   await page.reload();
   await expect(cardio.getByRole('listitem')).toHaveCount(3);
-  await expect(cardio.getByText(yesterdayKey)).toBeVisible();
+  await expect(cardio.locator(`time[datetime="${yesterdayKey}"]`)).toBeVisible();
   await expect(cardio.getByRole('listitem').filter({ hasText: '20:00' })).toContainText('1 mi');
 
   // Future dates are refused without changing saved records.
@@ -684,7 +684,11 @@ test.describe('ambiguous finish without a service worker', () => {
       timeout: 15_000,
     });
     await expect(sheet.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
-    await sheet.locator('details summary').click();
+    await sheet
+      .locator('details', { hasText: 'Saved to history' })
+      .locator('summary')
+      .first()
+      .click();
     const editLink = sheet.getByRole('link', { name: 'Review or correct saved session' });
     await expect(editLink).toHaveAttribute('href', /^\/history\/[^/]+\/edit$/);
     await page.getByRole('button', { name: 'Close' }).click();
@@ -748,7 +752,7 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.locator('#station-heading')).toHaveText('Converging chest press');
   await expect(
-    page.locator('img[src="/repnotch/machines/chest-press-alternative.svg"]'),
+    page.locator('img[src="/repnotch/machines/phase7/chest-press-alternative.webp"]'),
   ).toBeVisible();
   await expect(page.getByText(/Machine #2/).first()).toBeVisible();
   // First visit must identify/confirm the physical machine before logging.
@@ -966,18 +970,21 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   await expect(chestTable.locator('tbody tr')).toHaveCount(1);
   await expect(chestTable).toContainText('40 lb');
 
-  // Time-range filter keeps the exact data and updates walking planned vs recorded.
+  // Time-range filter keeps exact machine data and shows the optional cardio
+  // summary by activity/local date with measured distance only.
   await page.getByRole('button', { name: '4 weeks' }).click();
-  const walkingSummary = page.getByTestId('walking-progress-summary');
-  await expect(walkingSummary).toContainText('0 planned walk days');
-  await expect(walkingSummary).toContainText('1.00 mi walked');
-  await expect(walkingSummary).toContainText('1 recorded date(s)');
-  const walkTable = page.getByRole('table', { name: 'Walking by local date' });
-  const walkRow = walkTable.locator('tbody tr').filter({ hasText: '1.00 mi' }).first();
-  await expect(walkRow).toContainText('Goal off');
-  await expect(walkRow).toContainText('Manual');
+  const cardioSummary = page.getByTestId('cardio-progress-summary');
+  await expect(cardioSummary).toContainText('Walk');
+  await expect(cardioSummary).toContainText('Measured distance 1.61 km');
+  await expect(cardioSummary).toContainText('Manual');
+  await expect(cardioSummary).toContainText('Dec 17, 2026');
+  await expect(cardioSummary).toContainText('20:00');
+  const walkGroup = page.getByTestId('cardio-group-activity:walk');
+  await expect(walkGroup.getByRole('table')).toContainText('1 mi (≈ 1.61 km)');
   await page.getByRole('button', { name: 'All time' }).click();
-  await expect(walkingSummary).toContainText('across all recorded history');
+  await expect(cardioSummary).toContainText('Walk');
+  // No walking goal pressure or planned-walk-day count leaks into progress.
+  await expect(page.getByText(/planned walk days/i)).toHaveCount(0);
 });
 
 test.describe('pending finish projection without a service worker', () => {
@@ -1067,7 +1074,11 @@ test.describe('pending finish projection without a service worker', () => {
     await expect(sheet.getByText('Everything is saved on the server.')).toBeVisible({
       timeout: 15_000,
     });
-    await sheet.locator('details summary').click();
+    await sheet
+      .locator('details', { hasText: 'Saved to history' })
+      .locator('summary')
+      .first()
+      .click();
     await expect(
       sheet.getByRole('link', { name: 'Review or correct saved session' }),
     ).toHaveAttribute('href', /\/history\/[^/]+\/edit$/);
@@ -1430,8 +1441,14 @@ test.describe('upgrade with a synthetic outage', () => {
       } catch {
         body = null;
       }
-      if (body?.kind === 'walk') walkPosts += 1;
-      if (body?.kind === 'walk' && failWalk) {
+      if (body?.kind === 'cardio' && (body as { activity?: string }).activity === 'walk') {
+        walkPosts += 1;
+      }
+      if (
+        body?.kind === 'cardio' &&
+        (body as { activity?: string }).activity === 'walk' &&
+        failWalk
+      ) {
         return route.fulfill({
           status: 503,
           contentType: 'application/json',
@@ -1440,12 +1457,14 @@ test.describe('upgrade with a synthetic outage', () => {
       }
       return route.continue();
     });
-    const walk = page.locator('section', {
-      has: page.getByRole('heading', { name: 'Daily walk' }),
-    });
-    await walk.getByLabel('Miles').fill('0.5');
-    await walk.getByLabel('Minutes').fill('10');
-    await walk.getByRole('button', { name: 'Add walk' }).click();
+    await page.getByRole('button', { name: 'Add cardio', exact: true }).first().click();
+    const cardioDialog = page.getByRole('dialog');
+    await cardioDialog.getByRole('button', { name: /^Walk/ }).click();
+    await cardioDialog.getByLabel('Unit').selectOption('mi');
+    await cardioDialog.getByLabel('Distance (optional)').fill('0.5');
+    await cardioDialog.getByLabel('Duration (minutes)').fill('10');
+    await cardioDialog.getByRole('button', { name: 'Save cardio', exact: true }).click();
+    await expect(cardioDialog).toBeHidden();
     await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/, {
       timeout: 15_000,
     });
@@ -1493,7 +1512,7 @@ test.describe('upgrade with a synthetic outage', () => {
     expect(stored.name).toBe('GymCoachDB');
     expect(stored.version).toBeGreaterThanOrEqual(2);
     expect(stored.draftSets).toBe(1);
-    expect(stored.queuedKinds).toContain('walk');
+    expect(stored.queuedKinds).toContain('cardio');
     expect(stored.photoBytes).toBeGreaterThan(0);
 
     // Reopen after the "upgrade": the draft and queued walk survive and the

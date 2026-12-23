@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio zapisane.',
     noCardioYet: 'Nie zapisano cardio. Dodaj je tylko, jeśli chcesz.',
     cardioReviewLink: 'Sprawdź w Ustawienia → Import',
+    gym: 'Siłownia',
+    legacySavedToAccount: 'Zapisano na koncie (potwierdzenie legacy po dokładnym ID)',
   },
   cardio: {
     ...en.cardio,
@@ -91,6 +93,9 @@ export const machines = {
     discard: 'Odrzuć ten wpis',
     saveError: 'Nie udało się zapisać cardio na tym urządzeniu. Spróbuj ponownie.',
     saved: 'Cardio zapisane.',
+    distanceConverted:
+      'Przeliczono z {from}; fizyczny dystans został zachowany. Edytuj liczbę, aby zapisać nowy pomiar.',
+    speedConverted: 'Przeliczono z {from}. Edytuj liczbę, aby zapisać nowy pomiar.',
   },
   sync: {
     ...en.sync,
@@ -102,6 +107,27 @@ export const machines = {
     reviewHelp:
       'Ta aktywność może nakładać się na istniejący wpis. Niczego nie scalono. Sprawdź ją, zanim zostanie uznana za potwierdzoną.',
     openReview: 'Otwórz sprawdzenia',
+    receiptNotFound:
+      'Jeszcze nie zapisano na serwerze. Ponów ten wpis; ID operacji i szczegóły pozostają bez zmian.',
+    receiptFailed:
+      'Nie udało się sprawdzić statusu zapisu. Nadal oczekuje na tym urządzeniu. Spróbuj ponownie, gdy będziesz online.',
+    receiptAccountChanged:
+      'Konto się zmieniło. Zaloguj się ponownie przed sprawdzeniem tego wpisu.',
+    receiptStaleGeneration:
+      'Ten wpis należy do wcześniejszej generacji konta i nie został potwierdzony. Nie będzie ponawiany automatycznie. Pobierz kopię odzyskiwania i sprawdź ją przed dalszym działaniem.',
+    receiptConflict:
+      'Zapisana kopia o tym ID operacji istnieje z innymi szczegółami, więc nie została potwierdzona. Pobierz kopię odzyskiwania i sprawdź ją zamiast ponawiać.',
+    receiptUnverified:
+      'Serwer ma zapisaną kopię, ale nie mógł zweryfikować dokładnego zgodnego odcisku kanonicznego. Nie jest liczona jako potwierdzona.',
+    receiptUnverifiedUnknown:
+      'Nie udało się wyznaczyć dokładnego odcisku kanonicznego, więc wpisu nie można liczyć jako potwierdzonego. Wyeksportuj kopię odzyskiwania przed dalszym działaniem.',
+    receiptLegacyConfirmed:
+      'Potwierdzono na serwerze przez legacy potwierdzenie po dokładnym ID. Oryginalny wpis v1 nie ma odcisku kanonicznego.',
+    staleGenerationHelp:
+      'Zapisano przed przywróceniem konta. Pobierz kopię odzyskiwania i sprawdź ją w Synchronizacji i odzyskiwaniu.',
+    conflictHelp:
+      'To ID operacji zapisano już z innymi szczegółami. Pobierz kopię odzyskiwania i sprawdź ją.',
+    technicalDetails: 'Szczegóły techniczne',
   },
   details: {
     ...en.details,
@@ -123,5 +149,29 @@ export const machines = {
     walkEnabled: 'Pokaż osobisty dzienny cel spacerów (opcjonalnie)',
     summaryDaysNone:
       'Brak zaplanowanych dni treningowych; nadal możesz rozpocząć trening na maszynach każdego dnia.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Nie zidentyfikowano maszyny',
+    unidentifiedWhy:
+      'Obciążenie zaczyna się puste. Wybierz dokładną maszynę albo kontynuuj bez identyfikacji.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Opcjonalne cardio',
+    cardioIntro:
+      'Zapisany czas według aktywności i lokalnej daty. Dystans pokazywany tylko wtedy, gdy został zmierzony; nie zakłada się celów ani sum.',
+    cardioEmpty: 'Brak cardio w tym zakresie. Cardio jest opcjonalne.',
+    cardioDate: 'Data',
+    cardioDurationColumn: 'Czas',
+    cardioDistanceColumn: 'Dystans',
+    cardioNotMeasured: 'Nie zmierzono',
+    cardioGroupSummary: '{count, plural, one {# wpis} other {# wpisów}} · {duration}',
+    cardioGroupDistance: 'Zmierzony dystans {distance}',
+    cardioGroupNoDistance: 'Brak zmierzonego dystansu',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Stary cel spacerów jest włączony (opcjonalnie): {goal}. Nie jest używany w sumach postępu.',
   },
 };

@@ -46,6 +46,7 @@ const setupInput = z.object({
   adjustments: z.string().trim().max(200).default(''),
   stepLb: z.number().finite().positive().max(MAX_LB).nullable().default(null),
   stackPinsLb: z.array(z.number().finite().positive().max(MAX_LB)).max(100).default([]),
+  generation: z.number().int().min(1).max(1_000_000).optional(),
 });
 
 function uniqueEquipmentName(baseName: string, key: string): string {
@@ -78,6 +79,13 @@ export async function POST(req: Request) {
         where: { id: userId },
         select: { activeGymId: true, ownerGeneration: true },
       });
+      const currentGeneration = user.ownerGeneration ?? 1;
+      if (version === 2 && raw.generation !== undefined && raw.generation !== currentGeneration) {
+        throw new ApiError(
+          409,
+          'This saved machine setup belongs to an earlier account generation. Review or discard the saved copy in Sync and recovery.',
+        );
+      }
       const gyms = await tx.gym.findMany({
         where: { userId },
         select: { id: true, name: true },

@@ -210,7 +210,7 @@ test('physical identity: unidentified gear is explicit, starts with blank load a
   test.setTimeout(120_000);
   await signup(page);
   await startFromTrain(page);
-  await expect(page.getByText('Unidentified machine — blank load')).toBeVisible();
+  await expect(page.getByText('No machine identified')).toBeVisible();
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Choose machine', exact: true })).toBeVisible();
 
@@ -222,7 +222,7 @@ test('physical identity: unidentified gear is explicit, starts with blank load a
   await expect(
     page.getByRole('button', { name: 'Use without identifying', exact: true }),
   ).toHaveCount(0);
-  await expect(page.getByText('Unidentified machine — blank load')).toBeVisible();
+  await expect(page.getByText('No machine identified')).toBeVisible();
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await page.getByLabel('Load (lb)', { exact: true }).fill('42.5');
   await page.getByLabel('Reps', { exact: true }).fill('10');
@@ -391,7 +391,7 @@ test('cardio dialog: blank defaults, local IDB commit before flush, pending vs c
   // source/precision labels, not generic strength metrics.
   await page.goto('/history');
   await page.locator('a[href^="/history/"]').first().click();
-  await expect(page.getByRole('heading', { name: 'Cardio', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Walk', level: 1 })).toBeVisible();
   const detail = page.getByTestId('cardio-session-detail');
   await expect(detail).toContainText('Walk');
   await expect(detail).toContainText('10:00');

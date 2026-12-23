@@ -23,6 +23,7 @@ export const history = {
     today: 'Today',
     workoutCount: '{count, plural, one {# workout} other {# workouts}}',
     noSessions: 'No completed workouts on this date.',
+    timeNotRecorded: 'Time not recorded',
   },
   detail: {
     downloadTcx: 'Download .tcx',
@@ -58,6 +59,7 @@ export const history = {
     setHr: 'HR avg/peak',
     setHrLabel: 'Average {avg} bpm, peak {max} bpm',
     machineWorkoutTitle: 'Machine workout',
+    partialMachineWorkoutTitle: 'Partial machine workout',
     cardioTitle: 'Cardio',
     machines: 'Machines',
     gym: 'Gym',
@@ -77,6 +79,9 @@ export const history = {
     reviewOpen: 'Overlap review open',
     reviewResolved: 'Overlap reviewed',
     noDistanceRecorded: 'No distance recorded',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Date only',
+    moreActions: 'More actions',
   },
   saveAsWorkout: {
     button: 'Save as a workout',

@@ -49,6 +49,8 @@ import { getExerciseDisplayName } from '@/i18n/exercise-names';
 import { getTrainingDisplayName } from '@/i18n/training-names';
 import { programDisplayName } from '@/lib/generated-sessions';
 import { dateKeyInTimeZone, resolveCalendarTimeZone } from '@/lib/history-calendar';
+import { parseExerciseMachineKey } from '@/lib/machines';
+import { HistoryZoneSync } from '@/components/history/history-zone-sync';
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -76,6 +78,7 @@ export default async function HistorySessionPage(props: Params) {
   const copyT = await getTranslations('history.copy');
   const shareT = await getTranslations('history.shareImage');
   const exerciseT = await getTranslations('exercises');
+  const cardioT = await getTranslations('machines.cardio');
   const locale = await getLocale();
   const format = await getFormatter();
   const params = await props.params;
@@ -103,6 +106,7 @@ export default async function HistorySessionPage(props: Params) {
                 muscleGroup: true,
                 category: true,
                 usesBodyweight: true,
+                machineKey: true,
               },
             },
           },
@@ -195,10 +199,15 @@ export default async function HistorySessionPage(props: Params) {
           : `unknown:${set.exerciseId}:${snapshot ?? ''}`;
         let group = byGroup.get(key);
         if (!group) {
+          const parsedKey =
+            set.gymEquipmentId && set.exercise.machineKey
+              ? parseExerciseMachineKey(set.exercise.machineKey)
+              : null;
           group = {
             key,
             label: snapshot || getExerciseDisplayName(set.exercise.name, locale),
             unknown: !set.gymEquipmentId,
+            artId: parsedKey ? `${parsedKey.station}-${parsedKey.variant}` : null,
             sets: [],
           };
           byGroup.set(key, group);
@@ -306,6 +315,25 @@ export default async function HistorySessionPage(props: Params) {
     session.finishedAt && session.startedAt
       ? Math.round((session.finishedAt.getTime() - session.startedAt.getTime()) / 60000)
       : null;
+  const singleCardioActivity =
+    isCardioSession &&
+    cardioSets.length > 0 &&
+    cardioSets.every((set) => set.activity != null) &&
+    new Set(cardioSets.map((set) => set.activity)).size === 1
+      ? cardioSets[0]!.activity
+      : null;
+  const cardioActivityLabel =
+    singleCardioActivity === 'walk'
+      ? cardioT('walk')
+      : singleCardioActivity === 'treadmill'
+        ? cardioT('treadmill')
+        : singleCardioActivity === 'bike'
+          ? cardioT('bike')
+          : singleCardioActivity === 'elliptical'
+            ? cardioT('elliptical')
+            : null;
+  const isManualDateOnlyCardio =
+    isCardioSession && session.datePrecision === 'date-only' && cardioSource === 'manual';
   // Heart rate of an attached watch recording (issue #562).
   // The stored JSON is checked again on the way out: only a well-formed curve
   // reaches the chart, whatever wrote the row.
@@ -429,9 +457,54 @@ export default async function HistorySessionPage(props: Params) {
       })
     : [];
 
+  const copyAction = workoutText ? <CopyWorkoutButton text={workoutText} /> : null;
+  const shareAction = shareCard ? <ShareImageButton card={shareCard} /> : null;
+  const saveAsAction = canSaveAsWorkout ? (
+    <SaveAsWorkoutButton
+      sessionId={session.id}
+      programs={programs.map((p) => ({
+        id: p.id,
+        name: getTrainingDisplayName(p.name, locale),
+      }))}
+      defaultProgramId={session.programId}
+      defaultName={sessionTitle}
+      effortScale={effortScale}
+    />
+  ) : null;
+  const editAction =
+    session.finishedAt != null ? (
+      <Button asChild variant="outline" size="sm">
+        <Link href={`/history/${session.id}/edit`}>
+          <Pencil className="size-4" />
+          <span className="ml-1">{t('edit.button')}</span>
+        </Link>
+      </Button>
+    ) : null;
+  const attachAction = <AttachWatchFileButton sessionId={session.id} timeZone={timeZone} />;
+  const tcxAction =
+    hasCardio && !isManualDateOnlyCardio ? (
+      <Button asChild variant="outline" size="sm">
+        <a href={`/api/cardio/tcx?sessionId=${session.id}`} download>
+          <Download className="size-4" />
+          <span className="ml-1">{detail('downloadTcx')}</span>
+        </a>
+      </Button>
+    ) : null;
+  const deleteAction = (
+    <DeleteSessionButton
+      sessionId={session.id}
+      workoutName={
+        session.workout?.name ? getTrainingDisplayName(session.workout.name, locale) : null
+      }
+      startedAt={session.startedAt}
+    />
+  );
+  const dateOnly = session.datePrecision === 'date-only' && Boolean(session.localDate);
+
   return (
-    <main className="flex-1 px-4 py-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+    <main className="flex-1 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <HistoryZoneSync />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link href={buildBackHref(searchParams)}>
@@ -440,55 +513,43 @@ export default async function HistorySessionPage(props: Params) {
             </Link>
           </Button>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {workoutText && <CopyWorkoutButton text={workoutText} />}
-            {shareCard && <ShareImageButton card={shareCard} />}
-            {canSaveAsWorkout && (
-              <SaveAsWorkoutButton
-                sessionId={session.id}
-                programs={programs.map((p) => ({
-                  id: p.id,
-                  name: getTrainingDisplayName(p.name, locale),
-                }))}
-                defaultProgramId={session.programId}
-                defaultName={sessionTitle}
-                effortScale={effortScale}
-              />
+            {isManualDateOnlyCardio ? (
+              <>
+                {editAction}
+                <details className="relative">
+                  <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-border px-3 text-sm font-semibold hover:bg-secondary">
+                    {detail('moreActions')}
+                  </summary>
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card p-2">
+                    {copyAction}
+                    {shareAction}
+                    {saveAsAction}
+                    {attachAction}
+                  </div>
+                </details>
+                {deleteAction}
+              </>
+            ) : (
+              <>
+                {copyAction}
+                {shareAction}
+                {saveAsAction}
+                {editAction}
+                {attachAction}
+                {tcxAction}
+                {deleteAction}
+              </>
             )}
-            {/* Edit (issue #389): date, duration and sets of a FINISHED session. */}
-            {session.finishedAt != null && (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/history/${session.id}/edit`}>
-                  <Pencil className="size-4" />
-                  <span className="ml-1">{t('edit.button')}</span>
-                </Link>
-              </Button>
-            )}
-            <AttachWatchFileButton sessionId={session.id} timeZone={timeZone} />
-            {hasCardio && (
-              <Button asChild variant="outline" size="sm">
-                <a href={`/api/cardio/tcx?sessionId=${session.id}`} download>
-                  <Download className="size-4" />
-                  <span className="ml-1">{detail('downloadTcx')}</span>
-                </a>
-              </Button>
-            )}
-            <DeleteSessionButton
-              sessionId={session.id}
-              workoutName={
-                session.workout?.name ? getTrainingDisplayName(session.workout.name, locale) : null
-              }
-              startedAt={session.startedAt}
-            />
           </div>
         </div>
 
-        <Card>
+        <Card className="rounded-[20px]">
           <CardHeader className="pb-3">
             <h1 className="text-2xl font-bold tracking-tight">
               {isMachineStrength
                 ? detail('machineWorkoutTitle')
                 : isCardioSession
-                  ? detail('cardioTitle')
+                  ? (cardioActivityLabel ?? detail('cardioTitle'))
                   : sessionTitle}
             </h1>
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -501,8 +562,13 @@ export default async function HistorySessionPage(props: Params) {
               )}
               <Badge variant="outline" className="gap-1">
                 <Calendar className="size-3" />
-                {session.datePrecision === 'date-only' && session.localDate
-                  ? session.localDate
+                {dateOnly && session.localDate
+                  ? format.dateTime(new Date(`${session.localDate}T12:00:00.000Z`), {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })
                   : format.dateTime(session.startedAt, {
                       day: '2-digit',
                       month: 'long',
@@ -512,6 +578,11 @@ export default async function HistorySessionPage(props: Params) {
                       timeZone,
                     })}
               </Badge>
+              {dateOnly && (
+                <Badge variant="outline" className="max-w-full whitespace-normal break-words">
+                  {detail('precisionDateOnly')}
+                </Badge>
+              )}
               {session.gym?.name && (
                 <Badge variant="outline" className="max-w-full break-words">
                   {session.gym.name}

@@ -56,7 +56,7 @@ cp native/README.md native/contract.mjs native/contract.test.mjs native/events.f
 cp docs/repnotch/native.md "$stage/NATIVE.md"
 cat > "$stage/README-EXPERIMENTAL.txt" <<'TXT'
 Repnotch native iOS Health companion + read-only Watch mirror
-EXPERIMENTAL · UNSIGNED · SOURCE ONLY (v0.5.0-beta.1)
+EXPERIMENTAL · UNSIGNED · SOURCE ONLY (v0.6.0-beta.1)
 ==============================================================
 - The browser app and Apple Health export file import work fully without this companion.
 - Source only: no signed app, no App Store build, no paid service. The watchOS target is

@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio salvato.',
     noCardioYet: 'Nessun cardio registrato. Aggiungilo solo se vuoi.',
     cardioReviewLink: 'Verifica in Impostazioni → Importazioni',
+    gym: 'Palestra',
+    legacySavedToAccount: 'Salvato nel tuo account (conferma legacy tramite ID esatto)',
   },
   cardio: {
     ...en.cardio,
@@ -91,6 +93,10 @@ export const machines = {
     discard: 'Elimina questa voce',
     saveError: 'Impossibile salvare questo cardio su questo dispositivo. Riprova.',
     saved: 'Cardio salvato.',
+    distanceConverted:
+      'Convertito da {from}; la distanza fisica è mantenuta. Modifica il numero per registrare una nuova misurazione.',
+    speedConverted:
+      'Convertito da {from}. Modifica il numero per registrare una nuova misurazione.',
   },
   sync: {
     ...en.sync,
@@ -102,6 +108,27 @@ export const machines = {
     reviewHelp:
       'Questa attività potrebbe sovrapporsi a una voce esistente. Nulla è stato unito. Verificala prima che valga come confermata.',
     openReview: 'Apri verifiche',
+    receiptNotFound:
+      'Non ancora salvato sul server. Riprova questo elemento; l’ID operazione e i dettagli restano invariati.',
+    receiptFailed:
+      'Impossibile controllare lo stato di salvataggio. È ancora in attesa su questo dispositivo. Riprova quando sei online.',
+    receiptAccountChanged:
+      'Account cambiato. Accedi di nuovo prima di controllare questo elemento.',
+    receiptStaleGeneration:
+      'Questo elemento appartiene a una generazione dell’account precedente e non è stato confermato. Non verrà ritentato automaticamente. Scarica una copia di recupero e controllala prima di procedere.',
+    receiptConflict:
+      'Esiste già una copia salvata con questo ID operazione ma dettagli diversi, quindi non è stata confermata. Scarica una copia di recupero e controllala invece di riprovare.',
+    receiptUnverified:
+      'Il server ha una copia ma non ha potuto verificare la corrispondenza canonica esatta. Non viene contata come confermata.',
+    receiptUnverifiedUnknown:
+      'Non è stato possibile derivare l’impronta canonica esatta, quindi non può essere contata come confermata. Esporta una copia di recupero prima di procedere.',
+    receiptLegacyConfirmed:
+      'Confermato sul server tramite ricevuta legacy a ID esatto. L’elemento v1 originale non ha un’impronta canonica.',
+    staleGenerationHelp:
+      'Catturato prima di un ripristino dell’account. Scarica una copia di recupero e controllala in Sincronizzazione e recupero.',
+    conflictHelp:
+      'Questo ID operazione è già stato salvato con dettagli diversi. Scarica una copia di recupero e controllala.',
+    technicalDetails: 'Dettagli tecnici',
   },
   details: {
     ...en.details,
@@ -123,5 +150,29 @@ export const machines = {
     walkEnabled: 'Mostra un obiettivo giornaliero personale di camminata (facoltativo)',
     summaryDaysNone:
       'Nessun giorno di allenamento pianificato; puoi comunque iniziare un allenamento macchine ogni giorno.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Nessuna macchina identificata',
+    unidentifiedWhy:
+      'Il carico parte vuoto. Scegli la macchina esatta oppure continua senza identificarla.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Cardio facoltativo',
+    cardioIntro:
+      'Durata registrata per attività e data locale. La distanza appare solo se misurata; non si presuppongono obiettivi o totali.',
+    cardioEmpty: 'Nessun cardio registrato in questo intervallo. Il cardio è facoltativo.',
+    cardioDate: 'Data',
+    cardioDurationColumn: 'Durata',
+    cardioDistanceColumn: 'Distanza',
+    cardioNotMeasured: 'Non misurata',
+    cardioGroupSummary: '{count, plural, one {# voce} other {# voci}} · {duration}',
+    cardioGroupDistance: 'Distanza misurata {distance}',
+    cardioGroupNoDistance: 'Nessuna distanza misurata',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Il vecchio obiettivo di camminata è attivo (facoltativo): {goal}. Non viene usato per i totali dei progressi.',
   },
 };

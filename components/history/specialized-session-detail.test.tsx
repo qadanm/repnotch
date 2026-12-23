@@ -131,12 +131,13 @@ describe('Phase 6 specialized cardio history', () => {
     expect(within(detail).getByText('Stationary bike')).toBeTruthy();
     expect(within(detail).getAllByText('10:00').length).toBeGreaterThan(0);
     expect(within(detail).getByText('2.5 km')).toBeTruthy();
-    expect(within(detail).getAllByText('2026-12-22').length).toBeGreaterThan(0);
+    expect(within(detail).getAllByText('Dec 22, 2026').length).toBeGreaterThan(0);
     expect(
       within(detail)
-        .getAllByText('2026-12-22')
-        .every((node) => node.textContent === '2026-12-22'),
+        .getAllByText('Dec 22, 2026')
+        .every((node) => node.textContent === 'Dec 22, 2026'),
     ).toBe(true);
+    expect(within(detail).queryByText(/2026-12-22/)).toBeNull();
     expect(within(detail).getByText('No distance recorded')).toBeTruthy();
     expect(within(detail).getByText('Manual entry')).toBeTruthy();
     expect(within(detail).getByText('Date only · no start time recorded')).toBeTruthy();

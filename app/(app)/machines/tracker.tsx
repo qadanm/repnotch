@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isTrainingDay } from '@/lib/machines-read-model.mjs';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -92,6 +92,10 @@ import {
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
 import { markMachineJustSaved } from '@/lib/machines-notice';
+import { EquipmentArt } from '@/components/machines/equipment-art';
+import { AddCardioDialog } from '@/components/machines/add-cardio-dialog';
+import { dateKeyInTimeZone } from '@/lib/history-calendar';
+import { reconcileOperationReceipt } from '@/lib/machines-receipt-actions';
 import { useWatchMirror } from '@/components/machines/use-watch-mirror';
 import { RestTimer } from './components/rest-timer';
 import { ReviewCard } from './components/review-card';
@@ -174,8 +178,19 @@ export default function Tracker({
 }: Props) {
   const t = useTranslations('machines');
   const s = useTranslations('machines.session');
+  const syncT = useTranslations('machines.sync');
   const router = useRouter();
   const locale = useLocale();
+  const providerTimeZone = useTimeZone() ?? 'UTC';
+  const [timeZone, setTimeZone] = useState(providerTimeZone);
+  useEffect(() => {
+    try {
+      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (browserZone) setTimeZone(browserZone);
+    } catch {
+      // Keep the deterministic provider zone.
+    }
+  }, []);
 
   const [snap, setSnap] = useState<MachineSnapshot>(snapshot);
   const [record, setRecord] = useState<MachineDraftRecord | null>(null);
@@ -351,9 +366,10 @@ export default function Tracker({
           // flush races finish navigation), hand the confirmation to Today for
           // one session-scoped display. No stale toast survives a reload.
           if (op.kind === 'lift') markMachineJustSaved('lift');
+          if (op.kind === 'walk' || op.kind === 'cardio') markMachineJustSaved('cardio');
           if (!mountedRef.current) return;
           if (op.kind === 'lift') setNotice(t('status.saved'));
-          else if (op.kind === 'walk') setNotice(t('walk.saved'));
+          else if (op.kind === 'walk' || op.kind === 'cardio') setNotice(t('cardio.saved'));
           else setNotice(t('setup.saved'));
         },
       });
@@ -496,19 +512,20 @@ export default function Tracker({
       if (!cancelled) {
         // A save that finished just before a reload (or a PWA update reload)
         // still shows its distinct saved state instead of vanishing silently.
+        // Only lifts/cardio carry a saved notice across a reload. A setup row
+        // saved in an earlier visit must never announce "Setup saved" when an
+        // unidentified machine is merely opened for a new workout.
         const recent = loadedOps
           .filter(
-            (op) => op.status === 'saved' && op.savedAt != null && Date.now() - op.savedAt < 15_000,
+            (op) =>
+              op.kind !== 'setup' &&
+              op.status === 'saved' &&
+              op.savedAt != null &&
+              Date.now() - op.savedAt < 15_000,
           )
           .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))[0];
         if (recent) {
-          setNotice(
-            recent.kind === 'lift'
-              ? t('status.saved')
-              : recent.kind === 'walk'
-                ? t('walk.saved')
-                : t('setup.saved'),
-          );
+          setNotice(recent.kind === 'lift' ? t('status.saved') : t('cardio.saved'));
         }
         if (navigator.onLine) void runFlush();
       }
@@ -644,19 +661,19 @@ export default function Tracker({
 
   const displayNow = useMemo(() => new Date(nowMs || snap.now), [nowMs, snap.now]);
   const summary = useMemo(
-    () => weeklySummary(snap.weekSessions, displayNow),
-    [snap.weekSessions, displayNow],
+    () => weeklySummary(snap.weekSessions, displayNow, timeZone),
+    [snap.weekSessions, displayNow, timeZone],
   );
-  const todayKey = localDay(displayNow);
+  const todayKey = dateKeyInTimeZone(displayNow, timeZone);
   const todaySummary = summary.days.find((d) => d.day === todayKey);
   const todayMeters = todaySummary?.walkMeters ?? 0;
   const weekDaySet = useMemo(() => new Set(summary.days.map((d) => d.day)), [summary.days]);
   const missingWalkDistance = useMemo(
     () =>
       snap.weekSessions
-        .filter((s) => weekDaySet.has(localDay(new Date(s.at))))
+        .filter((s) => weekDaySet.has(dateKeyInTimeZone(new Date(s.at), timeZone)))
         .reduce((n, s) => n + s.missingWalkDistance, 0),
-    [snap.weekSessions, weekDaySet],
+    [snap.weekSessions, weekDaySet, timeZone],
   );
 
   const activeDraft = record?.draft ?? null;
@@ -668,6 +685,7 @@ export default function Tracker({
     weekday: 'long',
     month: 'long',
     day: 'numeric',
+    timeZone,
   }).format(displayNow);
   const title = activeDraft
     ? t('header.activeTitle')
@@ -1584,29 +1602,22 @@ export default function Tracker({
   async function checkReceipt(op: MachineOutboxRecord) {
     if (!ensureCanWrite()) return;
     setReceipts((prev) => ({ ...prev, [op.key]: { status: 'checking' } }));
-    try {
-      const res = await fetch(`/api/machines/receipt?opId=${encodeURIComponent(op.opId)}`, {
-        headers: { 'x-account': userId },
-      });
-      const json = (await res.json().catch(() => null)) as {
-        status?: string;
-        sessionId?: string;
-      } | null;
-      if (!res.ok) throw new Error('receipt failed');
-      if (json?.status === 'confirmed' && typeof json.sessionId === 'string') {
-        setReceipts((prev) => ({
-          ...prev,
-          [op.key]: { status: 'confirmed', sessionId: json.sessionId },
-        }));
-        await confirmOutboxOp(userId, op.opId, json.sessionId, Date.now());
-        await refreshOutbox();
-        router.refresh();
-      } else {
-        setReceipts((prev) => ({ ...prev, [op.key]: { status: 'not-found' } }));
-      }
-    } catch {
-      setReceipts((prev) => ({ ...prev, [op.key]: { status: 'error' } }));
+    const outcome = await reconcileOperationReceipt({
+      op,
+      userId,
+      messages: {
+        reviewHelp: syncT('reviewHelp'),
+        staleHelp: syncT('staleGenerationHelp'),
+        conflictHelp: syncT('conflictHelp'),
+      },
+    });
+    setReceipts((prev) => ({ ...prev, [op.key]: outcome.ui }));
+    if (outcome.refresh) {
+      await refreshOutbox();
+      router.refresh();
     }
+    if (outcome.notice === 'saved') setNotice(t('status.saved'));
+    if (outcome.notice === 'legacy') setNotice(syncT('receiptLegacyConfirmed'));
   }
 
   async function confirmFromReceipt(op: MachineOutboxRecord, sessionId: string) {
@@ -1816,7 +1827,7 @@ export default function Tracker({
           className={[
             'h-1.5 flex-1 rounded-sm',
             index < setCount
-              ? 'bg-foreground'
+              ? 'bg-primary'
               : index === setCount
                 ? 'bg-[hsl(var(--signal))]'
                 : 'bg-border',
@@ -1842,6 +1853,7 @@ export default function Tracker({
               month: 'short',
               day: 'numeric',
               year: 'numeric',
+              timeZone,
             }).format(new Date(activeDraft.startedAt)),
           })}
         </h2>
@@ -1850,7 +1862,7 @@ export default function Tracker({
           {activeDraft.sets.length > 0 && (
             <button
               type="button"
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
+              className="rn-primary w-full"
               onClick={requestFinish}
               disabled={finishing}
             >
@@ -1859,7 +1871,7 @@ export default function Tracker({
           )}
           <button
             type="button"
-            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            className="rn-button min-h-12 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
             onClick={() => setDiscardDraftOpen(true)}
             disabled={finishing}
           >
@@ -1877,21 +1889,15 @@ export default function Tracker({
           className={`${headerStatic ? 'relative' : 'sticky top-0'} z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur ${styles.activeHeader}`}
         >
           <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
-            <Link
-              href="/"
-              className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary"
-            >
+            <Link href="/" className="rn-button min-h-11 rounded-xl px-4 text-sm font-semibold">
               {s('exit')}
             </Link>
-            <p
-              className="mx-auto text-center font-mono text-xs font-bold text-muted-foreground"
-              aria-live="polite"
-            >
+            <p className="rn-label mx-auto text-center" aria-live="polite">
               {accountChanged ? '—' : s('setsCount', { done: setCount })}
             </p>
             <button
               type="button"
-              className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+              className="rn-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
               onClick={() => setPlanOpen(true)}
               disabled={stale}
             >
@@ -1986,6 +1992,8 @@ export default function Tracker({
                   nextName={restName}
                   nextSetNumber={restSetNumber}
                   nextSetupText={restSetupText}
+                  nextStation={restStation ?? undefined}
+                  nextVariant={restVariant}
                   onExtend={() => void extendRest()}
                   onReturn={() => void skipRest()}
                   disabled={busy}
@@ -2004,8 +2012,12 @@ export default function Tracker({
                   previous={
                     currentIdentityUnknown || !currentSetup?.equipmentId ? null : currentPrevious
                   }
-                  photoUrl={currentPhotoUrl}
-                  artUrl={`/repnotch/machines/${currentStation}-${currentVariant}.svg`}
+                  photoUrl={currentIdentityUnknown ? null : currentPhotoUrl}
+                  artUrl={
+                    currentIdentityUnknown
+                      ? null
+                      : `/repnotch/machines/${currentStation}-${currentVariant}.svg`
+                  }
                   entry={entry}
                   formError={formError}
                   logging={logging}
@@ -2029,7 +2041,7 @@ export default function Tracker({
             ) : null}
           </>
         ) : (
-          <div className="grid gap-4">
+          <div className="grid gap-5">
             <SyncStatusBar
               ops={outbox}
               notice={notice}
@@ -2042,9 +2054,9 @@ export default function Tracker({
                 {idleNotice}
               </p>
             )}
-            <header className="grid gap-1">
+            <header className="grid gap-1.5">
               <p className="rn-label">{displayDate}</p>
-              <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
+              <h1 className="font-display text-[2rem] leading-[1.06] tracking-tight sm:text-[2.5rem]">
                 {title}
               </h1>
             </header>
@@ -2062,41 +2074,112 @@ export default function Tracker({
                 }}
               />
             )}
-            <section className={styles.card} aria-labelledby="plan-heading">
-              <h2 id="plan-heading" className={styles.sectionTitle}>
-                {t('header.todayLabel')}
-              </h2>
-              {todayComplete ? (
-                <p className={styles.hint}>{t('plan.completeToday')}</p>
-              ) : (
-                <p className={styles.hint}>
-                  {isTrainingDay(displayNow, preferences.trainingDays)
-                    ? t('plan.introLift')
-                    : preferences.walkGoalEnabled
-                      ? t('plan.introWalk')
-                      : t('plan.introOpen')}
-                </p>
-              )}
-              <p className={styles.guideSummary}>{t('plan.guideSummary')}</p>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => (unresolvedLift ? setSyncOpen(true) : void startWorkout())}
-              >
-                {unresolvedLift
-                  ? t('today.reviewSync')
-                  : todayComplete
-                    ? t('plan.startAnother')
-                    : isTrainingDay(displayNow, preferences.trainingDays) ||
-                        !preferences.walkGoalEnabled
-                      ? t('plan.start')
-                      : t('plan.openPlan')}
-              </button>
-              <Link href="/history" className={styles.inlineLink}>
-                {t('plan.historyLink')}
-              </Link>
+            <section
+              className="overflow-hidden rounded-[20px] border border-border bg-card"
+              aria-labelledby="plan-heading"
+            >
+              <EquipmentArt
+                id="editorial-gym"
+                className="h-[132px] w-full object-cover sm:h-[150px]"
+              />
+              <div className="grid gap-3 p-4 sm:p-5">
+                <h2
+                  id="plan-heading"
+                  className="font-display text-[1.5rem] font-bold tracking-tight"
+                >
+                  {t('header.todayLabel')}
+                </h2>
+                {todayComplete ? (
+                  <p className={styles.hint}>{t('plan.completeToday')}</p>
+                ) : (
+                  <p className={styles.hint}>
+                    {isTrainingDay(displayNow, preferences.trainingDays)
+                      ? t('plan.introLift')
+                      : preferences.walkGoalEnabled
+                        ? t('plan.introWalk')
+                        : t('plan.introOpen')}
+                  </p>
+                )}
+                <p className="text-sm font-semibold text-foreground">{t('plan.guideSummary')}</p>
+                <button
+                  type="button"
+                  className="rn-primary w-full"
+                  onClick={() => (unresolvedLift ? setSyncOpen(true) : void startWorkout())}
+                >
+                  {unresolvedLift
+                    ? t('today.reviewSync')
+                    : todayComplete
+                      ? t('plan.startAnother')
+                      : isTrainingDay(displayNow, preferences.trainingDays) ||
+                          !preferences.walkGoalEnabled
+                        ? t('plan.start')
+                        : t('plan.openPlan')}
+                </button>
+                <Link href="/history" className={styles.inlineLink}>
+                  {t('plan.historyLink')}
+                </Link>
+              </div>
             </section>
-            {!showWalkFirst && (
+            <section className="grid gap-2" aria-labelledby="plan-preview-heading">
+              <h2 id="plan-preview-heading" className="rn-label">
+                {t('plan.guideSummary')}
+              </h2>
+              <ol
+                className="overflow-hidden rounded-[20px] border border-border bg-card"
+                data-testid="plan-preview"
+              >
+                {preferences.stationOrder.map((station, index) => {
+                  const variant = preferences.preferredVariants[station] ?? 'standard';
+                  const number =
+                    preferences.preferredMachines[`${station}:${variant}`]?.trim() ?? '';
+                  const name = `${variantName(station, variant)}${number ? ` #${number}` : ''}`;
+                  return (
+                    <li
+                      key={station}
+                      className="flex min-h-16 items-center gap-3 border-b border-border px-3 py-2 last:border-b-0"
+                    >
+                      <span
+                        className="w-5 shrink-0 text-xs font-semibold text-muted-foreground"
+                        aria-hidden="true"
+                      >
+                        {index + 1}
+                      </span>
+                      <EquipmentArt
+                        id={`${station}-${variant}`}
+                        fallback={`/repnotch/machines/${station}-${variant}.svg`}
+                        className="rn-art-tile size-14 shrink-0 object-contain"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-[15px] font-semibold leading-tight">
+                          {name}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t('session.setOfTwo', { number: 1 })}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-card p-4">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold tracking-tight">
+                  {t('today.optionalCardio')}
+                </h2>
+                <p className="text-sm text-muted-foreground">{t('today.optionalCardioBody')}</p>
+              </div>
+              <AddCardioDialog
+                userId={userId}
+                label={t('today.addCardio')}
+                variant="secondary"
+                ownerGeneration={snap.ownerGeneration ?? 1}
+                gyms={snap.gyms}
+                defaultDistanceUnit={snap.distanceUnit ?? 'km'}
+                onQueued={() => void refreshOutbox()}
+              />
+            </section>
+            {preferences.walkGoalEnabled && !showWalkFirst && (
               <WalkCard
                 todayMeters={todayMeters}
                 missingDistanceCount={missingWalkDistance}

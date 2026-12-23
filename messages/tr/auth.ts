@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: 'Makine odaklı antrenman günlüğü',
+    title: 'Makineni tanı. İlerlemeni koru.',
+    body: 'Her fiziksel makinenin koltuğunu, yastıklarını ve gerçek pimlerini hatırla. İsteğe bağlı kardiyo, dürüst kayıtlar ve çevrimdışı kurtarma — kendi sunucunda.',
+    note: 'Ücretsiz ve açık kaynak · Kendi sunucunda · Kardiyo isteğe bağlı, asla zorunlu günlük yürüyüş hedefi yok.',
+  },
   login: {
     title: 'Giriş yap',
     description: 'Antrenman günlüğünü aç.',

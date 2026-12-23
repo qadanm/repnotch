@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: '以器械为主的训练日志',
+    title: '了解你的器械，留住你的进步。',
+    body: '记住每台实体器械的座椅、靠垫和真实配重插销位置。可选有氧、诚实的保存与离线恢复——运行在你自己的服务器上。',
+    note: '免费开源 · 自托管 · 有氧可选，绝不强制每日步行目标。',
+  },
   login: {
     title: '登录',
     description: '查看和管理你的训练记录。',

@@ -1,4 +1,3 @@
-import { Settings as SettingsIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { requireSession } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -58,21 +57,20 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <main className="flex-1 px-4 py-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <SettingsIcon className="size-6" />
-          <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
-        </div>
+    <main className="flex-1 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5">
+        <h1 className="font-display text-[2rem] leading-[1.06] tracking-tight sm:text-[2.5rem]">
+          {t('title')}
+        </h1>
 
-        <Card>
+        <Card className="min-w-0 rounded-[20px]">
           <CardHeader className="pb-3">
             <h2 className="text-base font-semibold">{t('account')}</h2>
           </CardHeader>
           <CardContent className="text-sm">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-muted-foreground">{common('fields.email')}</span>
-              <span className="font-medium">{auth.email}</span>
+              <span className="min-w-0 break-all font-medium">{auth.email}</span>
             </div>
           </CardContent>
         </Card>

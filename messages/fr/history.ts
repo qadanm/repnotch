@@ -26,6 +26,7 @@ export const history = {
     today: 'Aujourd’hui',
     workoutCount: '{count, plural, one {# séance} other {# séances}}',
     noSessions: 'Aucune séance terminée à cette date.',
+    timeNotRecorded: 'Heure non enregistrée',
   },
   detail: {
     downloadTcx: 'Télécharger le .tcx',
@@ -80,6 +81,10 @@ export const history = {
     reviewOpen: 'Vérification de chevauchement ouverte',
     reviewResolved: 'Chevauchement vérifié',
     noDistanceRecorded: 'Aucune distance enregistrée',
+    partialMachineWorkoutTitle: 'Séance sur machines partielle',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Date seule',
+    moreActions: 'Plus d’actions',
   },
   saveAsWorkout: {
     button: 'Enregistrer comme séance',

@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio gespeichert.',
     noCardioYet: 'Kein Cardio aufgezeichnet. Füge es nur hinzu, wenn du willst.',
     cardioReviewLink: 'Unter Einstellungen → Importe prüfen',
+    gym: 'Studio',
+    legacySavedToAccount: 'In deinem Konto gespeichert (Legacy-Bestätigung über exakte ID)',
   },
   cardio: {
     ...en.cardio,
@@ -94,6 +96,9 @@ export const machines = {
     saveError:
       'Dieser Cardio-Eintrag konnte auf diesem Gerät nicht gespeichert werden. Versuche es erneut.',
     saved: 'Cardio gespeichert.',
+    distanceConverted:
+      'Von {from} umgerechnet; die physische Distanz bleibt erhalten. Bearbeite die Zahl, um eine neue Messung zu erfassen.',
+    speedConverted: 'Von {from} umgerechnet. Bearbeite die Zahl, um eine neue Messung zu erfassen.',
   },
   sync: {
     ...en.sync,
@@ -105,6 +110,26 @@ export const machines = {
     reviewHelp:
       'Diese Aktivität könnte einen vorhandenen Eintrag überlappen. Nichts wurde zusammengeführt. Prüfe sie, bevor sie als bestätigt zählt.',
     openReview: 'Prüfungen öffnen',
+    receiptNotFound:
+      'Noch nicht auf dem Server gespeichert. Wiederhole diesen Eintrag; Vorgangs-ID und Angaben bleiben unverändert.',
+    receiptFailed:
+      'Speicherstatus konnte nicht geprüft werden. Der Eintrag ist auf diesem Gerät weiter ausstehend. Versuche es online erneut.',
+    receiptAccountChanged: 'Konto geändert. Melde dich erneut an, bevor du diesen Eintrag prüfst.',
+    receiptStaleGeneration:
+      'Dieser Eintrag stammt aus einer früheren Account-Generation und wurde nicht bestätigt. Er wird nicht automatisch wiederholt. Lade eine Wiederherstellungskopie herunter und prüfe ihn, bevor du weitermachst.',
+    receiptConflict:
+      'Unter dieser Vorgangs-ID existiert bereits ein Eintrag mit anderen Angaben; er wurde nicht bestätigt. Lade eine Wiederherstellungskopie herunter und prüfe ihn, statt es erneut zu versuchen.',
+    receiptUnverified:
+      'Der Server hat eine Kopie, konnte aber die exakte kanonische Übereinstimmung nicht prüfen. Sie zählt nicht als bestätigt.',
+    receiptUnverifiedUnknown:
+      'Der exakte kanonische Fingerabdruck konnte nicht abgeleitet werden; der Eintrag zählt nicht als bestätigt. Exportiere vor weiteren Schritten eine Wiederherstellungskopie.',
+    receiptLegacyConfirmed:
+      'Auf dem Server über die Legacy-Bestätigung per exakter ID bestätigt. Der ursprüngliche v1-Eintrag hat keinen kanonischen Fingerabdruck.',
+    staleGenerationHelp:
+      'Vor einer Kontowiederherstellung erfasst. Lade eine Wiederherstellungskopie herunter und prüfe sie in Sync und Wiederherstellung.',
+    conflictHelp:
+      'Diese Vorgangs-ID wurde bereits mit anderen Angaben gespeichert. Lade eine Wiederherstellungskopie herunter und prüfe sie.',
+    technicalDetails: 'Technische Details',
   },
   details: {
     ...en.details,
@@ -126,5 +151,29 @@ export const machines = {
     walkEnabled: 'Persönliches tägliches Gehziel anzeigen (optional)',
     summaryDaysNone:
       'Keine geplanten Trainingstage; du kannst an jedem Tag ein Maschinentraining starten.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Keine Maschine identifiziert',
+    unidentifiedWhy:
+      'Die Last beginnt leer. Wähle die genaue Maschine oder trainiere weiter, ohne sie zu identifizieren.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Optionales Cardio',
+    cardioIntro:
+      'Aufgezeichnete Dauer nach Aktivität und lokalem Datum. Distanz wird nur angezeigt, wenn sie gemessen wurde; keine Ziele oder Summen werden angenommen.',
+    cardioEmpty: 'In diesem Zeitraum kein Cardio aufgezeichnet. Cardio ist optional.',
+    cardioDate: 'Datum',
+    cardioDurationColumn: 'Dauer',
+    cardioDistanceColumn: 'Distanz',
+    cardioNotMeasured: 'Nicht gemessen',
+    cardioGroupSummary: '{count, plural, one {# Eintrag} other {# Einträge}} · {duration}',
+    cardioGroupDistance: 'Gemessene Distanz {distance}',
+    cardioGroupNoDistance: 'Keine gemessene Distanz',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Altes Gehziel ist aktiv (optional): {goal}. Es wird nicht für Fortschrittssummen verwendet.',
   },
 };

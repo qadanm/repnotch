@@ -17,6 +17,7 @@ import {
 import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import type { WatchMirrorController } from '@/components/machines/use-watch-mirror';
 import { variantName, type StationId } from '@/lib/machines';
+import { EquipmentArt } from '@/components/machines/equipment-art';
 import {
   Dialog,
   DialogContent,
@@ -94,26 +95,41 @@ export function PlanSheet({
                     onOpenChange(false);
                   }}
                   className={[
-                    'flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left',
-                    current
-                      ? 'border-[hsl(var(--signal))] bg-[hsl(var(--signal))]/5'
-                      : 'border-border bg-background',
-                    done ? 'opacity-60' : 'hover:bg-secondary/60',
+                    'flex min-h-16 w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left',
+                    current ? 'border-primary bg-secondary' : 'border-border bg-background',
+                    done ? 'opacity-65' : 'hover:bg-secondary/60',
                   ].join(' ')}
                 >
                   <span
-                    className="w-8 shrink-0 font-mono text-xs font-bold text-muted-foreground"
+                    className="w-5 shrink-0 text-xs font-semibold text-muted-foreground"
                     aria-hidden="true"
                   >
                     {index + 1}
                   </span>
+                  <EquipmentArt
+                    id={`${station}-${variant}`}
+                    fallback={`/repnotch/machines/${station}-${variant}.svg`}
+                    className="rn-art-tile size-14 shrink-0 object-contain"
+                  />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{name}</span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block break-words text-[15px] font-semibold leading-tight">
+                      {name}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       {count} / 2 · {status}
                     </span>
                   </span>
-                  <span className="shrink-0 font-mono text-xs font-bold uppercase text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={[
+                      'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+                      done
+                        ? 'bg-primary text-primary-foreground'
+                        : current
+                          ? 'border border-primary text-primary'
+                          : 'border border-border text-transparent',
+                    ].join(' ')}
+                  >
                     {done ? '✓' : current ? '•' : ''}
                   </span>
                 </button>
@@ -123,13 +139,11 @@ export function PlanSheet({
         </ol>
         {(onUndo && !allDone) || (onFinish && !allDone) ? (
           <div className="grid gap-2 border-t border-border pt-3">
-            <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {s('sessionActions')}
-            </h3>
+            <h3 className="rn-label">{s('sessionActions')}</h3>
             {onFinish && !allDone && setCount > 0 ? (
               <button
                 type="button"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                className="rn-button min-h-12 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
                 onClick={onFinish}
                 disabled={disabled || busy}
               >
@@ -154,9 +168,7 @@ export function PlanSheet({
             <p className="text-xs leading-relaxed text-muted-foreground">{mirrorT('intro')}</p>
             {watchMirror.devices.length > 1 ? (
               <label className="grid gap-1 text-xs">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {mirrorT('deviceLabel')}
-                </span>
+                <span className="rn-label">{mirrorT('deviceLabel')}</span>
                 <select
                   className="h-12 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
                   value={watchMirror.deviceId}
@@ -417,9 +429,7 @@ export function RecordedSetsSheet({
             <form className="grid gap-4" onSubmit={(e) => void saveEdit(e)} noValidate>
               <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1.5 text-sm">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {s('loadLabel', { unit: unitLabel })}
-                  </span>
+                  <span className="rn-label">{s('loadLabel', { unit: unitLabel })}</span>
                   <input
                     name="editLb"
                     type="number"
@@ -435,9 +445,7 @@ export function RecordedSetsSheet({
                   />
                 </label>
                 <label className="grid gap-1.5 text-sm">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {s('repsLabel')}
-                  </span>
+                  <span className="rn-label">{s('repsLabel')}</span>
                   <input
                     name="editReps"
                     type="number"
@@ -454,9 +462,7 @@ export function RecordedSetsSheet({
                 </label>
               </div>
               <label className="grid gap-1.5 text-sm">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {s('effortLabel')}
-                </span>
+                <span className="rn-label">{s('effortLabel')}</span>
                 <select
                   name="editEffort"
                   className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
@@ -478,17 +484,13 @@ export function RecordedSetsSheet({
               <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
                 <button
                   type="button"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                  className="rn-button min-h-12 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
                   onClick={cancelEdit}
                   disabled={saving}
                 >
                   {s('cancel')}
                 </button>
-                <button
-                  type="submit"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                  disabled={saving || disabled}
-                >
+                <button type="submit" className="rn-primary w-full" disabled={saving || disabled}>
                   {saving ? s('savingEdit') : s('saveEdit')}
                 </button>
               </div>
@@ -522,42 +524,69 @@ export function RecordedSetsSheet({
             {draft.sets.length === 0 ? (
               <p className="text-sm text-muted-foreground">{s('recordedSetsEmpty')}</p>
             ) : (
-              <ul className="grid gap-2">
-                {draft.sets.map((set) => {
-                  const number = setNumbers.get(set.localId) ?? 1;
-                  const name = `${variantName(set.station, set.variant)}${set.machineNumber ? ` #${set.machineNumber}` : ''}`;
+              <div className="grid gap-4">
+                {Array.from(
+                  draft.sets.reduce((groups, set) => {
+                    const key = `${set.station}:${set.variant}:${set.machineNumber}`;
+                    const list = groups.get(key) ?? [];
+                    list.push(set);
+                    groups.set(key, list);
+                    return groups;
+                  }, new Map<string, DraftSet[]>()),
+                ).map(([groupKey, sets]) => {
+                  const first = sets[0]!;
+                  const name = `${variantName(first.station, first.variant)}${first.machineNumber ? ` #${first.machineNumber}` : ''}`;
                   return (
-                    <li
-                      key={set.localId}
-                      data-testid={`recorded-set-${set.localId}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {s('setNumber', { number })} · {name}
-                        </p>
-                        <p className="font-display text-lg font-bold tracking-tight">
-                          {formatDisplayWeight(set.lb, weightUnit)} {unitLabel} × {set.reps}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {s('effortLabel')}: {effortLabel(set, labels)}
-                        </p>
-                      </div>
-                      {onEditSet && (
-                        <button
-                          type="button"
-                          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-                          onClick={() => beginEdit(set)}
-                          disabled={disabled}
-                          aria-label={`${s('edit')} ${s('setNumber', { number })} ${name}`}
-                        >
-                          {s('edit')}
-                        </button>
-                      )}
-                    </li>
+                    <section key={groupKey} className="grid gap-2" aria-label={name}>
+                      <header className="flex items-center gap-3">
+                        <EquipmentArt
+                          id={`${first.station}-${first.variant}`}
+                          fallback={`/repnotch/machines/${first.station}-${first.variant}.svg`}
+                          className="rn-art-tile size-12 shrink-0 object-contain"
+                        />
+                        <h3 className="min-w-0 break-words font-display text-lg font-bold leading-tight">
+                          {name}
+                        </h3>
+                      </header>
+                      <ul className="grid gap-2">
+                        {sets.map((set) => {
+                          const number = setNumbers.get(set.localId) ?? 1;
+                          return (
+                            <li
+                              key={set.localId}
+                              data-testid={`recorded-set-${set.localId}`}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="rn-label">
+                                  {s('setNumber', { number })} · {name}
+                                </p>
+                                <p className="font-display text-xl font-bold tracking-tight">
+                                  {formatDisplayWeight(set.lb, weightUnit)} {unitLabel} × {set.reps}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {s('effortLabel')}: {effortLabel(set, labels)}
+                                </p>
+                              </div>
+                              {onEditSet && (
+                                <button
+                                  type="button"
+                                  className="rn-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
+                                  onClick={() => beginEdit(set)}
+                                  disabled={disabled}
+                                  aria-label={`${s('edit')} ${s('setNumber', { number })} ${name}`}
+                                >
+                                  {s('edit')}
+                                </button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
                   );
                 })}
-              </ul>
+              </div>
             )}
             <p className="text-xs text-muted-foreground">{s('editUndoHint')}</p>
           </>

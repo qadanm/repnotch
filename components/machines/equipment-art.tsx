@@ -2,7 +2,7 @@
 
 import type { StationId, Variant } from '@/lib/machines';
 
-type EquipmentArtId =
+export type EquipmentArtId =
   | `${StationId}-${Variant}`
   | `cardio-${'walk' | 'treadmill' | 'bike' | 'elliptical'}`
   | 'detail-pin-stack'

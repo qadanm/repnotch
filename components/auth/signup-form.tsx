@@ -70,19 +70,24 @@ export function SignupForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>{t('signup.title')}</CardTitle>
+    <Card className="w-full max-w-sm rounded-[24px] border-border bg-card">
+      <CardHeader className="gap-1.5 p-5 pb-2 sm:p-6 sm:pb-2">
+        <CardTitle className="font-display text-[1.75rem] leading-tight tracking-tight">
+          {t('signup.title')}
+        </CardTitle>
         <CardDescription>{t('signup.description')}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-5 pt-2 sm:p-6 sm:pt-2">
         {/* method="post": a submit that fires before hydration is a native one,
             and the default GET would put the password in the URL, the browser
             history and the server access log (#593). */}
-        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
           <div className="space-y-2">
-            <Label htmlFor="displayName">{common('fields.name')}</Label>
+            <Label htmlFor="displayName" className="rn-label">
+              {common('fields.name')}
+            </Label>
             <Input
+              className="h-12 rounded-xl"
               id="displayName"
               autoComplete="name"
               aria-invalid={errors.displayName ? 'true' : 'false'}
@@ -94,8 +99,11 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email">{common('fields.email')}</Label>
+            <Label htmlFor="email" className="rn-label">
+              {common('fields.email')}
+            </Label>
             <Input
+              className="h-12 rounded-xl"
               id="email"
               type="email"
               autoComplete="email"
@@ -109,8 +117,11 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password">{common('fields.password')}</Label>
+            <Label htmlFor="password" className="rn-label">
+              {common('fields.password')}
+            </Label>
             <Input
+              className="h-12 rounded-xl"
               id="password"
               type="password"
               autoComplete="new-password"
@@ -128,9 +139,9 @@ export function SignupForm() {
             </p>
           )}
 
-          <Button type="submit" className="min-h-tap w-full text-base" disabled={isSubmitting}>
+          <button type="submit" className="rn-primary w-full" disabled={isSubmitting}>
             {isSubmitting ? t('signup.submitting') : t('signup.submit')}
-          </Button>
+          </button>
 
           <p className="text-center text-sm text-muted-foreground">
             {t('signup.hasAccount')}{' '}

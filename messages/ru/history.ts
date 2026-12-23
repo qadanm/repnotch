@@ -27,6 +27,7 @@ export const history = {
     workoutCount:
       '{count, plural, one {# тренировка} few {# тренировки} many {# тренировок} other {# тренировки}}',
     noSessions: 'В этот день завершённых тренировок нет.',
+    timeNotRecorded: 'Время не записано',
   },
   detail: {
     downloadTcx: 'Скачать .tcx',
@@ -81,6 +82,10 @@ export const history = {
     reviewOpen: 'Проверка пересечения открыта',
     reviewResolved: 'Пересечение проверено',
     noDistanceRecorded: 'Дистанция не записана',
+    partialMachineWorkoutTitle: 'Частичная тренировка на тренажёрах',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Только дата',
+    moreActions: 'Другие действия',
   },
   saveAsWorkout: {
     button: 'Сохранить как тренировку',

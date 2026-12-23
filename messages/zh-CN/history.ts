@@ -25,6 +25,7 @@ export const history = {
     today: '今天',
     workoutCount: '{count, plural, other {# 次训练}}',
     noSessions: '当天没有已完成的训练。',
+    timeNotRecorded: '未记录时间',
   },
   detail: {
     downloadTcx: '下载 .tcx 文件',
@@ -78,6 +79,10 @@ export const history = {
     reviewOpen: '重叠待审核',
     reviewResolved: '重叠已审核',
     noDistanceRecorded: '未记录距离',
+    partialMachineWorkoutTitle: '部分器械训练',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: '仅日期',
+    moreActions: '更多操作',
   },
   saveAsWorkout: {
     button: '保存为训练模板',

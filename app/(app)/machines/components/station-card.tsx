@@ -188,9 +188,7 @@ export function StationCard({
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex items-center gap-3">
-        <p className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          {s('setOfTwo', { number: setNumber })}
-        </p>
+        <p className="rn-label">{s('setOfTwo', { number: setNumber })}</p>
       </div>
 
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
@@ -199,7 +197,7 @@ export function StationCard({
             id="station-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="scroll-mt-24 font-display text-[2.125rem] leading-[1.05] tracking-tight [overflow-wrap:anywhere] focus-visible:outline-none sm:text-[2.5rem]"
+            className="scroll-mt-24 font-display text-[2.125rem] leading-[1.05] tracking-tight [overflow-wrap:anywhere] focus-visible:outline-none sm:text-[2.375rem]"
           >
             {name}
           </h1>
@@ -209,13 +207,13 @@ export function StationCard({
           <img
             src={photoUrl}
             alt={setupT('photoAlt', { name })}
-            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-secondary object-cover"
+            className="size-24 shrink-0 rounded-2xl border border-border bg-secondary object-cover max-[350px]:size-20"
           />
         ) : artUrl ? (
           <EquipmentArt
             id={`${station}-${variant}`}
             fallback={artUrl}
-            className="h-[112px] w-[112px] shrink-0 rounded-xl border border-border bg-[#f6f3ee] object-contain max-[350px]:h-20 max-[350px]:w-20"
+            className="rn-art-tile size-24 shrink-0 object-contain max-[350px]:size-20"
           />
         ) : null}
       </div>
@@ -223,11 +221,11 @@ export function StationCard({
       <div className="grid gap-2 rounded-2xl border border-border bg-card px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="rn-label">
               {gymName ? `${gymName} · ` : ''}
               {s('setupTitle')}
             </p>
-            <p className="mt-0.5 break-words text-base font-bold leading-tight">
+            <p className="mt-0.5 break-words text-[17px] font-bold leading-tight">
               {unknown || !equipmentId
                 ? s('unidentifiedMachine')
                 : equipmentLabel || setup?.alias || name}
@@ -242,7 +240,7 @@ export function StationCard({
           </div>
           <button
             type="button"
-            className="inline-flex min-h-11 max-w-full shrink-0 items-center justify-center whitespace-normal break-words rounded-xl border border-border px-4 text-center text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            className="rn-button min-h-11 max-w-full shrink-0 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
             onClick={onOpenDetails}
             disabled={disabled}
           >
@@ -279,6 +277,10 @@ export function StationCard({
             <p className="text-sm text-muted-foreground">
               {s('lastSession', { sets: previousText })}
             </p>
+          ) : unknown ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {s('unidentifiedWhy')}
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground">{s('firstVisit')}</p>
           )}
@@ -289,7 +291,7 @@ export function StationCard({
             className={[
               'border-l-2 pl-3 text-[15px] leading-snug',
               proposal.up
-                ? 'border-[hsl(var(--signal))] font-semibold text-foreground'
+                ? 'border-[hsl(var(--primary))] font-semibold text-foreground'
                 : 'border-border text-muted-foreground',
             ].join(' ')}
           >
@@ -323,7 +325,7 @@ export function StationCard({
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
           <div className="grid min-w-0 gap-1.5">
             <label
-              className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+              className="rn-label"
               htmlFor={weightId}
             >
               {s('loadLabel', { unit: unitLabel })}
@@ -400,7 +402,7 @@ export function StationCard({
           </div>
           <div className="grid min-w-0 gap-1.5">
             <label
-              className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+              className="rn-label"
               htmlFor={repsId}
             >
               {s('repsLabel')}
@@ -446,7 +448,7 @@ export function StationCard({
 
         <div className="grid gap-1.5">
           <label
-            className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+            className="rn-label"
             htmlFor={effortId}
           >
             {s('effortLabel')}
@@ -483,7 +485,7 @@ export function StationCard({
 
         <button
           type="submit"
-          className="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-5 font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="rn-primary w-full disabled:cursor-not-allowed"
           disabled={busy || invalidReason != null}
           aria-describedby={invalidReason ? reasonId : undefined}
         >
@@ -495,7 +497,7 @@ export function StationCard({
         {stationSets.length === 0 ? (
           <button
             type="button"
-            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+            className="rn-button min-h-12 rounded-xl px-3 text-sm font-semibold disabled:opacity-50"
             onClick={onSwap}
             disabled={busy}
           >
@@ -509,7 +511,7 @@ export function StationCard({
         )}
         <button
           type="button"
-          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+          className="rn-button min-h-12 rounded-xl px-3 text-sm font-semibold disabled:opacity-50"
           onClick={onMoveToEnd}
           disabled={busy || !canDefer}
         >
