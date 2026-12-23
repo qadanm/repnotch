@@ -1,5 +1,8 @@
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
+import { SESSION_COOKIE, SESSION_TTL_SECONDS } from '@/lib/auth-constants';
+
+export { SESSION_COOKIE } from '@/lib/auth-constants';
 
 // Server-side JWT helpers (jose, edge-compatible).
 // The middleware runs on the edge runtime so Prisma cannot be used
@@ -7,8 +10,6 @@ import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 // and reads the claims (userId, email). Any DB lookup happens in
 // server components / API routes (Node runtime).
 
-export const SESSION_COOKIE = 'gymcoach-session';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 function getSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;

@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   WORKBOX_EXPIRATION_DB,
   WORKBOX_EXPIRATION_STORE,
@@ -15,46 +15,90 @@ import {
 // stored one under `/login?email=...&password=...`.
 
 const require = createRequire(import.meta.url);
-const { isCacheablePage } = require('./pwa-runtime-caching.cjs') as {
-  isCacheablePage: (context: { request: { mode: string }; url: URL }) => boolean;
-};
+const { isApiRequest, isCacheablePage, isStaticPublicAsset } =
+  require('./pwa-runtime-caching.cjs') as {
+    isApiRequest: (context: { url: URL }) => boolean;
+    isCacheablePage: (context: { request: { mode: string }; url: URL }) => boolean;
+    isStaticPublicAsset: (context: { url: URL }) => boolean;
+  };
 
 const ORIGIN = 'https://gym.example';
-const navigate = (href: string) => ({ request: { mode: 'navigate' }, url: new URL(ORIGIN + href) });
+const page = (href: string, mode = 'navigate') => ({
+  request: { mode },
+  url: new URL(ORIGIN + href),
+});
 
-describe('isCacheablePage (service worker `pages` cache)', () => {
-  // Workbox writes the matcher into sw.js from its source text, so the checks
-  // run on the function rebuilt from that text, as the service worker has it.
-  const rebuilt = new Function(
-    `return (${isCacheablePage.toString()});`,
-  )() as typeof isCacheablePage;
-
-  it.each([isCacheablePage, rebuilt])('never keeps the login and signup pages (%#)', (matches) => {
-    expect(matches(navigate('/login'))).toBe(false);
-    expect(matches(navigate('/signup'))).toBe(false);
-    expect(matches(navigate('/login?email=a%40b.c&password=hunter22'))).toBe(false);
-    expect(matches(navigate('/signup?displayName=A&email=a%40b.c&password=hunter22'))).toBe(false);
+describe('Phase 5 service worker cache policy', () => {
+  beforeEach(() => {
+    vi.stubGlobal('self', { location: { origin: ORIGIN } });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it.each([isCacheablePage, rebuilt])(
-    'still keeps the app pages, and not the API (%#)',
-    (matches) => {
-      expect(matches(navigate('/'))).toBe(true);
-      expect(matches(navigate('/history?month=2026-03'))).toBe(true);
-      expect(matches(navigate('/session/abc'))).toBe(true);
-      // A page whose name merely starts like one of the two.
-      expect(matches(navigate('/login-help'))).toBe(true);
-      expect(matches(navigate('/api/profile'))).toBe(false);
-      expect(matches({ request: { mode: 'cors' }, url: new URL(ORIGIN + '/history') })).toBe(false);
-    },
-  );
+  it('never marks any HTML page as cacheable (including authenticated app pages)', () => {
+    for (const href of [
+      '/',
+      '/history?month=2026-03',
+      '/session/abc',
+      '/login',
+      '/signup',
+      '/login-help',
+    ]) {
+      expect(isCacheablePage(page(href))).toBe(false);
+    }
+  });
 
-  it('is the matcher next.config.js gives the `pages` cache', () => {
+  it('allows only public static assets and explicitly marks API requests network-only', () => {
+    for (const href of [
+      '/_next/static/chunks/app.js',
+      '/icons/icon-192.png',
+      '/brand/symbol-ink.svg',
+      '/repnotch/machines/leg-press-standard.svg',
+      '/manifest.json',
+    ]) {
+      expect(isStaticPublicAsset({ url: new URL(ORIGIN + href) }), href).toBe(true);
+    }
+    for (const href of [
+      '/',
+      '/history',
+      '/api/profile',
+      '/api/progress-photos/abc/image',
+      '/exercise-media/a/0.jpg',
+      '/offline.html',
+    ]) {
+      expect(isStaticPublicAsset({ url: new URL(ORIGIN + href) }), href).toBe(false);
+    }
+    expect(isApiRequest({ url: new URL(ORIGIN + '/api/profile') })).toBe(true);
+    expect(isApiRequest({ url: new URL(ORIGIN + '/api') })).toBe(true);
+    expect(isApiRequest({ url: new URL(ORIGIN + '/history') })).toBe(false);
+    // Cross-origin assets are never captured by the same-origin cache policy.
+    expect(isStaticPublicAsset({ url: new URL('https://cdn.example/_next/static/app.js') })).toBe(
+      false,
+    );
+    expect(isApiRequest({ url: new URL('https://cdn.example/api/profile') })).toBe(false);
+  });
+
+  it('configures next-pwa with no HTML/start-url caching and a public offline shell worker', () => {
     const config = readFileSync(path.join(__dirname, '..', 'next.config.js'), 'utf8');
     expect(config).toContain("require('./lib/pwa-runtime-caching.cjs')");
-    expect(config).toMatch(
-      /urlPattern: isCacheablePage,\s+handler: 'NetworkFirst',\s+options: \{\s+cacheName: 'pages'/,
-    );
+    expect(config).not.toMatch(/handler:\s*['"]NetworkFirst['"]/);
+    expect(config).not.toMatch(/cacheName:\s*['"]pages['"]/);
+    expect(config).not.toMatch(/cacheName:\s*['"]start-url['"]/);
+    expect(config).toContain('cacheStartUrl: false');
+    expect(config).toContain('dynamicStartUrl: false');
+    expect(config).toContain('cacheOnFrontEndNav: false');
+    expect(config).toMatch(/urlPattern: isApiRequest,\s+handler:\s*'NetworkOnly'/);
+    expect(config).toMatch(/urlPattern: isStaticPublicAsset,\s+handler:\s*'CacheFirst'/);
+    const worker = readFileSync(path.join(__dirname, '..', 'worker', 'index.js'), 'utf8');
+    expect(worker).toContain("const OFFLINE_URL = '/offline.html'");
+    expect(worker).toContain("request.mode !== 'navigate'");
+    expect(worker).toContain('caches.match(OFFLINE_URL');
+    expect(worker).toContain('caches.delete(name)');
+    const offline = readFileSync(path.join(__dirname, '..', 'public', 'offline.html'), 'utf8');
+    expect(offline).toContain('Offline shell');
+    expect(offline).not.toContain('localStorage');
+    expect(offline).not.toContain('gymcoach-session');
   });
 });
 

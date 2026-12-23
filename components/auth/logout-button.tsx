@@ -1,49 +1,55 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { LogOut } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { purgeUserCaches } from '@/lib/pwa-cache';
+import { clearLogoutPendingCookie, setLogoutPendingCookie } from '@/lib/logout-cookie';
+import { renderFailClosedShell } from '@/lib/fail-closed-shell';
 import { recordSignedInAccount } from '@/lib/signed-in-account';
 import { deleteSyncedSets } from '@/lib/sync';
 
 export function LogoutButton() {
   const t = useTranslations('auth');
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   function handleLogout() {
     startTransition(async () => {
-      // Purge first, so the cached data is gone even when the call below fails
-      // and the device is handed on anyway (#357).
+      // Fail closed immediately across tabs: the pending marker makes the next
+      // online request treat the browser as signed out even if this network
+      // logout cannot complete while offline. Purge before and after the call so
+      // nothing cached can reassert the previous owner.
+      setLogoutPendingCookie();
+      recordSignedInAccount(null);
       await purgeUserCaches();
 
       let loggedOut = false;
       try {
-        const res = await fetch('/api/auth/logout', { method: 'POST' });
+        const res = await fetch('/api/auth/logout', {
+          method: 'POST',
+          cache: 'no-store',
+        });
         loggedOut = res.ok;
       } catch {
-        // Offline: handled below like a refused call.
+        // Offline: fail closed below with the generic shell + pending marker.
       }
+      await purgeUserCaches();
       if (!loggedOut) {
-        // The session cookie is still valid, so do not pretend otherwise.
-        toast.error(t('logoutFailed'));
+        // Do not claim success while the httpOnly session cookie may still
+        // exist. Replace the DOM synchronously with the generic public shell
+        // first (works even when a browser refuses offline navigation), then
+        // attempt the offline page; the pending marker completes sign-out on
+        // the next online request.
+        renderFailClosedShell();
+        window.location.replace('/offline.html');
         return;
       }
 
-      // Purge again: a GET started before the first purge can complete and be
-      // cached in between. This removes everything cached up to this point; a
-      // response still in flight afterwards can still land, and expires on its
-      // own schedule or is purged by the next login.
-      await purgeUserCaches();
+      clearLogoutPendingCookie();
       await deleteSyncedSets();
-      // Tells the other open tabs to stop flushing this account's queue (#490).
-      recordSignedInAccount(null);
-      router.replace('/login');
-      router.refresh();
+      // Full navigation resets the client router cache as well.
+      window.location.replace('/login');
     });
   }
 

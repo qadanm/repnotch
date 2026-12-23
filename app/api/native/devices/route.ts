@@ -3,6 +3,7 @@ import { ApiError, handleApiError, requireApiUserId } from '@/lib/api';
 import { db } from '@/lib/db';
 import { lockMachineUser } from '@/lib/machines-server';
 import { nativeDeviceView } from '@/lib/native/pairing';
+import { stopAllUserMirrors } from '@/lib/native/watch-mirror-server';
 
 // GET /api/native/devices: active paired native companions for the signed-in
 // browser account. Only a 4-char token suffix is exposed, never a token/hash.
@@ -38,7 +39,7 @@ export async function DELETE(req: Request) {
     }
     const result = await db.$transaction(async (tx) => {
       await lockMachineUser(tx, userId);
-      await tx.nativeWatchMirror.deleteMany({ where: { userId } });
+      await stopAllUserMirrors(tx, userId, new Date());
       return tx.nativeDevice.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },

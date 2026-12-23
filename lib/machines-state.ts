@@ -38,11 +38,27 @@ export interface Entry {
   readonly effort?: boolean | null;
 }
 
+export interface TypedLoadEntry {
+  readonly value: string;
+  readonly unit: 'lb' | 'kg';
+}
+
+export interface DraftOwnerContext {
+  readonly ownerId: string;
+  readonly generation: number;
+}
+
 export interface DraftSet extends Lift {
   // Local id for React keys and for safe selection of the exact set to undo.
   readonly localId: string;
   // Present on Phase 3 sets; absent on old drafts (where easy=false is unknown).
   readonly effort?: boolean | null;
+  // Phase 5 frozen identity and exact typed load metadata captured with the
+  // set. Null/missing on legacy drafts; migrated drafts never fabricate IDs.
+  readonly equipmentId?: string | null;
+  readonly equipmentLabel?: string;
+  readonly gymId?: string | null;
+  readonly load?: TypedLoadEntry;
 }
 
 export interface DraftPlanSnapshot {
@@ -57,6 +73,14 @@ export interface MachineDraft {
   // Operation UUID of the workout, allocated once at Start and reused as the
   // finished session's import key and outbox operation id.
   readonly id: string;
+  // Phase 5 frozen context. Older drafts omit these and remain readable; their
+  // queued lift is treated as legacy (never rebound to the active gym).
+  readonly version?: 2;
+  readonly ownerContext?: DraftOwnerContext;
+  readonly gymId?: string | null;
+  readonly gymName?: string;
+  // Explicit unknown/unidentified machine per station: blank load, no prefill.
+  readonly unknownStations?: Partial<Record<StationId, boolean>>;
   readonly startedAt: number;
   readonly sets: readonly DraftSet[];
   // One chosen variant per station for this session.
@@ -99,6 +123,10 @@ export type MachineAction =
       // Explicit optional effort; absent means legacy easy=true is evidence
       // and easy=false/null is unknown.
       effort?: boolean | null;
+      equipmentId?: string | null;
+      equipmentLabel?: string;
+      gymId?: string | null;
+      load?: TypedLoadEntry;
       at: number;
       localId: string;
       // Prefill for the station selected next, computed by the controller.
@@ -120,6 +148,7 @@ export type MachineAction =
       station: StationId;
       nextEntry: Entry | null;
     }
+  | { type: 'SET_UNKNOWN'; station: StationId; unknown: boolean; entry: Entry }
   | { type: 'CLEAR_OCCUPIED_NOTICE' }
   | {
       type: 'RESTORE_ORDER';
@@ -209,6 +238,9 @@ export function prefillEntry(
   variant: Variant,
   context: PrefillContext = {},
 ): Entry {
+  if (draft.unknownStations?.[station]) {
+    return { lb: '', reps: '10', easy: false, effort: null };
+  }
   const stationSets = draft.sets.filter((s) => s.station === station);
   const lastOnStation = stationSets.at(-1);
   if (lastOnStation) {
@@ -308,9 +340,12 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
       // After set one, switching variant requires undoing the station's sets.
       if (draft.sets.some((s) => s.station === action.station)) return draft;
       const variant = action.variant;
+      const unknownStations = { ...draft.unknownStations };
+      delete unknownStations[action.station];
       return {
         ...draft,
         variants: { ...draft.variants, [action.station]: variant },
+        unknownStations,
         current: action.station,
         entry: action.entry,
         entryStation: action.station,
@@ -321,12 +356,15 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
       if (!isStationId(action.station)) return draft;
       const variant = chosenVariant(draft, action.station);
       if (draft.sets.some((s) => s.station === action.station)) return draft;
+      const unknownStations = { ...draft.unknownStations };
+      delete unknownStations[action.station];
       return {
         ...draft,
         machines: {
           ...draft.machines,
           [exerciseMachineKey(action.station, variant)]: action.machineNumber,
         },
+        unknownStations,
         current: action.station,
         entry: action.entry,
         entryStation: action.station,
@@ -340,6 +378,10 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
       // One variant and one physical machine per station per session.
       if (stationSets.some((s) => s.variant !== action.variant)) return draft;
       if (stationSets.some((s) => s.machineNumber !== action.machineNumber)) return draft;
+      const firstSet = stationSets[0];
+      if (firstSet && (firstSet.equipmentId ?? null) !== (action.equipmentId ?? null)) {
+        return draft;
+      }
       const set: DraftSet = {
         localId: action.localId,
         station: action.station,
@@ -349,6 +391,10 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
         reps: action.reps,
         easy: action.easy,
         ...(action.effort !== undefined ? { effort: action.effort } : {}),
+        ...(action.equipmentId !== undefined ? { equipmentId: action.equipmentId } : {}),
+        ...(action.equipmentLabel !== undefined ? { equipmentLabel: action.equipmentLabel } : {}),
+        ...(action.gymId !== undefined ? { gymId: action.gymId } : {}),
+        ...(action.load !== undefined ? { load: action.load } : {}),
         at: action.at,
       };
       const sets = [...draft.sets, set];
@@ -416,6 +462,7 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
           reps,
           easy: nextEasy,
           ...(action.effort !== undefined ? { effort: nextEffort } : {}),
+          ...(set.load !== undefined ? { load: undefined } : {}),
         };
         return next;
       });
@@ -494,6 +541,21 @@ export function machineReducer(draft: MachineDraft, action: MachineAction): Mach
         current: action.current,
         entry: action.entry,
         entryStation: action.current,
+      };
+    }
+
+    case 'SET_UNKNOWN': {
+      if (!isStationId(action.station)) return draft;
+      if (draft.sets.some((s) => s.station === action.station)) return draft;
+      const unknownStations = { ...draft.unknownStations };
+      if (action.unknown) unknownStations[action.station] = true;
+      else delete unknownStations[action.station];
+      return {
+        ...draft,
+        unknownStations,
+        current: action.station,
+        entry: action.entry,
+        entryStation: action.station,
       };
     }
 

@@ -361,6 +361,8 @@ export interface MachineSetupRecord {
   // machineKey(station, variant, machineNumber)
   readonly key: string;
   readonly equipmentId: string | null;
+  readonly alias?: string | null;
+  readonly archived?: boolean;
   readonly station: StationId;
   readonly variant: Variant;
   readonly machineNumber: string;
@@ -381,8 +383,10 @@ export interface PreviousResult {
 export interface WeekSessionData {
   readonly key: string | null;
   readonly sessionId: string;
-  // Session start timestamp in ms; the client groups it by local calendar day.
+  // Session start (or walk completion) timestamp in ms; fallback for legacy
+  // rows. Phase 5 explicit localDate governs the intended local calendar day.
   readonly at: number;
+  readonly localDate?: string | null;
   // Machine-day strength sets (empty for walks).
   readonly sets: readonly Lift[];
   // Total known Walking distance in meters.
@@ -412,6 +416,8 @@ export interface MachineGymData {
 export interface MachineSnapshot {
   readonly now: number;
   readonly gym: MachineGymData | null;
+  readonly gyms?: readonly MachineGymData[];
+  readonly ownerGeneration?: number;
   readonly setups: readonly MachineSetupRecord[];
   readonly previous: readonly PreviousResult[];
   readonly weekSessions: readonly WeekSessionData[];
@@ -484,6 +490,10 @@ export interface LiftInput {
   // Phase 3 explicit optional effort (true/false/null). Absent on older
   // callers; easy=false without it stays unknown.
   readonly effort?: Effort;
+  // Phase 5 optional frozen physical identity and exact typed load entry.
+  readonly equipmentId?: string | null;
+  readonly equipmentLabel?: string;
+  readonly load?: { readonly value: string; readonly unit: 'lb' | 'kg' };
   readonly at: number;
 }
 
@@ -722,8 +732,10 @@ export function week(d: Date): string[] {
 }
 
 export interface DaySessionSummary {
-  // Session start timestamp; the local day is derived from it.
+  // Session start timestamp; fallback when no explicit localDate exists.
   readonly at: number;
+  // Phase 5 intended local calendar day (YYYY-MM-DD) captured at entry.
+  readonly localDate?: string | null;
   readonly sets: readonly Lift[];
   // Known Walking distance of the session in meters (0 when none).
   readonly walkMeters?: number;
@@ -773,7 +785,7 @@ export function weeklySummary(sessions: readonly DaySessionSummary[], now: Date)
   );
 
   for (const session of sessions) {
-    const day = localDay(new Date(session.at));
+    const day = session.localDate ?? localDay(new Date(session.at));
     const bucket = stats.get(day);
     if (!bucket || !daySet.has(day)) continue;
     const liftSets = session.sets.filter(
@@ -863,21 +875,34 @@ export interface CanonicalLiftSet {
   // Present only when the caller sent Phase 3 explicit effort; omitted on
   // older payloads so their canonical fingerprint stays byte-identical.
   readonly effort?: boolean | null;
+  // Present only for Phase 5 v2 payloads; omitted on legacy payloads so their
+  // v1 canonical fingerprints stay byte-identical.
+  readonly equipmentId?: string | null;
+  readonly equipmentLabel?: string;
+  readonly load?: { readonly value: string; readonly unit: 'lb' | 'kg' };
   readonly at: number;
 }
 
 export interface NormalizedLiftInput {
   readonly kind: 'lift';
   readonly id: string;
+  readonly version?: 2;
+  readonly gymId?: string | null;
+  readonly generation?: number;
   readonly sets: readonly CanonicalLiftSet[];
 }
 
 export interface NormalizedWalkInput {
   readonly kind: 'walk';
   readonly id: string;
+  readonly version?: 2;
+  readonly generation?: number;
+  readonly localDate?: string | null;
+  readonly timeZone?: string | null;
+  readonly datePrecision?: 'date-only' | 'interval' | null;
+  readonly at: number;
   readonly miles: number;
   readonly minutes: number;
-  readonly at: number;
 }
 
 export type NormalizedMachineInput = NormalizedLiftInput | NormalizedWalkInput;
@@ -893,6 +918,9 @@ export function normalizeLiftSets(sets: readonly LiftInput[]): CanonicalLiftSet[
     ...(set.effort !== undefined
       ? { effort: set.effort === true ? true : set.effort === false ? false : null }
       : {}),
+    ...(set.equipmentId !== undefined ? { equipmentId: set.equipmentId } : {}),
+    ...(set.equipmentLabel !== undefined ? { equipmentLabel: set.equipmentLabel } : {}),
+    ...(set.load !== undefined ? { load: set.load } : {}),
     at: set.at,
   }));
 }
@@ -902,17 +930,50 @@ export function normalizeLiftSets(sets: readonly LiftInput[]): CanonicalLiftSet[
 // defaults in the client payload never change identity.
 export function canonicalMachinePayload(data: NormalizedMachineInput): string {
   if (data.kind === 'walk') {
+    if (data.version !== 2) {
+      return JSON.stringify({
+        kind: 'walk',
+        id: data.id,
+        miles: data.miles,
+        minutes: data.minutes,
+        at: data.at,
+      });
+    }
     return JSON.stringify({
+      version: 2,
       kind: 'walk',
       id: data.id,
       miles: data.miles,
       minutes: data.minutes,
       at: data.at,
+      generation: data.generation ?? null,
+      localDate: data.localDate ?? null,
+      timeZone: data.timeZone ?? null,
+      datePrecision: data.datePrecision ?? null,
+    });
+  }
+  if (data.version !== 2) {
+    return JSON.stringify({
+      kind: 'lift',
+      id: data.id,
+      sets: data.sets.map((set) => ({
+        station: set.station,
+        variant: set.variant,
+        machineNumber: set.machineNumber,
+        lb: set.lb,
+        reps: set.reps,
+        easy: set.easy,
+        ...(set.effort !== undefined ? { effort: set.effort } : {}),
+        at: set.at,
+      })),
     });
   }
   return JSON.stringify({
+    version: 2,
     kind: 'lift',
     id: data.id,
+    gymId: data.gymId ?? null,
+    generation: data.generation ?? null,
     sets: data.sets.map((set) => ({
       station: set.station,
       variant: set.variant,
@@ -921,6 +982,9 @@ export function canonicalMachinePayload(data: NormalizedMachineInput): string {
       reps: set.reps,
       easy: set.easy,
       ...(set.effort !== undefined ? { effort: set.effort } : {}),
+      equipmentId: set.equipmentId ?? null,
+      equipmentLabel: set.equipmentLabel ?? null,
+      load: set.load ?? null,
       at: set.at,
     })),
   });

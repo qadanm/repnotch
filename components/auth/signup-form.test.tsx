@@ -8,16 +8,31 @@ import { SignupForm } from './signup-form';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
+const originalLocation = window.location;
+function stubLocation() {
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    writable: true,
+    value: { replace, protocol: 'http:', href: 'http://localhost/signup' } as unknown as Location,
+  });
+}
 
 describe('SignupForm (#357)', () => {
   afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originalLocation,
+    });
     vi.unstubAllGlobals();
     replace.mockReset();
+    document.cookie = 'repnotch-logout-pending=; Path=/; Max-Age=0';
   });
 
   it('purges the previous session service-worker caches on a successful signup', async () => {
+    stubLocation();
     const calls: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -35,18 +50,9 @@ describe('SignupForm (#357)', () => {
     });
 
     const { container } = render(<SignupForm />);
-    await userEvent.type(
-      container.querySelector('#displayName') as HTMLElement,
-      'Alex',
-    );
-    await userEvent.type(
-      container.querySelector('#email') as HTMLElement,
-      'alex@example.com',
-    );
-    await userEvent.type(
-      container.querySelector('#password') as HTMLElement,
-      'longenough1',
-    );
+    await userEvent.type(container.querySelector('#displayName') as HTMLElement, 'Alex');
+    await userEvent.type(container.querySelector('#email') as HTMLElement, 'alex@example.com');
+    await userEvent.type(container.querySelector('#password') as HTMLElement, 'longenough1');
     await userEvent.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
@@ -74,6 +80,7 @@ describe('SignupForm (#357)', () => {
     });
 
     it('keeps what was typed before hydration and submits it', async () => {
+      stubLocation();
       const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
       vi.stubGlobal('fetch', fetchMock);
       const host = serverRendered();

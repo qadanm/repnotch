@@ -13,7 +13,7 @@ const TEST_DB =
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: 'machines.spec.ts',
+  testMatch: ['machines.spec.ts', 'phase5-machines.spec.ts'],
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

@@ -173,7 +173,31 @@ try {
   await click('tab:Train');
   assert.equal(await page.locator('#load-input').inputValue(), '55');
 
-  // Theme + reload reset determinism.
+  // Phase 5 demo scenarios: same alias in two gyms, explicit unknown gear,
+  // and the honest stale Watch-mirror contract state (no runtime claim).
+  await click('tab:Today');
+  await page.selectOption('#scenario', 'same-alias');
+  await click('start');
+  await check('RIVERSIDE · MACHINE SETUP');
+  await check('Near window');
+  assert.equal(await page.locator('#load-input').inputValue(), '55');
+  await click('exit');
+  await page.selectOption('#scenario', 'unknown');
+  await click('start');
+  await check('RIVERSIDE · MACHINE SETUP');
+  await check('Unidentified machine — blank load');
+  assert.equal(await page.locator('#load-input').inputValue(), '');
+  assert.equal(await page.locator('[data-do="log"]').isDisabled(), true);
+  await click('use-unknown');
+  await check('Using without identifying');
+  await click('exit');
+  await page.selectOption('#scenario', 'stale-mirror');
+  await check('Snapshot expired');
+  await check('Open Repnotch on your phone to refresh');
+  await check('EXPERIMENTAL');
+
+  // Reset to returning, then theme + reload reset determinism.
+  await page.locator('#reset').click();
   await page.locator('#theme').click();
   assert.equal(await page.evaluate(() => document.body.dataset.theme), 'dark');
   await capture('night');
@@ -185,7 +209,7 @@ try {
   await check('0.00 / 1 mi today');
   assert.deepEqual(errors, []);
   console.log(
-    'PASS 7 widths, first visit blank/steppers/details, known pins, swap, defer+undo, plan, absolute rest+ready, stable-id edit, 16 sets, finish, history/progress, independent walks, pending demo, kg/lb display, dark theme, reload, no remote requests or page errors',
+    'PASS 7 widths, first visit blank/steppers/details, known pins, swap, defer+undo, plan, absolute rest+ready, stable-id edit, 16 sets, finish, history/progress, independent walks, pending demo, kg/lb display, same-alias/unknown/stale-mirror Phase 5 scenarios, dark theme, reload, no remote requests or page errors',
   );
 } finally {
   await browser.close();

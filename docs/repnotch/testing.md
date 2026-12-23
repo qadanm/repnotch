@@ -371,3 +371,239 @@ recorded in the delivery report and private progress log).
 - **Local Docker was arm64:** local evidence covers arm64 Colima; linux/amd64 coverage depends on the GitHub Actions Docker smoke job (see public gate below). The local Colima VM was resized in place (documented) and stopped; isolated projects/volumes were removed.
 - **Whole-repo formatting drift:** inherited untouched files remain unformatted; only Phase 4-touched/new files were formatted.
 - **Social preview upload:** GitHub social preview upload is a manual owner action (`repnotch/brand/github-social.png`); not claimed as uploaded.
+
+# Phase 5 — field-ready integrity verification (`v0.4.0-beta.1`)
+
+Phase 5 was implemented on branch `phase5/field-ready` in worktree
+`/Users/muhammedqadam/Documents/GymCoach-Work/repnotch-phase5` from public
+`qadanm/repnotch` `main` `3eff5ea76193dda6c303a62dba7c0ea3721dc35c`
+(`v0.3.0-beta.1`). Older tags/releases were not modified and no history was
+rewritten. The final web code commit used for the Phase 5 captures, video and
+tests is `7c4c3d933830598a41dcc6fa0f39ad5dd0411122`.
+
+## Environment used for Phase 5
+
+| Item                                        | Value                                                                                                                                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host                                        | Apple Silicon Mac (arm64), macOS 26.x, 16 GB unified memory                                                                                                                            |
+| Node / npm                                  | Node v24.22.3 / npm 11.19.1 (CI pins Node 22)                                                                                                                                          |
+| Local database                              | Disposable PostgreSQL 18 cluster on `localhost:5434`, database `gymcoach_test`; CI uses `postgres:16-alpine`                                                                           |
+| Browsers                                    | Playwright 1.60.0, Chromium 148 and WebKit 26.4 (Safari engine emulation), macOS arm64                                                                                                 |
+| Xcode / SDKs                                | Xcode 27.1 (27A9275), iOS 27.1 SDK, watchOS 27.0 Simulator SDK                                                                                                                         |
+| Simulator                                   | Disposable iPhone 18 Pro `509093F6-E71B-4A4D-936D-8430E5563E87` booted only for the Swift test, then shut down; an unrelated booted simulator (`OBD Reader`) was left untouched        |
+| Docker                                      | Colima profile `wh-verify`, aarch64 VM 2 CPUs / 4 GiB / 40 GiB disk, Docker 29.9.3 / Compose 5.1.4 (inside VM), image `repnotch:local` built from Phase 5 source, `postgres:16-alpine` |
+| Physical iPhone / Watch / HealthKit / field | **Not available — not tested**                                                                                                                                                         |
+
+## Commands and results (final Phase 5 code)
+
+| Check                                | Command                                                                                                                                                                                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma client                        | `npm run db:generate`                                                                                                                                                                                                 | exit 0; additive migrations `20261222120000_phase5_identity_integrity`, `20261222130000_phase5_watch_mirror_fence` applied to disposable PG                                                                                                                                                                                                                                                                                                                       |
+| Types                                | `npm run typecheck`                                                                                                                                                                                                   | exit 0                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Lint                                 | `npm run lint`                                                                                                                                                                                                        | exit 0; only inherited warning `lib/import/gpx.ts:152` unused `extractBlocks`                                                                                                                                                                                                                                                                                                                                                                                     |
+| Unit/component                       | `npm test`                                                                                                                                                                                                            | **238 files / 5,479 tests passed** (baseline Phase 4 233 / 5,458; adds `lib/machines-identity.test.ts`, `lib/machines-watch-mirror.test.ts`, `lib/middleware-offline-logout.test.ts` and Phase 5 auth/logout/privacy tests; no failures)                                                                                                                                                                                                                          |
+| Integration (real PostgreSQL)        | `DATABASE_URL=postgresql://gymcoach_test:gymcoach_test@localhost:5434/gymcoach_test npx vitest run --config vitest.integration.config.ts`                                                                             | **79 files / 1,015 tests passed** (includes `machines-phase5.test.ts` **3/3**, `backup-phase5.test.ts` **3/3**, `native-health.test.ts` **10/10**, and all 76 prior integration files)                                                                                                                                                                                                                                                                            |
+| Version integrity                    | `RELEASE_TAG=v0.4.0-beta.1 node scripts/repnotch-version-check.mjs`                                                                                                                                                   | `version-check ok: repnotch@0.4.0-beta.1 (tag v0.4.0-beta.1)`; tag/package/lock agree                                                                                                                                                                                                                                                                                                                                                                             |
+| Repo gate                            | `npm run checks:repnotch`                                                                                                                                                                                             | **exit 0**: version, pure contracts **55/55** (decisions 15, read model 14, day projection 15, watch mirror 5, native v1 contract 6), deterministic showcase build, walkthrough **7 widths** plus Phase 5 same-alias/unknown/stale-mirror scenarios, axe **0 violations in 7 demo states**, staged site **31 files** `SITE PASS` at 390 and 1440 (axe 0 on landing, bundled font loaded, links/images/fonts/copy button/build SHA/no overflow/no remote requests) |
+| Build                                | `npm run build`                                                                                                                                                                                                       | pass (Next.js 15.5.28) on `7c4c3d9`                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Repnotch browser matrix — Chromium   | `npx playwright test --config playwright.repnotch.config.ts --project=chromium`                                                                                                                                       | **24 passed** (`exercise-media.spec.ts` 3, `repnotch.spec.ts` 18, `phase5-privacy.spec.ts` 3)                                                                                                                                                                                                                                                                                                                                                                     |
+| Repnotch browser matrix — WebKit     | `npx playwright test --config playwright.repnotch.config.ts --project=webkit`                                                                                                                                         | **23 passed + 1 expected skip** (`phase5-privacy.spec.ts` skips only the generic cold-offline navigation assertion because Playwright WebKit throws an internal error navigating while offline; no-private-CacheStorage, generic-shell-on-WebKit-refused-offline-logout and stale-tab fail-closed still pass)                                                                                                                                                     |
+| Machine Day matrix — Chromium        | `npx playwright test --config playwright.machines.config.ts --project=chromium`                                                                                                                                       | **20 passed** (`machines.spec.ts` 17 + `phase5-machines.spec.ts` 3)                                                                                                                                                                                                                                                                                                                                                                                               |
+| Machine Day matrix — WebKit          | `npx playwright test --config playwright.machines.config.ts --project=webkit`                                                                                                                                         | **19 passed + 1 expected skip** (inherited offline-reload skip; one observed WebKit main-path Finish flake passed in isolation and in the subsequent full run — recorded as non-reproduced, not hidden)                                                                                                                                                                                                                                                           |
+| Upstream suite — UTC                 | `TZ=UTC npx playwright test`                                                                                                                                                                                          | **89 passed** (fixes: auth hydration after full-navigation logout, default-gym expectation on Catalog, Today finish wait in outbox test, Phase 5 privacy spec client IP header to avoid shared per-IP registration throttle)                                                                                                                                                                                                                                      |
+| Upstream suite — America/Los_Angeles | `TZ=America/Los_Angeles npx playwright test`                                                                                                                                                                          | **89 passed** (same fixes; logout helper waits for login hydration, tests target Today after finish navigation)                                                                                                                                                                                                                                                                                                                                                   |
+| iOS Simulator build                  | `DEVELOPER_DIR=/Applications/Xcode-27.1.app/Contents/Developer xcodebuild -project RepnotchCompanion.xcodeproj -scheme RepnotchCompanion -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` | **BUILD SUCCEEDED**                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Swift contract/store tests           | same scheme `-destination 'platform=iOS Simulator,id=509093F6-E71B-4A4D-936D-8430E5563E87' CODE_SIGNING_ALLOWED=NO test`                                                                                              | **9 contract/store tests passed + 1 live test skipped** (`Executed 10 tests, with 1 test skipped and 0 failures`): fixture, v2 identity/fingerprint, payload JSON, invalid inputs, pairing link/host policy, partitioned store corruption/legacy/export, watch mirror envelope/rest/stale, ordered receiver persistent tombstones/fences, exact receipt guard. Skipped is `LiveSimulatorServerTests` (requires live server config).                               |
+| watchOS SDK build                    | `xcodebuild -project RepnotchCompanion.xcodeproj -scheme RepnotchWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath <temp> CODE_SIGNING_ALLOWED=NO build`                                       | **BUILD SUCCEEDED** against watchOS 27.0 Simulator SDK; **no watchOS runtime/paired Watch test** (none installed/available)                                                                                                                                                                                                                                                                                                                                       |
+| Captures                             | `APP_URL=http://localhost:3033 BUILD_SHA=7c4c3d93... node repnotch/checks/capture-phase5.mjs`                                                                                                                         | **20 `p5-*.png`** production screenshots at 390×844@2x, 1440×900@1x, 320×568@2x zoom; manifest `phase:5`, `buildSha:7c4c3d933830598a41dcc6fa0f39ad5dd0411122`, `capturedAt:2026-12-22T23:11:14.572Z`, 13 site copies; Phase 4 manifest preserved as `manifest-phase4.json`; no page errors after filtering only the synthetic-past-clock React hydration warning on `/history`                                                                                    |
+| Walkthrough video                    | `APP_URL=http://localhost:3033 OUT_DIR=<temp> node repnotch/checks/record-phase5-walkthrough.mjs` + local ffmpeg H.264 encode                                                                                         | `repnotch/media/repnotch-phase5-walkthrough.mp4`: **46.24 s, 390×844, 25 fps, H.264 yuv420p, 541,321 bytes**, SHA-256 `61546b6cfa8a21865c8659d157ad402adcb1998fa3b30d3abfbfd30a925da70f`; SRT `repnotch-phase5-walkthrough.srt` SHA-256 `477eb04125b90a3010ad78b52c24bc8a1ac60912ee3c87922785fcabc7465d9c`; synthetic account, real web production build; no Watch/native footage                                                                                 |
+| Demo check                           | `node repnotch/checks/walkthrough.mjs`; `node repnotch/checks/a11y.mjs`                                                                                                                                               | `PASS 7 widths ... same-alias/unknown/stale-mirror Phase 5 scenarios, dark theme, reload, no remote requests or page errors`; axe `[]` in all 7 states (`today`, `station`, `rest`, `plan`, `history`, `more`, `dark-today`)                                                                                                                                                                                                                                      |
+| Landing/site                         | `node repnotch/checks/build-site.mjs && node repnotch/checks/site.mjs`                                                                                                                                                | 31 staged files; `/` and `/about/` verified at 390 & 1440; axe 0; bundled font; 12 gallery figures/13 Phase 5 copies; commit link `7c4c3d933830598a41dcc6fa0f39ad5dd0411122`; no broken images, overflow or remote requests                                                                                                                                                                                                                                       |
+
+### Local Docker arm64 rehearsal (Phase 5)
+
+Colima `wh-verify` (aarch64, 2 CPU / 4 GiB / 40 GiB disk) built `repnotch:local`
+from Phase 5 source. Field project `repnotch-p5-field` ran
+`docker-compose.selfhost.yml` + `compose.repnotch.yml` on `127.0.0.1:3041`
+(disposable synthetic data only; health `200 {"status":"ok"}`).
+
+- **Synthetic field flow through the deployed container:** created account and
+  two gyms (`My gym`, `Riverside`), saved `Near window` setup at Riverside with
+  pins `50, 55, 60` and seat `4`, committed a 2-set lift with typed load
+  `{"value":"40","unit":"kg"}`, committed a manual walk with explicit
+  localDate/timeZone/precision, paired a synthetic protocol-v2 iPhone device,
+  and ingested one synthetic native walk event. `GET /api/backup` returned
+  **version 21** with 2 gyms, 3 sessions (2 walk sessions), lift canonical
+  weight `40` with `enteredWeight:"40"` / `enteredUnit:"kg"`, 1 native device,
+  1 receipt, 1 sample, 0 reviews. The serialized backup contained no device
+  token, `tokenHash`/`tokenLast4` or pairing code.
+- **Cross-account v21 restore in the deployed container (substitute for a
+  second project):** a second synthetic account restored the v21 dump with
+  `POST /api/backup` and got `200`; re-export preserved 2 gyms, 3 sessions,
+  2 walk sessions and typed load `40`/`40`/`kg`; receipt became
+  `review-required` with `imported-other-binding`; sample provenance became
+  `imported-other-binding`; restored device epoch became `2` with
+  `bindingRef:null`; a version-22 backup was rejected `400` before replacement.
+  The original synthetic target session was replaced transactionally.
+- **Restart persistence:** DB count query before and after `docker restart`
+  was identical — **6 sessions / 4 gyms / 2 native samples** — and health
+  stayed 200.
+- **Blocked attempt:** creating an isolated second Compose project
+  `repnotch-p5-restore` on `127.0.0.1:3042` was refused twice by this machine's
+  resource gate at ~11 GB free disk / swap pressure before any container was
+  created. This is **not** claimed as passed; the cross-account restore inside
+  the deployed field container above is the substitute local evidence, and CI
+  `linux/amd64` Docker smoke builds/probes the production image (migrations,
+  register, login, health/container healthcheck). The database/server
+  production code is the same for both paths.
+- **Cleanup:** field project containers, network and both volumes
+  (`repnotch-p5-field_postgres-data`, `repnotch-p5-field_uploads`) were removed;
+  no `repnotch-p5*` containers/volumes/networks remain; Colima `wh-verify` was
+  stopped; temp env/log files `p5-field.env`, `p5-restore.env`,
+  `p5-docker-*.log` were deleted. The pre-existing unrelated
+  `exciting_feynman` stopped container and historical images/worktrees were
+  left untouched.
+
+### Captures, video and public assets
+
+- Phase 5 manifest: `docs/repnotch/screenshots/manifest.json` (20 shots,
+  build `7c4c3d93…`, captured 22 Dec 2026, Chromium 148). Visual checks were
+  performed on shrunk copies: Today with two gyms, explicit unknown blank load,
+  returning known alias/prefill, rest, Plan, recorded-set edit, History,
+  Progress known/unknown buckets, blank/preset walk dialog, pending walk,
+  recovery sheet, native overlap review, pairing countdown/QR, generic offline
+  shell, desktop Today, and 320px 200% zoom identity row (scroll target fixed
+  after first pass so the identity row is visible). No Watch runtime
+  screenshots were fabricated (no watchOS runtime/hardware).
+- `docs/repnotch/screenshots/README.md` lists every `p5-*` file and preserves
+  the Phase 4 set + `manifest-phase4.json`. 13 copies live under
+  `repnotch/site/assets/screenshots/`.
+- `repnotch/media/repnotch-phase5-walkthrough.mp4` + `.srt` are recorded from
+  production build `7c4c3d9` by `record-phase5-walkthrough.mjs`; raw VP8 and
+  timeline stay in local temp only. Phase 4 `repnotch-phase4-walkthrough.*`
+  remains unchanged.
+- Demo scenarios were appended without removing Phase 4 parity: same alias in
+  two gyms, unknown blank machine + explicit “Use without identifying”, blank
+  walk dialog + explicit 1 mi preset, and a synthetic stale Watch mirror
+  contract card explicitly labelled experimental/no runtime. Landing
+  `repnotch/site/about/index.html` references Phase 5 captures, build SHA
+  `7c4c3d93` / commit `7c4c3d933830598a41dcc6fa0f39ad5dd0411122`, 12 gallery
+  figures and experimental statuses.
+
+## Failures found and fixed during Phase 5
+
+- **New-account v2 draft with no gym:** first Start on a fresh account froze
+  `gymId:null`, then every lift failed with `Expected string, received null`.
+  `loadMachineSnapshot` now creates/returns the default `My gym` row (unique
+  retry) for a brand-new account; `GET /api/machines/snapshot?gymId=` supplies
+  a frozen draft’s original gym after the user switches active gym for the
+  next workout. Today gym switch asks “Use this gym for your next workout?”
+  while a draft is active; the tracker fetches/uses frozen-gym context (or
+  only captured set identities offline) and never swaps to the other gym.
+- **Setup response used active-gym history:** saving details for a frozen gym
+  returned previous/prefill from the active gym. Setup route now reads the
+  snapshot for the setup’s own gym; snapshot filters archived setups and
+  other-gym/legacy history correctly.
+- **Raw station keys as equipment names:** client-minted new equipment used
+  `chest-press`; now human variant labels with optional number (and alias when
+  supplied), matching progress labels/tests.
+- **Symmetric walk overlap missed date-only manual walks:** the Phase 4 native
+  lookup dropped the manual zone and narrowed on timestamp only. Shared
+  `lib/walk-overlap-server.ts` now includes captured `timeZone`, nearby local
+  dates for date-only rows, and the pure symmetric `candidateOverlap` policy
+  in both manual-after-native and native-after-manual orders. Manual overlap
+  reviews persist `sourceOperationId: manual:<opId>` idempotently and
+  `import-separately` keeps manual provenance (`machines:walk-review:<id>`,
+  `Daily walk`). Multiple explicit manual walks on one day remain allowed.
+- **Progress crossed gyms:** selected-gym progress had grouped other-gym
+  sessions as unknown. It now scopes to selected gym + gym-less legacy rows
+  (unknown bucket) and excludes other-gym sets; exact rows key by
+  `equipment:<gymId>:<equipmentId>`.
+- **Backup secret scan happened after schema stripping:** a raw unknown key
+  like `tokenHash` could be stripped by Zod before validation. Restore now
+  scans the capped raw JSON tree before schema parsing, validates duplicate
+  portable/business IDs and corrupt links/indices before any destructive
+  transaction, relinks native review payload session/bodyweight references,
+  restores devices revoked with placeholder hashes/epoch+1, downgrades
+  cross-binding receipts and proves no rows changed on rejected input.
+  Backup version-21 expectations in prior tests were updated to 22 for the
+  newer-version refusal.
+- **WebKit logout race and offline fail-close:** `LogoutButton` marked the
+  shared account/logout state before calling `/api/auth/logout`; the same
+  tab’s `SyncBootstrap` received its own `BroadcastChannel` echo and
+  navigated/wiped before the POST ran, leaving logout on `/offline.html`.
+  Same-tab messages now carry a per-tab source id and are ignored; cross-tab
+  messages still fail closed. WebKit also refuses the follow-up offline
+  navigation after a document write; `lib/fail-closed-shell.ts` now
+  synchronously replaces the private DOM with the generic public shell before
+  navigation on offline logout/stale-tab account change, so no previous-account
+  DOM remains visible. Successful login/register clear the pending marker
+  conditionally so the normal one-cookie path is unchanged.
+- **Finishing to Today confirmation / flush race:** online finish now returns
+  to Today; a one-time `sessionStorage` handoff plus same-tab custom event
+  covers saves that land before or just after navigation, and no time-window
+  stale toast reappears on hard reload. Offline finish stays on the loaded
+  local queued shell (`navigator.onLine` check) rather than attempting a
+  cached-navigation handoff to Today.
+- **Back/forward and stale-tab privacy:** logout/account switch does full
+  navigation (`window.location.replace`) after sequential cache purge;
+  middleware marks pages/APIs `private, no-store` and treats
+  `repnotch-logout-pending=1` as signed out. `PwaUpdateManager` purges legacy
+  caches sequentially (avoiding a race that reopened a just-deleted `pages`
+  cache in the E2E).
+- **Watch mirror protocol changed:** legacy Phase 4 mirror bodies now return
+  409 `upgradeRequired`; start/publish/stop exact-lease checks, strict seq,
+  idempotent exact retries, conflicting duplicate 409, exact stop tombstones,
+  projection rechecks and owner-generation/epoch fences replace Phase 4
+  behavior. The old pure Node contract test `repnotch/engineering/watch-mirror.test.mjs`
+  was updated to generation/mirrorId/seq rules so `checks:repnotch` passes;
+  server/JS/Swift tests cover tombstone persistence.
+- **Swift memberwise argument order:** `ContractTests.swift` built snapshot
+  fixtures with `expiresAt:`/`sentAt:` before `seq:`; reordered to declared
+  parameter order after the simulator test compile failed. Re-run passed
+  9 tests + 1 live skip.
+- **Browser E2E determinism:** Playwright WebKit first-load service-worker
+  update reload could dismiss/race the walk dialog; `phase5-machines.spec.ts`
+  blocks service workers for deterministic route-interception flows while
+  `phase5-privacy.spec.ts` exercises the real worker (no private cache,
+  obsolete cache purge, generic offline shell, offline logout, stale tab).
+  Phase 5 specs set dedicated `x-forwarded-for` values so full-suite
+  registration throttling from prior upstream tests cannot turn signups into 429. Tests wait for client hydration after full-navigation logout and for
+  Today’s heading after finish navigation.
+- **Final E2E test-harness timing (test-only, no app code after `7c4c3d9`):** late full-suite reruns exposed harness races, all fixed in tests: the privacy spec derived a walk's `localDate` in UTC, which became “tomorrow” after 16:00 PST vs the browser's Los Angeles day (now derives `at/localDate/timeZone` from the browser local clock); helpers clicked client controls before full-navigation signup hydrated (now wait for the shell mount marker); the explicit “Use without identifying” mutation is async in IndexedDB, so the test now waits for the action to disappear before typing; finish/walk navigation helpers use bounded `networkidle` and navigation retries where WebKit reported a delayed `/` transition; the ambiguous-finish test polls for the intercepted POST; the second-tab logout test waits for `/more` hydration. These made final runs deterministic without changing production behavior.
+- **Hydration warning in synthetic capture:** React #418 appears on `/history`
+  under the synthetic past browser clock (server copy uses real date); the
+  capture script ignores only that known harness warning while still failing
+  on any other page error. No production hydration issue is claimed fixed by
+  this filter.
+
+## Remaining limitations / blocked gates (must not be overstated)
+
+- **No physical-device or field validation:** physical iPhone Safari/PWA
+  install, real on-screen keyboard behavior, VoiceOver/TalkBack, real camera
+  QR scanning, hardware Keychain, real HealthKit authorization/samples/
+  deletions, real Apple Health export, signed native builds, paired Watch
+  runtime/hardware and three real gym field visits were **not performed**.
+  iPhone/WebKit tests are Playwright emulation. Web remains a **prerelease**;
+  native/Watch remain **experimental source-only**.
+- **No Watch runtime or hardware:** watchOS target compiles; ordered receiver
+  behavior is covered by Swift/JS contract tests only. WCSession delivery,
+  locked-phone/delayed context, real Watch UI sizing and reconnect behavior
+  are unverified. There is no Watch writer/logging feature.
+- **Isolated second Docker restore project not run locally:** blocked by the
+  host resource gate; substitute cross-account restore evidence is in the
+  deployed field container, and CI linux/amd64 Docker smoke verifies the
+  production image/migrations/health. linux/amd64 local execution is not
+  claimed.
+- **No real private personal deployment:** no personal account, server,
+  health data or secrets were touched; the public demo remains static and
+  synthetic.
+- **Whole-repo formatting drift:** inherited untouched files remain
+  unformatted; only touched/new files were formatted.
+- **GitHub social preview:** upload of `repnotch/brand/github-social.png`
+  remains a manual owner action unless performed by API.
+- **Cleanup:** disposable PostgreSQL on `localhost:5434` was stopped after final
+  integration/checks; Colima `wh-verify` stopped; Phase 5 field
+  containers/network/volumes and temp env/log files removed; no Next dev/start
+  server left on ports 3031/3033. Historical worktrees and unrelated processes
+  were left untouched.

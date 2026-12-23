@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ApiError, handleApiError, requireApiUserId } from '@/lib/api';
 import { db } from '@/lib/db';
 import { lockMachineUser } from '@/lib/machines-server';
+import { stopMirrorLease } from '@/lib/native/watch-mirror-server';
 
 // DELETE /api/native/devices/[id]: revoke one paired native companion. Only the
 // owner can revoke. The same user-row lock order as ingest guarantees a
@@ -22,7 +23,7 @@ export async function DELETE(req: Request, props: { params: Promise<{ id: string
       });
       if (!device) throw new ApiError(404, 'Paired device not found.');
       await tx.$queryRaw`SELECT id FROM "NativeDevice" WHERE id = ${device.id} FOR UPDATE`;
-      await tx.nativeWatchMirror.deleteMany({ where: { deviceId: device.id, userId } });
+      await stopMirrorLease(tx, device.id, new Date());
       await tx.nativeDevice.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
       return true;
     });

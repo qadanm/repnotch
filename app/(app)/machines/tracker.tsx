@@ -33,6 +33,7 @@ import {
   type PreviousResult,
   type StationId,
   type Variant,
+  localDateInputValue,
 } from '@/lib/machines';
 import { MachineStorageError } from '@/lib/machines-legacy';
 import {
@@ -90,6 +91,7 @@ import {
 } from '@/lib/machines-sync';
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
+import { markMachineJustSaved } from '@/lib/machines-notice';
 import { useWatchMirror } from '@/components/machines/use-watch-mirror';
 import { RestTimer } from './components/rest-timer';
 import { ReviewCard } from './components/review-card';
@@ -142,9 +144,18 @@ function setupRecordFromPayload(payload: Record<string, unknown>): MachineSetupR
   const pins = Array.isArray(payload.stackPinsLb)
     ? payload.stackPinsLb.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
     : [];
+  const alias =
+    typeof payload.alias === 'string' && payload.alias.trim()
+      ? payload.alias.trim().slice(0, 60)
+      : null;
+  const payloadEquipmentId =
+    typeof payload.equipmentId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(payload.equipmentId)
+      ? payload.equipmentId
+      : null;
   return {
     key: machineKey(station, variant, number),
-    equipmentId: null,
+    equipmentId: payloadEquipmentId,
+    alias,
     station,
     variant,
     machineNumber: number,
@@ -223,8 +234,14 @@ export default function Tracker({
   }, [getTabId]);
 
   useEffect(() => {
+    // A frozen v2 draft belongs to the gym captured at Start. A background
+    // refresh after the user chose a different gym for the NEXT workout must
+    // never swap this draft's equipment/history context.
+    const frozenGymId =
+      record?.draft?.version === 2 && record.draft.gymId ? record.draft.gymId : null;
+    if (frozenGymId && snapshot.gym?.id && snapshot.gym.id !== frozenGymId) return;
     setSnap(snapshot);
-  }, [snapshot]);
+  }, [snapshot, record?.draft.gymId, record?.draft.version]);
 
   const refreshOutbox = useCallback(async () => {
     const rows = await listOutbox(userId);
@@ -330,6 +347,10 @@ export default function Tracker({
         userId,
         tabId: getClaimId(),
         onSaved: (op) => {
+          // If the tracker is still mounted when a save lands (e.g. online
+          // flush races finish navigation), hand the confirmation to Today for
+          // one session-scoped display. No stale toast survives a reload.
+          if (op.kind === 'lift') markMachineJustSaved('lift');
           if (!mountedRef.current) return;
           if (op.kind === 'lift') setNotice(t('status.saved'));
           else if (op.kind === 'walk') setNotice(t('walk.saved'));
@@ -412,6 +433,31 @@ export default function Tracker({
       } catch {
         // Best effort; pruning never blocks the tracker.
       }
+      let resolvedSnapshot = snapshot;
+      if (
+        loaded?.draft.version === 2 &&
+        loaded.draft.gymId &&
+        loaded.draft.gymId !== snapshot.gym?.id
+      ) {
+        // The user switched the active gym for the NEXT workout while this
+        // draft stayed frozen at its original gym. Fetch that gym's snapshot.
+        try {
+          const res = await fetch(
+            `/api/machines/snapshot?gymId=${encodeURIComponent(loaded.draft.gymId)}`,
+            { headers: { 'x-account': userId }, cache: 'no-store' },
+          );
+          if (res.ok) {
+            const frozen = (await res.json()) as MachineSnapshot;
+            if (frozen.gym?.id === loaded.draft.gymId) {
+              resolvedSnapshot = frozen;
+              if (!cancelled) setSnap(frozen);
+            }
+          }
+        } catch {
+          // Offline/error: keep the draft durable and fall back to its own
+          // frozen set identities rather than using another gym's equipment.
+        }
+      }
       if (cancelled) return;
       setStorageIssue(issue);
       setRecord(loaded);
@@ -422,11 +468,17 @@ export default function Tracker({
         } else {
           const variant = chosenVariant(draft, draft.current);
           const number = chosenMachineNumber(draft, draft.current, variant);
-          const setup = machineSetupFor(snapshot.setups, draft.current, variant, number);
+          const usableSnapshot =
+            draft.version !== 2 || !draft.gymId || resolvedSnapshot.gym?.id === draft.gymId;
+          const setup = usableSnapshot
+            ? machineSetupFor(resolvedSnapshot.setups, draft.current, variant, number)
+            : null;
           setEntry(
             prefillEntry(draft, draft.current, variant, {
               setup,
-              previous: previousFor(snapshot.previous, draft.current, variant, number),
+              previous: usableSnapshot
+                ? previousFor(resolvedSnapshot.previous, draft.current, variant, number)
+                : null,
             }),
           );
         }
@@ -539,9 +591,37 @@ export default function Tracker({
 
   // Effective setups: server snapshot overlaid with not-yet-saved setup
   // operations for this account (including legacy migration and offline edits).
+  const activeDraftGymId =
+    record?.draft.version === 2 && record.draft.gymId ? record.draft.gymId : null;
+  const snapshotMatchesDraft =
+    !activeDraftGymId || !snap.gym?.id || snap.gym.id === activeDraftGymId;
   const effectiveSetups = useMemo(() => {
     const byKey = new Map<string, MachineSetupRecord>();
-    for (const setup of snap.setups) byKey.set(setup.key, setup);
+    if (snapshotMatchesDraft) {
+      for (const setup of snap.setups) byKey.set(setup.key, setup);
+    } else if (record?.draft) {
+      // Fallback when the frozen-gym snapshot is unavailable offline: only
+      // identities already captured on this draft's own sets are usable.
+      for (const set of record.draft.sets) {
+        const key = machineKey(set.station, set.variant, set.machineNumber);
+        if (byKey.has(key) || !set.equipmentId) continue;
+        byKey.set(key, {
+          key,
+          equipmentId: set.equipmentId,
+          alias: set.equipmentLabel ?? null,
+          station: set.station,
+          variant: set.variant,
+          machineNumber: set.machineNumber,
+          name:
+            set.equipmentLabel ??
+            `${variantName(set.station, set.variant)}${set.machineNumber ? ` #${set.machineNumber}` : ''}`,
+          seat: '',
+          adjustments: '',
+          stepLb: null,
+          stackPinsLb: [],
+        });
+      }
+    }
     const setupOps = outbox
       .filter((op) => op.kind === 'setup' && op.status !== 'saved')
       .sort((a, b) => a.createdAt - b.createdAt);
@@ -553,12 +633,13 @@ export default function Tracker({
       const existing = byKey.get(overlay.key);
       byKey.set(overlay.key, {
         ...overlay,
-        equipmentId: existing?.equipmentId ?? null,
+        equipmentId: overlay.equipmentId ?? existing?.equipmentId ?? null,
+        alias: overlay.alias ?? existing?.alias ?? null,
         name: existing?.name ?? overlay.name,
       });
     }
     return [...byKey.values()];
-  }, [snap.setups, outbox]);
+  }, [snap.setups, outbox, snapshotMatchesDraft, record?.draft]);
 
   const displayNow = useMemo(() => new Date(nowMs || snap.now), [nowMs, snap.now]);
   const summary = useMemo(
@@ -667,7 +748,12 @@ export default function Tracker({
       return;
     }
     const now = Date.now();
-    const startDraft: MachineDraft = freshMachineDraft(snap, now, preferences);
+    const startDraft: MachineDraft = freshMachineDraft(snap, now, preferences, {
+      ownerId: userId,
+      generation: snap.ownerGeneration ?? 1,
+      gymId: snap.gym?.id ?? null,
+      gymName: snap.gym?.name,
+    });
     try {
       const result = await startOrResumeDraft(userId, getTabId(), startDraft, now);
       setRecord(result.record);
@@ -728,7 +814,7 @@ export default function Tracker({
     if (formError) setFormError(null);
   }
 
-  async function logSet() {
+  async function logSet(rawLoad?: { value: string; unit: 'lb' | 'kg' }) {
     if (!record || loggingRef.current) return;
     if (!ensureCanWrite()) return;
     const draft = record.draft;
@@ -761,6 +847,21 @@ export default function Tracker({
     setFormError(null);
     try {
       const localId = newOperationId();
+      const identityUnknown = draft.unknownStations?.[station] === true;
+      const setupIdentity = effectiveSetups.find(
+        (item) => item.key === machineKey(station, variant, machineNumber),
+      );
+      const equipmentId = identityUnknown ? null : (setupIdentity?.equipmentId ?? null);
+      const equipmentLabel = identityUnknown
+        ? 'Unidentified machine'
+        : (setupIdentity?.alias ?? setupIdentity?.name ?? variantName(station, variant));
+      const gymIdForSet = draft.gymId ?? snap.gym?.id ?? null;
+      const setIdentity = {
+        equipmentId,
+        equipmentLabel,
+        gymId: gymIdForSet,
+        ...(rawLoad ? { load: rawLoad } : {}),
+      };
       const provisional = machineReducer(draft, {
         type: 'LOG_SET',
         station,
@@ -770,6 +871,7 @@ export default function Tracker({
         reps: parsed.reps,
         easy: effort === true,
         effort,
+        ...setIdentity,
         at: now,
         localId,
         nextEntry: null,
@@ -796,6 +898,7 @@ export default function Tracker({
             reps: parsed.reps,
             easy: effort === true,
             effort,
+            ...setIdentity,
             at: now,
             localId,
             nextEntry,
@@ -1183,19 +1286,60 @@ export default function Tracker({
     }
     const now = Date.now();
     const opId = newOperationId();
+    const draftGymId = draft.gymId ?? snap.gym?.id ?? null;
+    const latestRecord = await loadDraftRecord(userId);
+    const latestDraft = latestRecord?.draft ?? draft;
+    const latestMachine = currentMachine(latestDraft);
+    const setupStation = latestMachine.station;
+    const currentStationVariant = latestMachine.variant;
+    const targetSetup =
+      machineSetupFor(effectiveSetups, setupStation, currentStationVariant, values.machineNumber) ??
+      (latestDraft.version === 2 &&
+      setupStation === station &&
+      currentStationVariant === variant &&
+      values.machineNumber === chosenMachineNumber(draft, station, variant)
+        ? currentSetup
+        : null);
+    const targetEquipmentId =
+      targetSetup?.equipmentId ?? (draftGymId ? newOperationId() : undefined);
     const body = buildSetupOperationBody({
       id: opId,
-      station,
-      variant,
+      station: setupStation,
+      variant: currentStationVariant,
       machineNumber: values.machineNumber,
+      alias: values.alias.trim().slice(0, 60),
       seat: values.seat,
       adjustments: values.adjustments,
       stepLb: values.stepLb,
       stackPinsLb: values.stackPinsLb,
+      ...(draftGymId
+        ? {
+            gymId: draftGymId,
+            equipmentId: targetEquipmentId ?? null,
+            generation: latestDraft.ownerContext?.generation ?? snap.ownerGeneration ?? 1,
+          }
+        : {}),
     });
     try {
       await enqueueOperation(userId, opId, 'setup', body, now);
       await refreshOutbox();
+      if (latestDraft.unknownStations?.[setupStation] === true && latestRecord) {
+        const cleared = await mutateDraft(
+          userId,
+          getTabId(),
+          latestRecord.revision,
+          (d) =>
+            machineReducer(d, {
+              type: 'SET_UNKNOWN',
+              station: setupStation,
+              unknown: false,
+              entry: d.entry,
+            }),
+          now,
+        );
+        setRecord(cleared);
+        setEntry(cleared.draft.entry);
+      }
       setNotice(t('setup.queued'));
       void runFlush();
       return 'ok';
@@ -1289,7 +1433,25 @@ export default function Tracker({
     }
     const now = Date.now();
     const opId = newOperationId();
-    const { body } = buildWalkOperation({ miles, minutes, at, id: opId });
+    const entryDate = localDateInputValue(at);
+    const todayDate = localDateInputValue(now);
+    let timeZone = 'UTC';
+    try {
+      timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      timeZone = 'UTC';
+    }
+    const currentDraft = record?.draft ?? null;
+    const { body } = buildWalkOperation({
+      miles,
+      minutes,
+      at,
+      id: opId,
+      localDate: entryDate,
+      timeZone,
+      datePrecision: entryDate === todayDate ? 'interval' : 'date-only',
+      generation: currentDraft?.ownerContext?.generation ?? snap.ownerGeneration ?? 1,
+    });
     try {
       await enqueueOperation(userId, opId, 'walk', body, now);
       await refreshOutbox();
@@ -1326,8 +1488,22 @@ export default function Tracker({
           reps: set.reps,
           easy: set.effort !== undefined ? set.effort : set.easy === true ? true : null,
           ...(set.effort !== undefined ? { effort: set.effort } : {}),
+          ...(draft.version === 2
+            ? {
+                equipmentId: set.equipmentId ?? null,
+                ...(set.equipmentLabel ? { equipmentLabel: set.equipmentLabel } : {}),
+                ...(set.load ? { load: set.load } : {}),
+              }
+            : {}),
           at: set.at,
         })),
+        draft.version === 2
+          ? {
+              version: 2,
+              gymId: draft.gymId ?? null,
+              generation: draft.ownerContext?.generation ?? 1,
+            }
+          : undefined,
       );
       const op = await finishDraft(userId, getTabId(), record.revision, draft.id, body, Date.now());
       setRecord(null);
@@ -1339,12 +1515,19 @@ export default function Tracker({
       setConflict(false);
       setNowMs(Date.now());
       await refreshOutbox();
-      if (op.status === 'saved') setNotice(t('status.saved'));
-      else {
+      if (op.status === 'saved') {
+        markMachineJustSaved('lift');
+        setNotice(t('status.saved'));
+      } else {
         // The queued/syncing banner above shows the distinct outbox state.
         setNotice(null);
         void runFlush();
       }
+      // Phase 5 consolidation: finishing online returns to the single Today
+      // agenda (which shows confirmed vs pending finish and receipt recovery).
+      // When offline, keep the already-loaded local shell so the queued copy
+      // stays visible; the generic offline page is not loaded over a live draft.
+      if (typeof navigator === 'undefined' || navigator.onLine) router.replace('/');
     } catch (err) {
       handleStoreError(err);
     } finally {
@@ -1473,9 +1656,15 @@ export default function Tracker({
   const currentSetup = activeDraft
     ? machineSetupFor(effectiveSetups, currentStation, currentVariant, currentMachineNumber)
     : null;
-  const currentPrevious = activeDraft
-    ? previousFor(snap.previous, currentStation, currentVariant, currentMachineNumber)
-    : null;
+  const currentIdentityUnknown = Boolean(activeDraft?.unknownStations?.[currentStation]);
+  const currentEquipmentId = currentIdentityUnknown ? null : (currentSetup?.equipmentId ?? null);
+  const currentEquipmentLabel = currentIdentityUnknown
+    ? null
+    : (currentSetup?.alias ?? currentSetup?.name ?? null);
+  const currentPrevious =
+    activeDraft && snapshotMatchesDraft
+      ? previousFor(snap.previous, currentStation, currentVariant, currentMachineNumber)
+      : null;
   const currentPhotoUrl = activeDraft
     ? (photoUrls[photoKey(userId, currentStation, currentVariant, currentMachineNumber)] ?? null)
     : null;
@@ -1786,7 +1975,9 @@ export default function Tracker({
                   variant={currentVariant}
                   machineNumber={currentMachineNumber}
                   setup={currentSetup}
-                  previous={currentPrevious}
+                  previous={
+                    currentIdentityUnknown || !currentSetup?.equipmentId ? null : currentPrevious
+                  }
                   photoUrl={currentPhotoUrl}
                   artUrl={`/repnotch/machines/${currentStation}-${currentVariant}.svg`}
                   entry={entry}
@@ -1795,9 +1986,35 @@ export default function Tracker({
                   disabled={finishing || conflict}
                   canDefer={canDefer}
                   weightUnit={activeWeightUnit}
+                  gymName={activeDraft.gymName ?? snap.gym?.name ?? ''}
+                  equipmentLabel={currentEquipmentLabel}
+                  equipmentId={currentEquipmentId}
+                  unknown={currentIdentityUnknown}
+                  onUseUnknown={() => {
+                    if (!record || currentStationSets > 0) return;
+                    void mutateDraft(
+                      userId,
+                      getTabId(),
+                      record.revision,
+                      (d) =>
+                        machineReducer(d, {
+                          type: 'SET_UNKNOWN',
+                          station: currentStation,
+                          unknown: true,
+                          entry: { lb: '', reps: '10', easy: false, effort: null },
+                        }),
+                      Date.now(),
+                    )
+                      .then((next) => {
+                        if (!mountedRef.current) return;
+                        setRecord(next);
+                        setEntry(next.draft.entry);
+                      })
+                      .catch(handleStoreError);
+                  }}
                   headingRef={headingRef}
                   onEntryChange={onEntryChange}
-                  onLog={() => void logSet()}
+                  onLog={(typed) => void logSet(typed)}
                   onSwap={() => void swapVariant()}
                   onMoveToEnd={() => void moveToEnd()}
                   onOpenDetails={() => setDetailsOpen(true)}

@@ -27,6 +27,7 @@ import {
 
 export interface SetupFormValues {
   machineNumber: string;
+  alias: string;
   seat: string;
   adjustments: string;
   stepLb: number | null;
@@ -112,6 +113,7 @@ function MachineDetailsForm({
     (setup?.stackPinsLb.length ?? 0) > 0 ? 'pins' : setup?.stepLb != null ? 'step' : 'none',
   );
   const [number, setNumber] = useState(machineNumber);
+  const [alias, setAlias] = useState(setup?.alias ?? '');
   const [saving, setSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -130,6 +132,7 @@ function MachineDetailsForm({
         ? 'step'
         : 'none') as ProgressionMode,
     number: machineNumber,
+    alias: setup?.alias ?? '',
   };
   const applySetupFields = (target: MachineSetupRecord | null) => {
     setSeat(target?.seat ?? '');
@@ -138,6 +141,7 @@ function MachineDetailsForm({
       (target?.stackPinsLb ?? []).map((lb) => formatDisplayWeight(lb, weightUnit)).join(', '),
     );
     setStep(target?.stepLb != null ? formatDisplayWeight(target.stepLb, weightUnit) : '');
+    setAlias(target?.alias ?? '');
     setMode(
       (target?.stackPinsLb.length ?? 0) > 0 ? 'pins' : target?.stepLb != null ? 'step' : 'none',
     );
@@ -148,7 +152,8 @@ function MachineDetailsForm({
     pins !== initial.pins ||
     step !== initial.step ||
     mode !== initial.mode ||
-    (!hasSets && number !== initial.number);
+    (!hasSets && number !== initial.number) ||
+    alias !== initial.alias;
 
   function photoErrorText(result: Exclude<PhotoActionResult, 'ok'>): string {
     if (result === 'decode') return t('photoReadError');
@@ -200,6 +205,7 @@ function MachineDetailsForm({
     try {
       const result = await onSaveSetup({
         machineNumber: normalizedNumber,
+        alias: alias.trim().slice(0, 60),
         seat: seat.trim().slice(0, 35),
         adjustments: adjustments.trim().slice(0, 200),
         stepLb: stepToSave,
@@ -318,6 +324,21 @@ function MachineDetailsForm({
         <p className="text-xs text-muted-foreground">
           {hasSets ? t('machineLocked') : t('machineHelp')}
         </p>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Alias (optional)
+          </span>
+          <input
+            name="alias"
+            className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+            type="text"
+            maxLength={60}
+            placeholder="e.g. Near window (max 60 characters)"
+            value={alias}
+            onChange={(e) => setAlias(e.target.value)}
+            disabled={disabled}
+          />
+        </label>
       </section>
 
       <section className="grid gap-2" aria-labelledby="details-setup-heading">

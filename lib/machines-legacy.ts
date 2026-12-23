@@ -75,7 +75,18 @@ function validStoredSet(value: unknown): value is DraftSet {
     (value.easy === true || value.easy === false || value.easy === null) &&
     typeof value.at === 'number' &&
     Number.isFinite(value.at) &&
-    Number.isInteger(value.at)
+    Number.isInteger(value.at) &&
+    (value.equipmentId === undefined ||
+      value.equipmentId === null ||
+      (typeof value.equipmentId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(value.equipmentId))) &&
+    (value.equipmentLabel === undefined ||
+      (typeof value.equipmentLabel === 'string' && value.equipmentLabel.length <= 120)) &&
+    (value.gymId === undefined || value.gymId === null || typeof value.gymId === 'string') &&
+    (value.load === undefined ||
+      (isRecord(value.load) &&
+        typeof value.load.value === 'string' &&
+        value.load.value.length <= 10 &&
+        (value.load.unit === 'lb' || value.load.unit === 'kg')))
   );
 }
 
@@ -144,6 +155,34 @@ export function isValidMachineDraft(value: unknown): value is MachineDraft {
       return false;
     }
     if (value.plan.weightUnit !== 'LB' && value.plan.weightUnit !== 'KG') return false;
+  }
+  if (value.version !== undefined && value.version !== 2) return false;
+  if (value.ownerContext !== undefined) {
+    if (
+      !isRecord(value.ownerContext) ||
+      typeof value.ownerContext.ownerId !== 'string' ||
+      value.ownerContext.ownerId.length === 0 ||
+      value.ownerContext.ownerId.length > 80 ||
+      !Number.isInteger(value.ownerContext.generation) ||
+      (value.ownerContext.generation as number) < 1
+    ) {
+      return false;
+    }
+  }
+  if (value.gymId !== undefined && value.gymId !== null && typeof value.gymId !== 'string') {
+    return false;
+  }
+  if (
+    value.gymName !== undefined &&
+    (typeof value.gymName !== 'string' || value.gymName.length > 80)
+  ) {
+    return false;
+  }
+  if (value.unknownStations !== undefined) {
+    if (!isRecord(value.unknownStations)) return false;
+    for (const [key, flag] of Object.entries(value.unknownStations)) {
+      if (!isStationId(key) || typeof flag !== 'boolean') return false;
+    }
   }
   return true;
 }

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // Upstream exercise frames were removed from the distribution
 // (data/exercise-media.json). The service worker must not precache or
@@ -9,10 +9,12 @@ import { describe, expect, it } from 'vitest';
 // purged on the next page load (lib/pwa-cache.ts).
 
 const require = createRequire(import.meta.url);
-const { PUBLIC_PRECACHE_EXCLUDES, isCacheablePage } = require('./pwa-runtime-caching.cjs') as {
-  PUBLIC_PRECACHE_EXCLUDES: string[];
-  isCacheablePage: (context: { request: { mode: string }; url: URL }) => boolean;
-};
+const { PUBLIC_PRECACHE_EXCLUDES, isCacheablePage, isStaticPublicAsset } =
+  require('./pwa-runtime-caching.cjs') as {
+    PUBLIC_PRECACHE_EXCLUDES: string[];
+    isCacheablePage: (context: { request: { mode: string }; url: URL }) => boolean;
+    isStaticPublicAsset: (context: { url: URL }) => boolean;
+  };
 const ROOT = path.join(__dirname, '..');
 
 describe('retired exercise media in the service worker config', () => {
@@ -23,27 +25,34 @@ describe('retired exercise media in the service worker config', () => {
     expect(config).not.toMatch(/cacheName:\s*['"]exercise-media['"]/);
     expect(config).not.toMatch(/\/exercise-media\//);
     expect(config).toMatch(/publicExcludes: PUBLIC_PRECACHE_EXCLUDES,/);
-    // The surviving page rule is intact, and authenticated API responses are
-    // network-only (no CacheStorage entry another account could read).
-    expect(config).toMatch(
-      /urlPattern: isCacheablePage,\s+handler: 'NetworkFirst',\s+options: \{\s+cacheName: 'pages'/,
-    );
-    expect(config).not.toMatch(/urlPattern:[^\n]*\n?[^\n]*startsWith\('\/api\/'\)/);
+    // Phase 5 removed HTML/start-url caches entirely; API is network-only and
+    // only public static assets use the CacheFirst runtime cache.
+    expect(config).not.toMatch(/handler:\s*['"]NetworkFirst['"]/);
+    expect(config).not.toContain("cacheName: 'pages'");
+    expect(config).toContain('cacheStartUrl: false');
+    expect(config).toContain('dynamicStartUrl: false');
+    expect(config).toMatch(/urlPattern: isApiRequest,\s+handler:\s*'NetworkOnly'/);
+    expect(config).toMatch(/urlPattern: isStaticPublicAsset,\s+handler:\s*'CacheFirst'/);
     // Cached entries from older installs are still purged by cache name.
     expect(readFileSync(path.join(ROOT, 'lib', 'pwa-cache.ts'), 'utf8')).not.toContain(
       "'static-assets', 'api-get'",
     );
   });
 
-  it('keeps the page cache matcher unchanged', () => {
+  it('never caches HTML and allows only public static assets', () => {
     const page = (pathname: string, mode = 'navigate') => ({
       request: { mode },
       url: new URL('https://gym.example' + pathname),
     });
-    expect(isCacheablePage(page('/machines'))).toBe(true);
-    expect(isCacheablePage(page('/login'))).toBe(false);
-    expect(isCacheablePage(page('/signup'))).toBe(false);
-    expect(isCacheablePage(page('/api/machines', 'cors'))).toBe(false);
+    for (const pathname of ['/machines', '/login', '/signup', '/api/machines']) {
+      expect(isCacheablePage(page(pathname))).toBe(false);
+    }
+    vi.stubGlobal('self', { location: { origin: 'https://gym.example' } });
+    expect(isStaticPublicAsset({ url: new URL('https://gym.example/icons/icon-192.png') })).toBe(
+      true,
+    );
+    expect(isStaticPublicAsset({ url: new URL('https://gym.example/machines') })).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it('does not precache any retired exercise media file', () => {
@@ -63,6 +72,8 @@ describe('retired exercise media in the service worker config', () => {
       { cwd: path.join(ROOT, 'public') },
     );
     expect(precached.filter((file) => file.startsWith('exercise-media/'))).toEqual([]);
-    expect(precached).toEqual(expect.arrayContaining(['manifest.json', 'icons/icon-192.png']));
+    expect(precached).toEqual(
+      expect.arrayContaining(['manifest.json', 'icons/icon-192.png', 'offline.html']),
+    );
   });
 });

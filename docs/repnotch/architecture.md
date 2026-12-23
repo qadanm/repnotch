@@ -266,15 +266,15 @@ see [provenance.md](provenance.md) for the commit mapping and tradeoff.
 
 ## Configuration identifiers kept for compatibility
 
-| Identifier                | Value / path                                                           | Why it is unchanged                                                          |
-| ------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| IndexedDB database        | `GymCoachDB` (Dexie v2)                                                | existing drafts/outbox/photos upgrade in place                               |
-| Service-worker caches     | `pages`, `api-get`, `static-assets`, `start-url`, `workbox-expiration` | old installs update without losing offline data                              |
-| Session import key prefix | `machines:<uuid>`                                                      | idempotent server replay across upgrades                                     |
-| Backup file version       | now 20 (was 19; 18 before Phase 2)                                     | v19 added machine fields; v20 adds account preferences; older backups import |
-| Auth cookie / auth routes | existing GymCoach paths                                                | existing sessions and bookmarks                                              |
-| Import routes             | `/api/import/gymcoach` etc.                                            | historical format names and links kept                                       |
-| localStorage/session keys | `gymcoach.*`, `gymcoach-machine-tab`                                   | tab leases and PWA reload guard survive                                      |
+| Identifier                | Value / path                                                                              | Why it is unchanged                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| IndexedDB database        | `GymCoachDB` (Dexie v2)                                                                   | existing drafts/outbox/photos upgrade in place                                                                                                |
+| Service-worker caches     | `workbox-precache*`, `static-assets` (legacy `pages`/`api-get`/`start-url` purged)        | old installs update; no authenticated HTML/API is cached by Phase 5                                                                           |
+| Session import key prefix | `machines:<uuid>`                                                                         | idempotent server replay across upgrades                                                                                                      |
+| Backup file version       | now 21 (was 20; 19 added machine fields; 18 before Phase 2)                               | v20 added account preferences; v21 adds physical identity/calendar/typed load/portable native provenance; older backups import, newer refused |
+| Auth cookie / auth routes | existing GymCoach paths                                                                   | existing sessions and bookmarks                                                                                                               |
+| Import routes             | `/api/import/gymcoach` etc.                                                               | historical format names and links kept                                                                                                        |
+| localStorage/session keys | `gymcoach.*`, `gymcoach-machine-tab`, `repnotch.watchMirror.*`, `repnotch-logout-pending` | tab leases/reload guard survive; Phase 5 leases and fail-closed logout marker                                                                 |
 
 ## Phase 3 additions (implemented)
 
@@ -383,3 +383,88 @@ see [provenance.md](provenance.md) for the commit mapping and tradeoff.
   - v2 events add strict contract validation and canonical fingerprint excluding deletion observation time; receipts/reviews are written atomically; review resolution is optimistic-revision + idempotency guarded with allowed actions per reason.
 - **Watch mirror:** ephemeral `NativeWatchMirror` row with owner browser POST/DELETE and bearer GET/DELETE projection endpoints; monotonic session/epoch/seq (409 stale), 60s TTL; cleared on disable/end/pagehide/unmount/revoke/rotation. PWA sends from the active draft (station label, x/16, rest deadline) on changes + 20s heartbeat; phone bridge forwards via WCSession; watch target accepts only valid unexpired newer snapshots and has no writer path.
 - **Swift companion:** protocol v2 models, Keychain credential with verified binding, SHA-256-checksummed partitioned manifests with explicit corrupt/unsupported/failed states and raw export/legacy quarantine, pre-read persisted preview/resume, bounded `HKAnchoredObjectQuery` pages (limit 100), fixed-start incremental anchors, frozen-window backfill, deterministic sample/operation identity, exact-receipt queue removal, and DEBUG-only pairing-link automation.
+
+## Phase 5 additions (implemented)
+
+### Physical identity and frozen context
+
+- `lib/machines-identity.mjs` is the pure policy home for strict IANA local-day
+  projection (`zonedDateKey`/`eventDate`), date-only vs measured interval
+  overlap (`candidateOverlap`, ±2 min margin, manual-vs-manual allowed,
+  captured manual zone fallback) and exact rational typed load (`typedLoad`
+  with 1e10-scaled kg) + alias normalization (`normalizeAlias`, 1–60 chars).
+- `MachineDraft` v2 keeps existing IndexedDB draft/revision/lease behavior and
+  adds `{version:2, ownerContext:{ownerId,generation}, gymId, gymName,
+unknownStations}` plus per-set `{equipmentId, equipmentLabel, load}` frozen
+  from `GymEquipment.id` at logging time. v1 drafts remain valid.
+- `loadMachineSnapshot(userId, now, reader, requestedGymId?)` creates the
+  default gym for a brand-new account, includes `gyms` + `ownerGeneration`,
+  filters archived setups, and only counts previous results whose session gym
+  and physical equipment row match the selected gym + station/variant key.
+  `GET /api/machines/snapshot?gymId=` is owner-only, no-store, and lets a
+  resumed frozen draft load its original gym after the user switches the active
+  gym for the next workout.
+- v2 `POST /api/machines` verifies owner lock/generation, gym ownership,
+  per-station single physical equipment, station/variant/number compatibility,
+  archived gear allowed only for frozen pending writes, typed load bounds and
+  unknown `equipmentId:null`; unknown sets store no equipment FK and never
+  create exact prefill history. v2 `POST /api/machines/setup` accepts
+  `equipmentId` (client-minted stable UUID allowed for brand-new offline gear),
+  keeps the same ID across alias/seat/unit/stack edits, rejects archived gear
+  and returns the setup's own gym/previous context. Legacy v1 bodies on
+  multi-gym or restored accounts return 409 instead of guessing a gym; exact
+  committed receipts replay.
+- `lib/walk-overlap-server.ts` is the shared symmetric overlap lookup for
+  manual v2 walks and native Health ingest: indexed bounded time window plus
+  nearby calendar dates for date-only rows, mapped with session timeZone, then
+  pure `candidateOverlap`. Manual overlaps become durable `NativeHealthReview`
+  rows keyed `sourceOperationId: manual:<opId>`; retries compare fingerprints;
+  resolution keeps manual provenance (`machines:walk-review:<reviewId>`,
+  `Daily walk`).
+
+### Backup v21 and owner generation fence
+
+- `lib/backup-native.ts` builds/validates portable `native` provenance with
+  device binding refs, receipts, samples, reviews and typed payload session/
+  bodyweight indices; excluded secrets are recursively detected on the raw JSON
+  tree before Zod parsing (so unknown keys cannot be stripped silently).
+- Restore validates duplicate portable IDs, duplicate business keys
+  (device source IDs, receipt device+op+kind, sample instance+key, review
+  receipt+reason, review sourceOperationId) and all foreign/session/bodyweight
+  indices before starting the destructive transaction. The transaction locks
+  the user, preserves Watch generation high-water, purges native rows before
+  linked sessions/bodyweights, relinks restored rows/payload references,
+  restores devices revoked with placeholder hashes/epoch+1, downgrades
+  cross-binding receipts and increments `ownerGeneration`/`restoredAt`.
+- `User.ownerGeneration` fences v2 outbox payloads; `User.watchMirrorGeneration`
+  keeps Watch lease generations monotonic across device replacement/restore.
+
+### Fail-closed offline/private runtime
+
+- Runtime worker routes: `/api/*` NetworkOnly, public static allowlist
+  CacheFirst, no HTML/page/start-url routes. `worker/index.js` supplies custom
+  navigation handling using the precached generic `/offline.html` and deletes
+  non-allowlisted caches on activate. `PwaUpdateManager` sequentially purges
+  legacy per-user caches then auth/retired entries on boot.
+- Middleware marks every page/API response `Cache-Control: private, no-store`,
+  treats `repnotch-logout-pending=1` as signed out, clears auth cookies on
+  normal protected responses when pending/invalid, lets login/register routes
+  replace the session and conditionally clear the marker, and excludes
+  `/offline.html` and worker/static assets from auth gating.
+- `lib/signed-in-account.ts` broadcasts account changes via BroadcastChannel +
+  storage events; `lib/fail-closed-shell.ts` synchronously replaces the
+  document with the generic public shell before full navigation on logout or
+  stale-tab account change; logout uses full `window.location.replace` (no
+  client router cache); login/signup also full-navigate after clearing caches.
+  Offline finish stays on the loaded local tracker shell (`navigator.onLine`
+  check) so queued status remains visible without cached RSC.
+
+### Watch mirror lease protocol
+
+- `NativeWatchMirror` row stores server lease + durable fence (`mirrorId`,
+  `generation`, `ownerGeneration`, `payloadHash`, `stoppedAt`, session/epoch,
+  seq, sparse fields, expiry). `lib/native/watch-mirror-server.ts` centralizes
+  snapshot/fence/hash serialization and stop helpers. Exact start/publish/stop
+  semantics are documented in [native.md](native.md). PWA lease state is in
+  sessionStorage; Swift shared contract + watch receiver persist ordered
+  state/tombstone across restarts.

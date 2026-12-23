@@ -17,10 +17,18 @@ test('a new user can sign up, log out and sign back in', async ({ page }) => {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/');
+  // Wait until the client shell has hydrated (SyncBootstrap records the account
+  // in localStorage in its mount effect) before clicking a client-only button.
+  await expect
+    .poll(() => page.evaluate(() => Boolean(localStorage.getItem('gymcoach-signed-in-account'))))
+    .toBeTruthy();
 
   // Log out (the logout control lives in the app shell)
   await page.getByRole('button', { name: /log ?out|sign ?out/i }).click();
   await expect(page).toHaveURL(/\/login$/);
+  // Full-navigation logout reloads the login document; wait for scripts/
+  // hydration before submitting so the React handler (not a native POST) runs.
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 
   // Sign back in
   await page.getByLabel('Email').fill(email);

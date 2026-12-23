@@ -51,16 +51,23 @@ async function createWalkFromPayload(
     'Walking',
     'Created by Apple Health import.',
   );
+  const manual = payload.source === 'manual';
   const fingerprint = createHash('sha256').update(`native-review:${review.id}`).digest('hex');
   const session = await tx.session.create({
     data: {
       userId,
-      importKey: `native-review:${review.id}`,
+      // Manual overlap reviews keep their manual provenance so a future
+      // explicit manual short walk is still allowed; native reviews keep the
+      // existing import key.
+      importKey: manual ? `machines:walk-review:${review.id}` : `native-review:${review.id}`,
       importFingerprint: fingerprint,
       freestyle: true,
       startedAt: new Date(startAt),
       finishedAt: new Date(endAt),
-      notes: 'Imported from Apple Health (Walking).',
+      localDate: typeof payload.localDate === 'string' ? payload.localDate : null,
+      timeZone: typeof payload.timeZone === 'string' ? payload.timeZone : null,
+      datePrecision: typeof payload.datePrecision === 'string' ? payload.datePrecision : null,
+      notes: manual ? 'Daily walk' : 'Imported from Apple Health (Walking).',
       sets: {
         create: {
           exerciseId: exercise.id,

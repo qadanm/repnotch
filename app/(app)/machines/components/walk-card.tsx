@@ -36,7 +36,7 @@ export function WalkCard({
   const t = useTranslations('machines.walk');
   const header = useTranslations('machines.header');
   const health = useTranslations('machines.health');
-  const [miles, setMiles] = useState('1');
+  const [miles, setMiles] = useState('');
   const [minutes, setMinutes] = useState('');
   const [date, setDate] = useState(() => localDateInputValue(Date.now()));
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function WalkCard({
       if (failure) {
         setError(failure);
       } else {
-        setMiles('1');
+        setMiles('');
         setMinutes('');
         setDate(localDateInputValue(Date.now()));
       }
@@ -105,6 +105,17 @@ export function WalkCard({
       )}
       <p className={styles.hint}>{t('manualHint')}</p>
       <form className={styles.walkForm} onSubmit={submit} noValidate>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          onClick={() => {
+            setMiles('1');
+            if (minutes.trim() === '') setMinutes('20');
+          }}
+          disabled={busy || disabled}
+        >
+          {t('usePreset')}
+        </button>
         <div className={styles.pair}>
           <label className={styles.field}>
             <span>{t('miles')}</span>

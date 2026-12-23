@@ -1,17 +1,16 @@
-// Signed-in, read-only progress queries grouped by exact physical machine.
-// Only the user's finished sessions are read; canonical kilograms are converted
-// to display pounds at this boundary. Missing history is never zero-filled.
+// Signed-in, read-only progress queries grouped by exact physical gear.
+// Only the user's finished sessions are read. Physical identity is the active
+// gym + GymEquipment.id; exercise names and legacy keys never infer a machine.
 import { db } from '@/lib/db';
 import {
   effortFromStored,
-  exerciseMachineKey,
   isStationId,
   isVariant,
   kgToLb,
-  machineKey,
   normalizeMachineNumber,
   roundTo,
   stationIndex,
+  variantName,
   type Effort,
   type StationId,
   type Variant,
@@ -28,9 +27,14 @@ export interface MachineProgressGroup {
   key: string;
   // Exact physical identity, or null for legacy/unknown equipment. Unknown
   // groups are displayed separately and never feed load suggestions.
+  equipmentId: string | null;
+  gymId: string | null;
+  gymName: string | null;
+  label: string | null;
   station: StationId | null;
   variant: Variant | null;
   machineNumber: string;
+  alias?: string | null;
   unknown: boolean;
   unknownLabel?: string;
   points: MachineProgressPoint[];
@@ -38,6 +42,7 @@ export interface MachineProgressGroup {
 
 export interface WalkProgressEntry {
   at: number;
+  localDate?: string | null;
   distanceM: number | null;
   minutes: number | null;
   source: 'manual' | 'imported';
@@ -48,55 +53,47 @@ export interface MachineProgressData {
   walks: WalkProgressEntry[];
 }
 
-function parseExactExerciseIdentity(machineKey: string | null): {
+function exactStationVariant(
+  station: string | null,
+  variant: string | null,
+): {
   station: StationId;
   variant: Variant;
 } | null {
-  if (!machineKey) return null;
-  const [station, variant, ...rest] = machineKey.split(':');
-  if (rest.length === 0 && isStationId(station) && isVariant(variant)) {
+  if (station && variant && isStationId(station) && isVariant(variant)) {
     return { station, variant };
   }
   return null;
 }
 
-function parseExactEquipmentKey(machineKey: string | null): {
-  station: StationId;
-  variant: Variant;
-  machineNumber: string;
-} | null {
-  if (!machineKey) return null;
-  const [station, variant, number, ...rest] = machineKey.split(':');
-  if (rest.length > 0 || !isStationId(station) || !isVariant(variant)) return null;
-  const machineNumber = normalizeMachineNumber(number ?? '');
-  return { station, variant, machineNumber };
-}
+export async function loadMachineProgress(
+  userId: string,
+  requestedGymId?: string | null,
+): Promise<MachineProgressData> {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { activeGymId: true },
+  });
+  const gyms = await db.gym.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'asc' },
+    take: 50,
+    select: { id: true, name: true },
+  });
+  const activeGym =
+    gyms.find((gym) => gym.id === (requestedGymId ?? user?.activeGymId)) ?? gyms[0] ?? null;
 
-// Exact identity comes only from stored machine keys. Exercise names are never
-// treated as proof of a physical machine; older sets without exact keys go to
-// a separate unknown-identity bucket for their exercise name.
-function identityFor(
-  exercise: { name: string; machineKey: string | null },
-  equipmentKey: string | null,
-): { station: StationId; variant: Variant; machineNumber: string } | null {
-  const fromExercise = parseExactExerciseIdentity(exercise.machineKey);
-  const fromEquipment = parseExactEquipmentKey(equipmentKey);
-  if (fromExercise) {
-    return {
-      station: fromExercise.station,
-      variant: fromExercise.variant,
-      machineNumber: fromEquipment ? fromEquipment.machineNumber : '',
-    };
-  }
-  if (fromEquipment) return fromEquipment;
-  return null;
-}
-
-export async function loadMachineProgress(userId: string): Promise<MachineProgressData> {
   const [sets, walkSets] = await Promise.all([
     db.set.findMany({
       where: {
-        session: { userId, finishedAt: { not: null } },
+        session: {
+          userId,
+          finishedAt: { not: null },
+          // Progress is scoped to the selected gym's verified sessions plus
+          // gym-less legacy rows (shown as unknown, never inferred as exact).
+          // Sets from another gym are never relabeled as unknown here.
+          ...(activeGym ? { OR: [{ gymId: activeGym.id }, { gymId: null }] } : { gymId: null }),
+        },
         exercise: { category: { not: 'CARDIO' } },
       },
       orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
@@ -106,9 +103,22 @@ export async function loadMachineProgress(userId: string): Promise<MachineProgre
         reps: true,
         rir: true,
         notes: true,
+        enteredWeight: true,
+        enteredUnit: true,
         exercise: { select: { name: true, machineKey: true } },
+        session: { select: { gymId: true } },
         gymEquipment: {
-          select: { machineKey: true, machineNumber: true },
+          select: {
+            id: true,
+            gymId: true,
+            machineKey: true,
+            machineStation: true,
+            machineVariant: true,
+            machineNumber: true,
+            name: true,
+            alias: true,
+            archivedAt: true,
+          },
         },
       },
     }),
@@ -123,21 +133,32 @@ export async function loadMachineProgress(userId: string): Promise<MachineProgre
         distanceM: true,
         durationSec: true,
         notes: true,
-        session: { select: { importKey: true, notes: true } },
+        session: { select: { importKey: true, notes: true, localDate: true } },
       },
     }),
   ]);
 
   const byKey = new Map<string, MachineProgressGroup>();
   for (const set of sets) {
-    const identity = identityFor(set.exercise, set.gymEquipment?.machineKey ?? null);
+    const equipment = set.gymEquipment;
+    const identity =
+      equipment &&
+      activeGym &&
+      set.session.gymId === activeGym.id &&
+      equipment.gymId === activeGym.id
+        ? exactStationVariant(equipment.machineStation, equipment.machineVariant)
+        : null;
     let group: MachineProgressGroup;
-    if (!identity) {
+    if (!equipment || !identity || !activeGym) {
       const unknownKey = `unknown:${set.exercise.name}`;
       group =
         byKey.get(unknownKey) ??
         ({
           key: unknownKey,
+          equipmentId: null,
+          gymId: null,
+          gymName: null,
+          label: null,
           station: null,
           variant: null,
           machineNumber: '',
@@ -147,18 +168,19 @@ export async function loadMachineProgress(userId: string): Promise<MachineProgre
         } satisfies MachineProgressGroup);
       byKey.set(unknownKey, group);
     } else {
-      let machineNumber = identity.machineNumber;
-      if (set.gymEquipment?.machineNumber != null) {
-        machineNumber = normalizeMachineNumber(set.gymEquipment.machineNumber);
-      }
-      const key = machineKey(identity.station, identity.variant, machineNumber);
+      const key = `equipment:${activeGym.id}:${equipment.id}`;
       group =
         byKey.get(key) ??
         ({
           key,
+          equipmentId: equipment.id,
+          gymId: activeGym.id,
+          gymName: activeGym.name,
+          label: equipment.alias?.trim() || equipment.name,
+          alias: equipment.alias,
           station: identity.station,
           variant: identity.variant,
-          machineNumber,
+          machineNumber: normalizeMachineNumber(equipment.machineNumber ?? ''),
           unknown: false,
           points: [],
         } satisfies MachineProgressGroup);
@@ -179,19 +201,24 @@ export async function loadMachineProgress(userId: string): Promise<MachineProgre
     }
     return (
       stationIndex(a.station) - stationIndex(b.station) ||
-      exerciseMachineKey(a.station, a.variant).localeCompare(
-        exerciseMachineKey(b.station, b.variant),
-      ) ||
+      variantName(a.station, a.variant).localeCompare(variantName(b.station, b.variant)) ||
+      (a.label ?? '').localeCompare(b.label ?? '') ||
       a.machineNumber.localeCompare(b.machineNumber)
     );
   });
 
   const walks: WalkProgressEntry[] = walkSets.map((set) => {
+    const source = set.session.importKey ?? '';
     const imported =
+      source.startsWith('native') ||
+      source.startsWith('apple-health') ||
+      source.startsWith('fit') ||
+      source.startsWith('tcx') ||
       Boolean(set.session.notes?.includes('Apple Health')) ||
       Boolean(set.notes?.includes('Apple Health'));
     return {
       at: set.completedAt.getTime(),
+      localDate: set.session.localDate ?? null,
       distanceM:
         typeof set.distanceM === 'number' && Number.isFinite(set.distanceM) && set.distanceM > 0
           ? set.distanceM

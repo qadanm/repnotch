@@ -20,11 +20,22 @@ import { projectOutbox, projectWeekSession } from '@/lib/machines-day';
 import { TodayWeek } from '@/components/shared/today-week';
 import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { LogWalkDialog } from '@/components/machines/log-walk-dialog';
+import { consumeMachineJustSaved, JUST_SAVED_EVENT } from '@/lib/machines-notice';
 import {
   SyncSheet,
   SyncStatusBar,
   type ReceiptResult,
 } from '@/app/(app)/machines/components/sync-status';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { flushMachineOutbox } from '@/lib/machines-sync';
 import { isSignedInAccount, SIGNED_IN_ACCOUNT_KEY } from '@/lib/signed-in-account';
 import { getMachineTabId } from '@/lib/machines-tab';
@@ -61,6 +72,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const headerT = useTranslations('machines.header');
   const draftT = useTranslations('machines.draft');
   const walkT = useTranslations('machines.walk');
+  const statusT = useTranslations('machines.status');
+  const setupT = useTranslations('machines.setup');
   const common = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
@@ -73,6 +86,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const [syncOpen, setSyncOpen] = useState(false);
   const [receipts, setReceipts] = useState<Record<string, ReceiptResult>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [gymBusy, setGymBusy] = useState(false);
+  const [pendingGymId, setPendingGymId] = useState<string | null>(null);
   const flushingRef = useRef(false);
 
   useEffect(() => {
@@ -99,6 +114,30 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    // Consume the one-time handoff from the tracker only when this navigation
+    // actually saved. Nothing is recovered from time windows or on hard reload,
+    // so a stale saved toast never reappears in a later session.
+    const show = (kind: string | null | undefined) => {
+      if (!kind) return;
+      setNotice(
+        kind === 'walk' ? walkT('saved') : kind === 'setup' ? setupT('saved') : statusT('saved'),
+      );
+    };
+    show(consumeMachineJustSaved());
+    const onSaved = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      try {
+        window.sessionStorage.removeItem('repnotch.machine-just-saved');
+      } catch {
+        // Ignore storage access failures.
+      }
+      show(kind);
+    };
+    window.addEventListener(JUST_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(JUST_SAVED_EVENT, onSaved);
+  }, [walkT, statusT, setupT]);
+
   const flushNow = useCallback(async () => {
     if (flushingRef.current) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -118,7 +157,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
       }
       if (result.savedOps.length > 0) {
         const savedWalk = result.savedOps.some((saved) => saved.op.kind === 'walk');
-        setNotice(savedWalk ? walkT('saved') : t('savedToAccount'));
+        const savedLift = result.savedOps.some((saved) => saved.op.kind === 'lift');
+        setNotice(savedWalk ? walkT('saved') : savedLift ? statusT('saved') : setupT('saved'));
         router.refresh();
       }
     } catch {
@@ -126,7 +166,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     } finally {
       flushingRef.current = false;
     }
-  }, [userId, router, t, walkT]);
+  }, [userId, router, t, walkT, statusT, setupT]);
 
   useEffect(() => {
     setAccountOk(isSignedInAccount(userId));
@@ -308,6 +348,36 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     });
   }
 
+  async function activateGym(gymId: string) {
+    if (gymBusy || gymId === snapshot.gym?.id) return;
+    setGymBusy(true);
+    try {
+      const res = await fetch(`/api/gyms/${encodeURIComponent(gymId)}/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        setPendingGymId(null);
+        router.refresh();
+      }
+    } catch {
+      // Stay on the current gym; nothing was changed locally.
+    } finally {
+      setGymBusy(false);
+    }
+  }
+
+  const onGymSelected = (gymId: string) => {
+    if (!gymId || gymId === snapshot.gym?.id) return;
+    // A live draft keeps the gym frozen at Start; switching only affects the
+    // next new session and asks for explicit confirmation.
+    if (primary === 'resume' || (local?.state === 'ready' && local.draft)) {
+      setPendingGymId(gymId);
+      return;
+    }
+    void activateGym(gymId);
+  };
+
   const primaryButton =
     'inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-60';
   const secondaryButton =
@@ -383,7 +453,6 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
           <ArrowRight className="size-5" aria-hidden="true" />
         </Link>
       );
-      secondaryAction = <LogWalkDialog userId={userId} label={t('logWalk')} variant="secondary" />;
       rail = (
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: 16 }, (_, index) => (
@@ -408,7 +477,6 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
           {t('reviewSync')}
         </button>
       );
-      secondaryAction = <LogWalkDialog userId={userId} label={t('logWalk')} variant="secondary" />;
       break;
     case 'view-session':
       eyebrow = t('eyebrow');
@@ -419,21 +487,16 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
           {t('viewSession')}
         </Link>
       );
-      secondaryAction = (
-        <>
-          <LogWalkDialog userId={userId} label={t('logWalk')} variant="secondary" />
-          {day.canCreateDraft && (
-            <button
-              type="button"
-              className={secondaryButton}
-              onClick={() => void onStart()}
-              disabled={starting}
-            >
-              {t('startAnother')}
-            </button>
-          )}
-        </>
-      );
+      secondaryAction = day.canCreateDraft ? (
+        <button
+          type="button"
+          className={secondaryButton}
+          onClick={() => void onStart()}
+          disabled={starting}
+        >
+          {t('startAnother')}
+        </button>
+      ) : null;
       if (day.complete === true) {
         rail = (
           <div className="flex gap-1" aria-hidden="true">
@@ -454,7 +517,14 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
             : t('walkGoalOff')}
         </p>
       );
-      primaryAction = <LogWalkDialog userId={userId} label={t('logWalk')} variant="primary" />;
+      primaryAction = (
+        <LogWalkDialog
+          userId={userId}
+          label={t('logWalk')}
+          variant="primary"
+          ownerGeneration={snapshot.ownerGeneration ?? 1}
+        />
+      );
       secondaryAction = (
         <button
           type="button"
@@ -470,7 +540,6 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
       cardTitle = t('planTitle');
       cardBody = <p className="text-[15px] text-muted-foreground">{t('planMeta')}</p>;
       primaryAction = startButton;
-      secondaryAction = <LogWalkDialog userId={userId} label={t('logWalk')} variant="secondary" />;
       rail = (
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: 16 }, (_, index) => (
@@ -484,7 +553,6 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
       cardTitle = t('planTitle');
       cardBody = <p className="text-[15px] text-muted-foreground">{t('planMeta')}</p>;
       primaryAction = startButton;
-      secondaryAction = <LogWalkDialog userId={userId} label={t('logWalk')} variant="secondary" />;
       rail = (
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: 16 }, (_, index) => (
@@ -497,11 +565,31 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <p className="rn-label">{dateLabel}</p>
-        <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
-          {headerT('todayLabel')}
-        </h1>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="rn-label">{dateLabel}</p>
+          <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
+            {headerT('todayLabel')}
+          </h1>
+        </div>
+        {(snapshot.gyms?.length ?? 0) > 0 ? (
+          <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider">Gym</span>
+            <select
+              aria-label="Gym"
+              className="h-11 min-h-11 min-w-[10.5rem] max-w-[15rem] rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground"
+              value={snapshot.gym?.id ?? ''}
+              onChange={(e) => onGymSelected(e.target.value)}
+              disabled={gymBusy}
+            >
+              {snapshot.gyms?.map((gym) => (
+                <option key={gym.id} value={gym.id}>
+                  {gym.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
@@ -565,7 +653,14 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                     : t('walkGoalOff')}
                 </p>
               </div>
-              <LogWalkDialog userId={userId} label={t('addWalk')} variant="secondary" />
+              {primary !== 'walk' ? (
+                <LogWalkDialog
+                  userId={userId}
+                  label={t('logWalk')}
+                  variant="secondary"
+                  ownerGeneration={snapshot.ownerGeneration ?? 1}
+                />
+              ) : null}
             </div>
             {walkEnabled && (
               <progress
@@ -615,6 +710,34 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
           </section>
         </aside>
       </div>
+
+      <AlertDialog
+        open={pendingGymId != null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPendingGymId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Use this gym for your next workout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your current unfinished workout stays at the gym where it started. The newly selected
+              gym will be used when you start another session.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingGymId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                if (pendingGymId) void activateGym(pendingGymId);
+              }}
+            >
+              Use for next workout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <SyncSheet
         open={syncOpen}

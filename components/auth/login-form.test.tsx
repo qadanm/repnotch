@@ -17,11 +17,40 @@ async function renderForm() {
   return render(<LoginForm />);
 }
 
+const originalLocation = window.location;
+function stubLocation() {
+  const replace = vi.fn();
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    writable: true,
+    value: {
+      replace,
+      protocol: 'http:',
+      get href() {
+        return originalLocation.href;
+      },
+      get pathname() {
+        return originalLocation.pathname;
+      },
+      get search() {
+        return originalLocation.search;
+      },
+    } as unknown as Location,
+  });
+  return replace;
+}
+
 describe('LoginForm demo banner', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
+    stubLocation();
   });
   afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originalLocation,
+    });
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -29,30 +58,22 @@ describe('LoginForm demo banner', () => {
   it('does not render the demo banner when NEXT_PUBLIC_DEMO_MODE is unset', async () => {
     await renderForm();
     expect(screen.queryByText('Demo account')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /log in as demo/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /log in as demo/i })).not.toBeInTheDocument();
   });
 
   it('shows the demo credentials and logs in with one click when demo mode is on', async () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_DEMO_EMAIL', 'demo@gymcoach.app');
     vi.stubEnv('NEXT_PUBLIC_DEMO_PASSWORD', 'gymcoachdemo');
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({}) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
 
     await renderForm();
 
     expect(screen.getByText('Demo account')).toBeInTheDocument();
-    expect(
-      screen.getByText('demo@gymcoach.app / gymcoachdemo'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('demo@gymcoach.app / gymcoachdemo')).toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: /log in as demo/i }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /log in as demo/i }));
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/login',
@@ -70,10 +91,7 @@ describe('LoginForm demo banner', () => {
     vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_DEMO_EMAIL', 'demo@gymcoach.app');
     vi.stubEnv('NEXT_PUBLIC_DEMO_PASSWORD', 'gymcoachdemo');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
     const deleted: string[] = [];
     vi.stubGlobal('caches', {
       keys: async () => ['api-get', 'static-assets'],
@@ -84,9 +102,7 @@ describe('LoginForm demo banner', () => {
     });
 
     await renderForm();
-    await userEvent.click(
-      screen.getByRole('button', { name: /log in as demo/i }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /log in as demo/i }));
 
     await waitFor(() => expect(deleted).toEqual(['api-get']));
   });
@@ -95,7 +111,15 @@ describe('LoginForm demo banner', () => {
 // Issue #593. On a slow phone the server-rendered form is on screen well
 // before its JavaScript, and a password manager fills it at once.
 describe('LoginForm before hydration (#593)', () => {
+  beforeEach(() => {
+    stubLocation();
+  });
   afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originalLocation,
+    });
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });
