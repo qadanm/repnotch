@@ -32,6 +32,7 @@ import {
 } from '@/lib/machines-units';
 import type { MachineWeightUnit } from '@/lib/machines-preferences';
 import styles from '../tracker.module.css';
+import { EquipmentArt } from '@/components/machines/equipment-art';
 
 interface Props {
   draft: MachineDraft;
@@ -211,11 +212,10 @@ export function StationCard({
             className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-secondary object-cover"
           />
         ) : artUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- original local vector artwork
-          <img
-            src={artUrl}
-            alt=""
-            className="h-[80px] w-[112px] shrink-0 rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          <EquipmentArt
+            id={`${station}-${variant}`}
+            fallback={artUrl}
+            className="h-[112px] w-[112px] shrink-0 rounded-xl border border-border bg-[#f6f3ee] object-contain max-[350px]:h-20 max-[350px]:w-20"
           />
         ) : null}
       </div>

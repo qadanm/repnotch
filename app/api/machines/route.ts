@@ -252,11 +252,12 @@ function normalizeInput(
 }
 
 async function replayExisting(
+  tx: Prisma.TransactionClient,
   userId: string,
   importKey: string,
   fingerprint: string,
 ): Promise<{ id: string } | null> {
-  const existing = await db.session.findUnique({
+  const existing = await tx.session.findUnique({
     where: { userId_importKey: { userId, importKey } },
     select: { id: true, importFingerprint: true },
   });
@@ -309,54 +310,30 @@ export async function POST(req: Request) {
     const fingerprint =
       data.kind === 'cardio' ? canonicalFingerprint(data) : fingerprintMachineInput(data);
 
-    // Phase 6: a new v2/v3 mutable payload carrying a stale owner generation
-    // is fenced even if a prior session with the same id exists. Legacy v1
-    // exact replay remains handled inside the transaction.
-    if (
-      data.kind === 'cardio' ||
-      (data.kind !== 'walk' && data.version === 2) ||
-      (data.kind === 'walk' && data.version === 2)
-    ) {
-      const currentOwner = await db.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: { ownerGeneration: true },
-      });
-      if (data.generation !== (currentOwner.ownerGeneration ?? 1)) {
+    // Validate owner generation under the same lock used by restore before
+    // accepting even an exact retry. Legacy v1 exact replay remains supported.
+    const assertGeneration = (generation: number) => {
+      if ((data.kind === 'cardio' || data.version === 2) && data.generation !== generation) {
         throw new ApiError(
           409,
           'This saved item belongs to an earlier account generation. Review or discard the saved copy in Sync and recovery.',
         );
       }
-    }
-
-    // Fast path for a confirmed retry: no transaction needed when the exact
-    // payload was already stored.
-    const early = await replayExisting(userId, importKey, fingerprint);
-    if (early) return Response.json(early);
+    };
     const instanceId = await getServerInstanceId();
 
     let result: Record<string, unknown>;
     try {
       result = await db.$transaction(async (tx) => {
         await lockMachineUser(tx, userId);
-        const existing = await tx.session.findUnique({
-          where: { userId_importKey: { userId, importKey } },
-          select: { id: true, importFingerprint: true },
-        });
-        if (existing) {
-          if (existing.importFingerprint !== fingerprint) {
-            throw new ApiError(
-              409,
-              'This workout ID was already saved with different details. Reload and try again.',
-            );
-          }
-          return { id: existing.id };
-        }
         const user = await tx.user.findUniqueOrThrow({
           where: { id: userId },
           select: { activeGymId: true, ownerGeneration: true },
         });
         const generation = user.ownerGeneration ?? 1;
+        assertGeneration(generation);
+        const existing = await replayExisting(tx, userId, importKey, fingerprint);
+        if (existing) return existing;
 
         if (data.kind === 'cardio') {
           if (data.generation !== generation) {
@@ -898,7 +875,15 @@ export async function POST(req: Request) {
       });
     } catch (err) {
       if (isMachineImportKeyConflict(err)) {
-        const existing = await replayExisting(userId, importKey, fingerprint);
+        const existing = await db.$transaction(async (tx) => {
+          await lockMachineUser(tx, userId);
+          const owner = await tx.user.findUniqueOrThrow({
+            where: { id: userId },
+            select: { ownerGeneration: true },
+          });
+          assertGeneration(owner.ownerGeneration ?? 1);
+          return replayExisting(tx, userId, importKey, fingerprint);
+        });
         if (existing) return Response.json(existing);
       }
       throw err;

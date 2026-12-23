@@ -3,6 +3,7 @@ import {
   CARDIO_TYPES,
   CARDIO_FAMILY,
   normalizeCardio,
+  localDateTimeToInstant,
   machineToday,
   cardioOverlap,
   cardioProjection,
@@ -429,5 +430,24 @@ describe('Phase 6 exact equipment quick chooser', () => {
     expect(choices[0]!.label).toBe('Leg press');
     expect(choices[0]!.detail).not.toBe(choices[1]!.detail);
     expect(`${choices[0]!.detail} ${choices[1]!.detail}`).toMatch(/Seat 4|Seat 6/);
+  });
+});
+
+describe('Phase 7 wall-time regressions', () => {
+  it.each([
+    ['2026-04-05', '01:45', 'Australia/Lord_Howe', 'ambiguous'],
+    ['2026-10-04', '02:15', 'Australia/Lord_Howe', 'invalid'],
+    ['2026-11-01', '01:30', 'America/Los_Angeles', 'ambiguous'],
+    ['2026-03-08', '02:30', 'America/Los_Angeles', 'invalid'],
+    ['2026-02-30', '12:00', 'UTC', 'invalid'],
+    ['2011-12-30', '12:00', 'Pacific/Apia', 'invalid'],
+  ])('rejects %s %s %s (%s)', (date, clock, zone, reason) => {
+    expect(localDateTimeToInstant(date, clock, zone)).toEqual({ ok: false, reason });
+  });
+  it('accepts a normal fractional-offset local time', () => {
+    expect(localDateTimeToInstant('2026-12-22', '15:45', 'Asia/Kathmandu')).toEqual({
+      ok: true,
+      instant: '2026-12-22T10:00:00.000Z',
+    });
   });
 });

@@ -183,3 +183,23 @@ describe('Phase 6 optional cardio dialog', () => {
     expect(within(reopened).getByText('Add optional cardio')).toBeTruthy();
   });
 });
+
+describe('Phase 7 activity switching', () => {
+  it('clears inactive settings and keeps measured common fields', async () => {
+    const dialog = open();
+    choose(dialog, 'Treadmill');
+    fireEvent.change(dialog.querySelector('input[name="minutes"]')!, { target: { value: '15' } });
+    fireEvent.change(dialog.querySelector('input[name="speed"]')!, { target: { value: '3' } });
+    fireEvent.change(dialog.querySelector('input[name="incline"]')!, { target: { value: '2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change activity' }));
+    choose(dialog, 'Stationary bike');
+    expect(dialog.querySelector<HTMLInputElement>('input[name="minutes"]')!.value).toBe('15');
+    const save = within(dialog).getByRole('button', { name: 'Save cardio' });
+    expect(save).not.toBeDisabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(mocks.enqueue).toHaveBeenCalledTimes(1));
+    const raw = (mocks.enqueue.mock.calls[0] as unknown as [string, string, string, string])[3];
+    expect(JSON.parse(raw)).toMatchObject({ activity: 'bike', durationSec: 900 });
+    expect(JSON.parse(raw)).not.toHaveProperty('details');
+  });
+});

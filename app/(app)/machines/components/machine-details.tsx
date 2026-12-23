@@ -1,5 +1,6 @@
 'use client';
 
+import { EquipmentArt } from '@/components/machines/equipment-art';
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
@@ -716,11 +717,10 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-1.5">
-          {/* eslint-disable-next-line @next/next/no-img-element -- original local vector artwork */}
-          <img
-            src={`/repnotch/machines/${props.station}-${props.variant}.svg`}
-            alt=""
-            className="h-36 w-full rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          <EquipmentArt
+            id={`${props.station}-${props.variant}`}
+            fallback={`/repnotch/machines/${props.station}-${props.variant}.svg`}
+            className="h-40 w-full rounded-xl border border-border bg-[#f6f3ee] object-contain"
           />
           <p className="text-xs text-muted-foreground">{artT('note')}</p>
         </div>

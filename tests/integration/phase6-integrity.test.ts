@@ -9,7 +9,7 @@ import { POST as createChallenge } from '@/app/api/native/pairing/challenge/rout
 import { POST as exchangeChallenge } from '@/app/api/native/pair/route';
 import { POST as postHealthEvent } from '@/app/api/native/health-events/route';
 import { POST as resolveReview } from '@/app/api/native/reviews/[id]/resolve/route';
-import { loadMachineSnapshot } from '@/lib/machines-server';
+import { loadMachineSnapshot, lockMachineUser } from '@/lib/machines-server';
 
 vi.mock('@/lib/auth', () => ({ getCurrentUserId: vi.fn() }));
 const mockUser = vi.mocked(getCurrentUserId);
@@ -813,5 +813,43 @@ describe('Phase 6 durable receipts, reviews, deletion and backup v22', () => {
 
     // Restoring into A as well replaces safely; old sessions not resurrected.
     expect(await db.session.findUnique({ where: { id: bikeSessionId } })).not.toBeNull();
+  });
+});
+
+describe('Phase 7 owner fence serialization', () => {
+  it('does not replay a prior generation while restore holds the owner lock', async () => {
+    const owner = await account();
+    const payload = manualWalkBody(crypto.randomUUID());
+    expect((await postMachineReq(owner, payload)).status).toBe(200);
+    let entered!: () => void;
+    let release!: () => void;
+    const enteredLock = new Promise<void>((r) => {
+      entered = r;
+    });
+    const releaseLock = new Promise<void>((r) => {
+      release = r;
+    });
+    const restore = db.$transaction(async (tx) => {
+      await lockMachineUser(tx, owner);
+      await tx.user.update({ where: { id: owner }, data: { ownerGeneration: 2 } });
+      entered();
+      await releaseLock;
+    });
+    await enteredLock;
+    let settled = false;
+    const response = postMachineReq(owner, payload).then((res) => {
+      settled = true;
+      return res;
+    });
+    let settledWhileLocked = false;
+    try {
+      await new Promise((r) => setTimeout(r, 250));
+      settledWhileLocked = settled;
+    } finally {
+      release();
+      await restore;
+    }
+    expect((await response).status).toBe(409);
+    expect(settledWhileLocked).toBe(false);
   });
 });

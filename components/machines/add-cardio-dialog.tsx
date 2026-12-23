@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Activity, Bike, Footprints, HeartPulse } from 'lucide-react';
+import { EquipmentArt } from '@/components/machines/equipment-art';
+import { Footprints } from 'lucide-react';
 import { localDateInputValue, resolveWalkTimestamp } from '@/lib/machines';
 import { enqueueOperation, hasSecureCrypto, newOperationId } from '@/lib/machines-store';
 import { buildCardioOperationBody, flushMachineOutbox } from '@/lib/machines-sync';
@@ -41,13 +42,12 @@ interface Props {
 
 const ACTIVITIES: Array<{
   id: CardioActivity;
-  icon: typeof Footprints;
   hintKey: 'walkHint' | 'treadmillHint' | 'bikeHint' | 'ellipticalHint';
 }> = [
-  { id: 'walk', icon: Footprints, hintKey: 'walkHint' },
-  { id: 'treadmill', icon: Activity, hintKey: 'treadmillHint' },
-  { id: 'bike', icon: Bike, hintKey: 'bikeHint' },
-  { id: 'elliptical', icon: HeartPulse, hintKey: 'ellipticalHint' },
+  { id: 'walk', hintKey: 'walkHint' },
+  { id: 'treadmill', hintKey: 'treadmillHint' },
+  { id: 'bike', hintKey: 'bikeHint' },
+  { id: 'elliptical', hintKey: 'ellipticalHint' },
 ];
 
 function parseDecimal(text: string): number | null {
@@ -137,14 +137,19 @@ export function AddCardioDialog({
       ? resistanceInputToLevel(resistance)
       : null;
   const speedError =
-    speed.trim() !== '' && (speedKmh === undefined || !isMachineSpeedKmh(speedKmh))
+    activity === 'treadmill' &&
+    speed.trim() !== '' &&
+    (speedKmh === undefined || !isMachineSpeedKmh(speedKmh))
       ? t('speedInvalid', { max: distanceUnit === 'mi' ? 62 : 100 })
       : null;
   const inclineError =
-    incline.trim() !== '' && (inclinePct === undefined || !isMachineInclinePct(inclinePct))
+    activity === 'treadmill' &&
+    incline.trim() !== '' &&
+    (inclinePct === undefined || !isMachineInclinePct(inclinePct))
       ? t('inclineInvalid')
       : null;
   const resistanceError =
+    (activity === 'bike' || activity === 'elliptical') &&
     resistance.trim() !== '' &&
     (resistanceLevel === undefined || !isMachineResistanceLevel(resistanceLevel))
       ? t('resistanceInvalid')
@@ -171,9 +176,12 @@ export function AddCardioDialog({
     !speedError &&
     !inclineError &&
     !resistanceError &&
-    (speed === '' || typeof speedKmh === 'number') &&
-    (incline === '' || typeof inclinePct === 'number') &&
-    (resistance === '' || typeof resistanceLevel === 'number');
+    (activity !== 'treadmill' ||
+      ((speed === '' || typeof speedKmh === 'number') &&
+        (incline === '' || typeof inclinePct === 'number'))) &&
+    ((activity !== 'bike' && activity !== 'elliptical') ||
+      resistance === '' ||
+      typeof resistanceLevel === 'number');
   const canSave =
     activity != null &&
     durationSec != null &&
@@ -303,18 +311,27 @@ export function AddCardioDialog({
           {step === 'choose' ? (
             <div className="grid gap-2">
               {ACTIVITIES.map((item) => {
-                const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left hover:bg-secondary"
                     onClick={() => {
+                      if (activity !== item.id) {
+                        setSpeed('');
+                        setIncline('');
+                        setResistance('');
+                        setGymId('');
+                        setShowDetails(false);
+                      }
                       setActivity(item.id);
                       setStep('form');
                     }}
                   >
-                    <Icon className="size-5 shrink-0" aria-hidden="true" />
+                    <EquipmentArt
+                      id={`cardio-${item.id}`}
+                      className="size-16 shrink-0 rounded-lg bg-[#f6f3ee] object-contain"
+                    />
                     <span className="grid gap-0.5">
                       <span className="font-semibold">{t(item.id)}</span>
                       <span className="text-xs text-muted-foreground">{t(item.hintKey)}</span>
