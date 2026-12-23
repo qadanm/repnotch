@@ -954,7 +954,7 @@ model NativeHealthReview {
   linkedSessionId          String?
   linkedBodyweightEntryId  String?
   provenance               String?
-  sourceOperationId        String?   @unique
+  sourceOperationId        String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   resolvedAt               DateTime?
@@ -962,6 +962,7 @@ model NativeHealthReview {
   @@index([userId, state])
   @@index([receiptId])
   @@unique([receiptId, reason])
+  @@unique([userId, sourceOperationId])
 }
 
 

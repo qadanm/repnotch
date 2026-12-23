@@ -353,7 +353,7 @@ export async function POST(req: Request) {
           // 2) Retry of a manual walk that became an overlap review is exact.
           const reviewKey = `manual:${data.id}`;
           const priorReview = await tx.nativeHealthReview.findUnique({
-            where: { sourceOperationId: reviewKey },
+            where: { userId_sourceOperationId: { userId, sourceOperationId: reviewKey } },
           });
           if (priorReview) {
             const stored = priorReview.payload as { fingerprint?: string } | null;

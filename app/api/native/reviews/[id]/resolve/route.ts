@@ -130,8 +130,14 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         let linkedSessionId = review.linkedSessionId;
         let linkedBodyweightEntryId = review.linkedBodyweightEntryId;
         const sample = review.sampleId
-          ? await tx.nativeHealthSample.findUnique({ where: { id: review.sampleId } })
+          ? await tx.nativeHealthSample.findFirst({ where: { id: review.sampleId, userId } })
           : null;
+        if (review.sampleId && !sample) {
+          throw new ApiError(
+            409,
+            'The linked sample is unavailable. Reload reviews and try again.',
+          );
+        }
 
         if (body.action === 'dismiss') {
           nextState = 'dismissed';
@@ -142,7 +148,24 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           if (review.reason === 'overlap-review') {
             const existingSessionId =
               typeof payload.existingSessionId === 'string' ? payload.existingSessionId : null;
-            linkedSessionId = existingSessionId;
+            const existing = existingSessionId
+              ? await tx.session.findFirst({
+                  where: {
+                    id: existingSessionId,
+                    userId,
+                    finishedAt: { not: null },
+                    sets: { some: { exercise: { name: 'Walking', category: 'CARDIO' } } },
+                  },
+                  select: { id: true },
+                })
+              : null;
+            if (!existing) {
+              throw new ApiError(
+                409,
+                'The existing walk changed or was removed. Reload reviews and try again.',
+              );
+            }
+            linkedSessionId = existing.id;
             if (sample && existingSessionId) {
               await tx.nativeHealthSample.update({
                 where: { id: sample.id },
@@ -152,7 +175,19 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           } else if (review.reason === 'body-mass-day-has-entry') {
             const existingEntryId =
               typeof payload.existingEntryId === 'string' ? payload.existingEntryId : null;
-            linkedBodyweightEntryId = existingEntryId;
+            const existing = existingEntryId
+              ? await tx.bodyweightEntry.findFirst({
+                  where: { id: existingEntryId, userId },
+                  select: { id: true },
+                })
+              : null;
+            if (!existing) {
+              throw new ApiError(
+                409,
+                'The existing body-mass entry changed or was removed. Reload reviews and try again.',
+              );
+            }
+            linkedBodyweightEntryId = existing.id;
             if (sample && existingEntryId) {
               await tx.nativeHealthSample.update({
                 where: { id: sample.id },

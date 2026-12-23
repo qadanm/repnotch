@@ -906,4 +906,92 @@ describe('Phase 5 physical machine identity and integrity', () => {
     // No automatic deletion/merge of the manual walk and no duplicate session.
     expect(await db.session.findUnique({ where: { id: manualZoneSessionId } })).not.toBeNull();
   });
+  it('Phase 6: same manual review UUID is isolated by owner even for identical payloads', async () => {
+    const a = await account();
+    const b = await account();
+    const end = Date.now() - 120_000;
+    const start = end - 15 * 60_000;
+    for (const user of [a, b]) {
+      const grant = await pairV2(user);
+      const result = await postNativeEvent(grant.token, {
+        version: 2,
+        operationId: crypto.randomUUID(),
+        source: 'apple-health',
+        sourceId: grant.sourceId,
+        kind: 'walk',
+        eventAt: new Date(start).toISOString(),
+        sampleKey: sampleKeyFor(`phase6-scope-${user}`),
+        payload: { endAt: new Date(end).toISOString(), distanceM: 1200 },
+      });
+      expect(result.status).toBe(200);
+    }
+    const body = {
+      version: 2,
+      kind: 'walk',
+      id: crypto.randomUUID(),
+      generation: 1,
+      miles: 0.75,
+      minutes: 15,
+      at: end,
+      localDate: new Date(end).toISOString().slice(0, 10),
+      timeZone: 'UTC',
+      datePrecision: 'interval',
+    };
+    const first = await post(a, body);
+    const second = await post(b, body);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const aa = (await first.json()) as {
+      reviewId: string;
+      review: { payload: { existingSessionId: string } };
+    };
+    const bb = (await second.json()) as {
+      reviewId: string;
+      review: { payload: { existingSessionId: string } };
+    };
+    expect(bb.reviewId).not.toBe(aa.reviewId);
+    expect(bb.review.payload.existingSessionId).not.toBe(aa.review.payload.existingSessionId);
+    expect(
+      await db.nativeHealthReview.count({ where: { sourceOperationId: `manual:${body.id}` } }),
+    ).toBe(2);
+    await expect((await post(a, body)).json()).resolves.toMatchObject({ reviewId: aa.reviewId });
+    await expect((await post(b, body)).json()).resolves.toMatchObject({ reviewId: bb.reviewId });
+  });
+
+  it('Phase 6: known existing walk must still belong to the owner when resolving a review', async () => {
+    const a = await account();
+    const b = await account();
+    const foreign = await db.session.create({
+      data: { userId: b, startedAt: new Date(), finishedAt: new Date(), freestyle: true },
+    });
+    const review = await db.nativeHealthReview.create({
+      data: {
+        userId: a,
+        instanceId: 'synthetic-foreign-reference',
+        kind: 'walk',
+        reason: 'overlap-review',
+        payload: { existingSessionId: foreign.id },
+        state: 'open',
+        revision: 1,
+      },
+    });
+    mockUser.mockResolvedValue(a);
+    const response = await resolveReview(
+      jsonRequest(
+        `http://localhost/api/native/reviews/${review.id}/resolve`,
+        {
+          action: 'keep-existing',
+          expectedRevision: 1,
+          idempotencyKey: crypto.randomUUID(),
+        },
+        { 'x-account': a },
+      ),
+      { params: Promise.resolve({ id: review.id }) },
+    );
+    expect(response.status).toBe(409);
+    expect(await db.nativeHealthReview.findUnique({ where: { id: review.id } })).toMatchObject({
+      state: 'open',
+      linkedSessionId: null,
+    });
+  });
 });

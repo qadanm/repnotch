@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Footprints } from 'lucide-react';
@@ -54,6 +54,7 @@ export function LogWalkDialog({
   const [date, setDate] = useState(() => localDateInputValue(Date.now()));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const todayDate = localDateInputValue(Date.now());
 
@@ -69,7 +70,7 @@ export function LogWalkDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (saving.current) return;
     setError(null);
     const milesText = miles.trim();
     const minutesText = minutes.trim();
@@ -100,6 +101,7 @@ export function LogWalkDialog({
       setError(draftT('insecureContext'));
       return;
     }
+    saving.current = true;
     setBusy(true);
     try {
       const opId = newOperationId();
@@ -116,7 +118,7 @@ export function LogWalkDialog({
         id: opId,
         localDate: date,
         timeZone,
-        datePrecision: date === todayDate ? 'interval' : 'date-only',
+        datePrecision: 'date-only',
         generation: ownerGeneration,
       });
       await enqueueOperation(userId, opId, 'walk', body, now);
@@ -136,6 +138,7 @@ export function LogWalkDialog({
     } catch {
       setError(t('saveError'));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -170,7 +173,6 @@ export function LogWalkDialog({
               className="justify-self-start rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
               onClick={() => {
                 setMiles('1');
-                if (minutes.trim() === '') setMinutes('20');
               }}
               disabled={busy}
             >
