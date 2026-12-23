@@ -85,6 +85,7 @@ test.describe('Phase 7 history, timezone and responsive integrity', () => {
     await expect(page.getByRole('link', { name: 'View session' })).toBeVisible();
     await page.getByRole('link', { name: 'View session' }).click();
     await expect(page.getByRole('heading', { name: 'Machine workout', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.searchParams.get('tz') === 'America/Los_Angeles');
     // Viewer zone (America/Los_Angeles) time badge, not the UTC server clock.
     const machineHeader = (await page.locator('main').innerText()).slice(0, 700);
     expect(machineHeader).toMatch(/10:00/);
@@ -95,6 +96,7 @@ test.describe('Phase 7 history, timezone and responsive integrity', () => {
     // machine-specific title and sets/machine summary, never generic volume.
     await page.goto('/history');
     await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.searchParams.get('tz') === 'America/Los_Angeles');
     const day = page.getByRole('button', { name: /22.*2 workouts/i });
     if (await day.count()) await day.click();
     const list = page.locator('main');
