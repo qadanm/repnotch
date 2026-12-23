@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 // These Phase 5 identity/walk flows use deterministic route interception; real
 // service-worker cache/offline behavior is covered in phase5-privacy.spec.ts.
 // Blocking the worker avoids a first-load update reload racing a dialog.
-test.use({ serviceWorkers: 'block' });
+test.use({ serviceWorkers: 'block', extraHTTPHeaders: { 'x-forwarded-for': '10.111.8.8' } });
 
 function uniqueEmail(prefix = 'phase5-machines') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
@@ -17,6 +17,13 @@ async function signup(page: Page) {
   await page.getByLabel('Password').fill('supersecret');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/');
+  // Full-navigation signup renders Today before client hydration; wait for the
+  // shell mount effect so the first click reaches the React handler.
+  await expect
+    .poll(() =>
+      page.evaluate(() => Boolean(window.localStorage.getItem('gymcoach-signed-in-account'))),
+    )
+    .toBeTruthy();
   return email;
 }
 
@@ -69,6 +76,8 @@ async function finishEarly(page: Page) {
   await page.getByRole('button', { name: 'Save partial workout' }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 }
 
 test('physical identity: two gyms sharing one alias stay isolated; switching gym during a draft only affects the next workout', async ({
@@ -208,6 +217,11 @@ test('physical identity: unidentified gear is explicit, starts with blank load a
   // Explicit "use without identifying" keeps the load blank and never invents
   // an exact-machine suggestion or pin.
   await page.getByRole('button', { name: 'Use without identifying', exact: true }).click();
+  // The explicit-unknown mutation is async in IndexedDB; the action disappears
+  // once applied (and its blank entry reset completed) before we type load.
+  await expect(
+    page.getByRole('button', { name: 'Use without identifying', exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByText('Unidentified machine — blank load')).toBeVisible();
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
   await page.getByLabel('Load (lb)', { exact: true }).fill('42.5');

@@ -53,11 +53,13 @@ test('a lifter narrows the catalog by muscle and by gym equipment', async ({ pag
   const machineChest = page.getByText('Filter Machine Chest', { exact: true });
   const bellLegs = page.getByText('Filter Bell Legs', { exact: true });
 
-  // Without a saved gym the equipment filter points to the settings.
+  // Phase 5 creates the default "My gym" on first Today load so physical
+  // equipment identity always has a gym context; the equipment switch is
+  // therefore present immediately (the inventory starts empty).
   await page.goto('/exercises');
   await expect(barChest).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Only what my gym has' })).toHaveCount(0);
-  await expect(page.getByText(/Save a gym and its equipment/)).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Only what my gym has' })).toHaveCount(1);
+  await expect(page.getByText(/Save a gym and its equipment/)).toHaveCount(0);
 
   // A home gym with dumbbells only, saved the way the settings screen does:
   // free weights, no equipment item.

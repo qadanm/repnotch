@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Dedicated client IP keeps this file's signups out of the shared per-IP
+// registration rate-limit bucket in the full upstream E2E run.
+test.use({ extraHTTPHeaders: { 'x-forwarded-for': '10.111.7.7' } });
+
 function uniqueEmail(prefix = 'phase5-privacy') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
 }
@@ -12,6 +16,11 @@ async function signup(page: Page, name = 'Synthetic Privacy Account') {
   await page.getByLabel('Password').fill('supersecret');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/');
+  await expect
+    .poll(() =>
+      page.evaluate(() => Boolean(window.localStorage.getItem('gymcoach-signed-in-account'))),
+    )
+    .toBeTruthy();
   return { email, name };
 }
 
@@ -58,6 +67,19 @@ async function listCacheEntries(page: Page) {
   });
 }
 
+async function browserLocalWalkClock(page: Page) {
+  return page.evaluate(() => {
+    const now = Date.now();
+    const date = new Date(now);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return {
+      at: now,
+      localDate: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+  });
+}
+
 test('privacy: no authenticated HTML/API in CacheStorage; obsolete page caches are purged; offline navigation is a generic shell', async ({
   page,
   context,
@@ -71,7 +93,7 @@ test('privacy: no authenticated HTML/API in CacheStorage; obsolete page caches a
   );
   // Generate private account activity whose text must never appear in caches
   // or in the generic offline shell.
-  const now = Date.now();
+  const localClock = await browserLocalWalkClock(page);
   const walkRes = await page.request.post('/api/machines', {
     data: {
       version: 2,
@@ -80,9 +102,9 @@ test('privacy: no authenticated HTML/API in CacheStorage; obsolete page caches a
       generation: 1,
       miles: 0.5,
       minutes: 10,
-      at: now - 1000,
-      localDate: new Date(now - 1000).toISOString().slice(0, 10),
-      timeZone: 'UTC',
+      at: localClock.at,
+      localDate: localClock.localDate,
+      timeZone: localClock.timeZone,
       datePrecision: 'interval',
     },
     headers: { 'x-account': accountId },
@@ -216,7 +238,7 @@ test('privacy: offline logout fails closed in every tab and the next online requ
   await waitForServiceWorker(page);
   const account = await page.evaluate(() => localStorage.getItem('gymcoach-signed-in-account'));
   expect(account).toBeTruthy();
-  const now = Date.now();
+  const localClock = await browserLocalWalkClock(page);
   const walkRes = await page.request.post('/api/machines', {
     data: {
       version: 2,
@@ -225,9 +247,9 @@ test('privacy: offline logout fails closed in every tab and the next online requ
       generation: 1,
       miles: 0.5,
       minutes: 10,
-      at: now - 1000,
-      localDate: new Date(now - 1000).toISOString().slice(0, 10),
-      timeZone: 'UTC',
+      at: localClock.at,
+      localDate: localClock.localDate,
+      timeZone: localClock.timeZone,
       datePrecision: 'interval',
     },
     headers: { 'x-account': account! },

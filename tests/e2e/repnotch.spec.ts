@@ -81,14 +81,43 @@ async function signup(page: Page) {
 }
 
 async function startWorkout(page: Page) {
-  if ((await page.locator('#station-heading').count()) === 0) {
-    const trainStart = page.getByRole('button', {
-      name: /Start full body|Start another full body|Open full body plan/,
-    });
-    if ((await trainStart.count()) === 0) await page.goto('/machines');
-    await trainStart.first().click();
+  const heading = page.locator('#station-heading');
+  const trainStart = page.getByRole('button', {
+    name: /Start full body|Start another full body|Open full body plan/,
+  });
+  const surface = async () => {
+    await expect
+      .poll(
+        async () => {
+          if ((await heading.count()) > 0) return 'draft';
+          if ((await trainStart.count()) > 0) return 'start';
+          return null;
+        },
+        { timeout: 5_000 },
+      )
+      .not.toBeNull();
+  };
+  if ((await heading.count()) === 0) {
+    // A click on Today's Start navigates to /machines and renders the resumed
+    // draft; give that client transition a moment before deciding it is idle.
+    await expect
+      .poll(
+        async () => {
+          if ((await heading.count()) > 0) return 'draft';
+          if ((await trainStart.count()) > 0) return 'start';
+          return null;
+        },
+        { timeout: 1_500 },
+      )
+      .not.toBeNull()
+      .catch(() => {});
+    if ((await heading.count()) === 0) {
+      if ((await trainStart.count()) === 0) await page.goto('/machines');
+      await surface();
+      if ((await heading.count()) === 0) await trainStart.first().click();
+    }
   }
-  await expect(page.locator('#station-heading')).toHaveText('Leg press');
+  await expect(heading).toHaveText('Leg press');
 }
 
 async function openDetails(page: Page) {
@@ -185,6 +214,10 @@ async function finishEarly(page: Page) {
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Save partial workout' }).click();
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  // Let the finish navigation/router refresh settle before callers navigate or reload.
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 }
 
 async function logWalkFromToday(
@@ -461,10 +494,13 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
   await expect(page).toHaveURL('/');
 
   // The detailed weekly machine-loads table lives on the Train screen; Today
-  // keeps the compact week summary and the single walk entry.
-  await page.goto('/machines');
+  // keeps the compact week summary and the single walk entry. Retry the full
+  // navigation in case a delayed client transition is still settling (WebKit).
   const table = page.getByRole('table', { name: 'This week by machine' });
-  await expect(table).toBeVisible();
+  await expect(async () => {
+    await page.goto('/machines');
+    await expect(table).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 20_000 });
   const legRow = table.getByRole('row', { name: /Leg press/ });
   await expect(legRow).toContainText('40 lb × 10');
   await page.goto('/');
@@ -507,7 +543,7 @@ test('walking: editable event dates, partial accumulation and weekly machine loa
     date: localDateKey(yesterday),
   });
   await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible({ timeout: 15_000 });
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
   await page.reload();
   await expect(page.getByTestId('today-week-summary')).toContainText(
     `0 of 3 workouts · ${pastWalkInThisWeek ? '2.00' : '1.00'} mi walked`,
@@ -575,9 +611,11 @@ test.describe('ambiguous finish without a service worker', () => {
     await page.getByRole('button', { name: 'Save partial workout' }).click();
     const status = page.getByTestId('sync-status');
     await expect(status).toBeVisible({ timeout: 15_000 });
+    // The local pending indicator renders as soon as enqueue commits; wait for
+    // the single real POST attempt to reach the intercepted route.
+    await expect.poll(() => commits, { timeout: 15_000 }).toBe(1);
     await expect(status).toContainText(/waiting to sync/);
     await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
-    expect(commits).toBe(1);
     // Finishing navigates to Today; wait for that navigation before using
     // Today's status sheet so the click cannot land on the outgoing tracker.
     await expect(page).toHaveURL('/');
@@ -688,7 +726,7 @@ test('preferences: Apply seeds a new draft snapshot; an active draft keeps its o
   await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
     timeout: 15_000,
   });
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
   await page.waitForTimeout(200);
 
   await page.goto('/');
@@ -833,9 +871,14 @@ test('progress: exact-machine chart and table across local dates, edit/delete re
   await expect(page).toHaveURL('/');
   await logWalkFromToday(page, { miles: '1', minutes: '20', date: '2026-12-17' });
   await expect(page.getByText('1.00 / 1 mi today').first()).toBeVisible({ timeout: 15_000 });
-
-  await page.goto('/progress');
-  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
+  // Let the walk's router.refresh settle before a full document navigation.
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
+  await expect(async () => {
+    await page.goto('/progress');
+    await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Progress by machine' })).toBeVisible();
   const selector = page.getByRole('combobox', { name: 'Machine', exact: true });
   await expect(selector.locator('option')).toHaveText([
@@ -1112,6 +1155,8 @@ test('account switch in another tab hides the previous account workout until sig
 
   const otherTab = await context.newPage();
   await otherTab.goto('/more');
+  // Let the second document hydrate before clicking its client logout control.
+  await otherTab.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
   await otherTab.locator('main').getByRole('button', { name: 'Log out' }).click();
   await expect(otherTab).toHaveURL(/\/login$/);
   await otherTab.close();

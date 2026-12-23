@@ -86,6 +86,13 @@ async function signup(page: Page, name = 'Machine E2E', email = uniqueEmail()) {
   await page.getByLabel('Password').fill('supersecret');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/');
+  // Full-navigation signup renders Today before client hydration; wait for the
+  // shell mount effect so the first click reaches the React handler.
+  await expect
+    .poll(() =>
+      page.evaluate(() => Boolean(window.localStorage.getItem('gymcoach-signed-in-account'))),
+    )
+    .toBeTruthy();
   return email;
 }
 
@@ -215,6 +222,9 @@ async function logout(page: Page) {
   await page.goto('/more');
   await page.locator('main').getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
+  // Full-navigation logout reloads the login document; wait for scripts/
+  // hydration so the next sign-in uses the React handler, not a native POST.
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 }
 
 async function gotoHistory(page: Page, expectedSessions: number) {
@@ -729,7 +739,7 @@ test('stale draft: review, finish and save a draft older than a day with its ori
   await expect(page.getByText('Workout saved to history.')).toBeVisible({ timeout: 15_000 });
   // Let the tracker's post-save router.refresh settle before a hard navigation
   // (WebKit otherwise intermittently reports the refresh as a navigation race).
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 
   const day = new Date(oldAt);
   const monthKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
@@ -769,6 +779,9 @@ test.describe('outbox action-required state without a service worker', () => {
     await expect(status).toHaveAttribute('data-sync-kind', 'action-required');
     await expect(status).toContainText('1 item needs attention');
     await expect(page.getByText('Workout saved to history.')).toHaveCount(0);
+    // Wait for finish navigation to land on Today before opening its sheet.
+    await expect(page).toHaveURL('/');
+    await page.getByRole('heading', { name: 'Today', level: 1 }).waitFor();
     await page.getByRole('button', { name: 'Open sync details' }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
