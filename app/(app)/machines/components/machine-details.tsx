@@ -80,6 +80,7 @@ interface Props {
   // station and variant only. Selecting one switches to that exact physical
   // unit (same machine number → same GymEquipment ID in this gym).
   setupList?: readonly MachineSetupRecord[];
+  unidentified?: boolean;
   onSelectEquipment?: (
     setup: MachineSetupRecord,
   ) => Promise<'ok' | 'invalid' | 'conflict' | 'error'> | void;
@@ -103,6 +104,7 @@ function MachineDetailsForm({
   disabled = false,
   setupForNumber,
   setupList = [],
+  unidentified = false,
   onSelectEquipment,
   onUseUnknown,
   onSelectVariant,
@@ -178,7 +180,7 @@ function MachineDetailsForm({
   }
 
   const choices = equipmentChoices(setupList, { station, variant });
-  const currentEquipmentId = setup?.equipmentId ?? null;
+  const currentEquipmentId = unidentified ? null : (setup?.equipmentId ?? null);
 
   function choiceDetail(choice: EquipmentChoice): string {
     return choice.detailParts
@@ -355,7 +357,7 @@ function MachineDetailsForm({
                       <span className="break-words font-semibold leading-tight">
                         {choice.label}
                       </span>
-                      <span className="break-words text-xs text-muted-foreground">
+                      <span className="break-words text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
                         {detail || t('choiceNoDetails')}
                       </span>
                     </span>
@@ -379,7 +381,7 @@ function MachineDetailsForm({
             type="button"
             onClick={onUseUnknown}
             disabled={disabled || switching}
-            className="justify-self-start whitespace-normal text-left text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+            className="min-h-11 justify-self-start whitespace-normal text-left text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
           >
             {t('useWithoutIdentifying')}
           </button>
@@ -539,9 +541,7 @@ function MachineDetailsForm({
               id="detail-pin-stack"
               className="rn-art-tile size-20 shrink-0 object-contain"
             />
-            <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
-              {artT('note')}
-            </p>
+            <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">{artT('note')}</p>
           </div>
         )}
         {mode === 'pins' && (
@@ -737,7 +737,7 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
           <EquipmentArt
             id={`${props.station}-${props.variant}`}
             fallback={`/repnotch/machines/${props.station}-${props.variant}.svg`}
-            className="h-40 w-full rounded-xl border border-border bg-[#f6f3ee] object-contain"
+            className="h-24 w-full rounded-xl border border-border bg-[#f6f3ee] object-contain sm:h-40"
           />
           <p className="text-xs text-muted-foreground">{artT('note')}</p>
         </div>

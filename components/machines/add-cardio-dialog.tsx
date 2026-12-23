@@ -426,19 +426,16 @@ export function AddCardioDialog({
             </div>
           ) : (
             <form className="grid gap-4" onSubmit={(e) => void submit(e)} noValidate>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 {activity && (
                   <EquipmentArt
                     id={`cardio-${activity}`}
                     className="rn-art-tile size-20 shrink-0 object-contain p-1"
                   />
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-muted-foreground">{t('formIntro')}</p>
-                </div>
                 <button
                   type="button"
-                  className="rn-button min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold"
+                  className="rn-button min-h-11 min-w-0 max-w-full whitespace-normal rounded-xl px-3 text-sm font-semibold [overflow-wrap:anywhere]"
                   onClick={() => {
                     setStep('choose');
                     setError(null);

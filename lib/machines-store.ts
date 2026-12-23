@@ -380,14 +380,15 @@ export async function claimOutboxOp(
       return null;
     }
     if (row.status === 'syncing') {
-      if (row.claimedBy === tabId) return null;
       // Claim ids are `${tabId}~${pageInstance}`. A new page instance in the
       // same browser tab means the previous page was reloaded or navigated
       // away, which aborted its in-flight request: take the row over at once.
       // A live claim in another tab keeps its lease until CLAIM_TTL_MS.
       const ownerTab = (row.claimedBy ?? '').split('~')[0];
       const myTab = tabId.split('~')[0];
-      const sameTabReloaded = ownerTab !== '' && ownerTab === myTab;
+      // Today and the cardio dialog use a persistent tab id without a page
+      // suffix. A suspended or killed page can strand even its own claim.
+      const sameTabReloaded = row.claimedBy !== tabId && ownerTab !== '' && ownerTab === myTab;
       if (!sameTabReloaded && now - (row.claimedAt ?? 0) < CLAIM_TTL_MS) return null;
       const taken = { ...row, claimedBy: tabId, claimedAt: now };
       await db.machineOutbox.put(taken);
@@ -419,6 +420,7 @@ export async function settleOutboxOp(
   userId: string,
   opId: string,
   tabId: string,
+  claimedAt: number,
   settlement: OutboxSettlement,
   now: number,
 ): Promise<boolean> {
@@ -426,10 +428,16 @@ export async function settleOutboxOp(
   return db.transaction('rw', db.machineOutbox, async () => {
     const key = outboxKey(userId, opId);
     const row = await db.machineOutbox.get(key);
-    if (!row) return false;
-    // A newer claim took over after this tab's claim expired; never overwrite.
-    if (row.status === 'syncing' && row.claimedBy !== tabId) return false;
-    if (row.status === 'saved' || row.status === 'resolved') return true;
+    // Only this exact in-flight claim may settle. A reconciliation, explicit
+    // retry, or takeover by the same tab may already have superseded it.
+    if (
+      !row ||
+      row.userId !== userId ||
+      row.status !== 'syncing' ||
+      row.claimedBy !== tabId ||
+      row.claimedAt !== claimedAt
+    )
+      return false;
     const terminal = settlement.status === 'saved' || settlement.status === 'resolved';
     const next: MachineOutboxRecord = {
       ...row,

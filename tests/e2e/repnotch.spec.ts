@@ -121,9 +121,10 @@ async function startWorkout(page: Page) {
 }
 
 async function openDetails(page: Page) {
-  const choose = page.getByRole('button', { name: 'Choose machine', exact: true });
-  if ((await choose.count()) > 0) await choose.first().click();
-  else await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^(Choose machine|Details)$/ })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -1746,4 +1747,41 @@ test('correction: edit an unsubmitted set offline without changing current input
   await expect(reloadedSheet.getByText('45 lb × 11')).toBeVisible();
   await expect(reloadedSheet.getByText('55 lb × 8')).toBeVisible();
   await expect(reloadedSheet.getByRole('button', { name: /^Edit / })).toHaveCount(2);
+});
+
+test('an exact stack is selectable and leaves no settings on an unidentified unit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: LIFT_DAY });
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await saveSetup(page, { machineNumber: '1', seat: '4', pins: '50, 55, 60, 75, 90' });
+  const pins = page.getByRole('combobox', { name: 'Available pin weights (lb)' });
+  const load = page.getByLabel('Load (lb)', { exact: true });
+  await expect(pins).toBeVisible();
+  await expect(load).toHaveValue('');
+  await pins.selectOption({ label: '90 lb' });
+  await expect(load).toHaveValue('90');
+  await expect(page.getByRole('button', { name: 'Increase weight' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Decrease weight' }).click();
+  await expect(load).toHaveValue('75');
+  await page.getByRole('button', { name: 'Use without identifying', exact: true }).click();
+  await expect(pins).toHaveCount(0);
+  await expect(load).toHaveValue('');
+  await expect(page.getByText(/Seat 4/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Increase weight' })).toBeDisabled();
+  await page.reload();
+  await expect(load).toHaveValue('');
+  await expect(pins).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose machine' }).click();
+  const choice = page.getByRole('dialog').getByRole('button', { name: /Seat 4/ });
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await choice.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(pins).toBeVisible();
+  await expect(load).toHaveValue('');
+  await pins.selectOption({ label: '55 lb' });
+  await page.getByRole('button', { name: 'Log set 1 of 2' }).click();
+  await expect(page.getByTestId('rest-panel').getByText(/Rest is optional/)).toHaveCount(1);
 });

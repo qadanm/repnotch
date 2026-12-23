@@ -31,6 +31,8 @@ afterEach(() => {
   }
   if (originalVisibilityState) {
     Object.defineProperty(document, 'visibilityState', originalVisibilityState);
+  } else {
+    Reflect.deleteProperty(document, 'visibilityState');
   }
   vi.restoreAllMocks();
 });
@@ -106,6 +108,7 @@ describe('PwaUpdateManager', () => {
       addedOnDocument.get('visibilitychange'),
     );
     expect(removedFromWindow.get('online')).toBe(addedOnWindow.get('online'));
+    expect(removedFromWindow.get('pageshow')).toBe(addedOnWindow.get('pageshow'));
   });
 
   it('ignores the initial controller install but reloads for a replacement controller', () => {
@@ -177,6 +180,57 @@ describe('PwaUpdateManager', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('protects Machine Day after lock, reconnection and a persisted page restore', () => {
+    currentPathname = '/machines';
+    setVisibilityState('hidden');
+    const { listeners } = installServiceWorkerMock();
+    const reload = vi.fn();
+    const view = render(<PwaUpdateManager reloadPage={reload} />);
+    fireControllerChange(listeners);
+    setVisibilityState('visible');
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    act(() => window.dispatchEvent(new Event('online')));
+    act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    expect(reload).not.toHaveBeenCalled();
+    currentPathname = '/history';
+    view.rerender(<PwaUpdateManager reloadPage={reload} />);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('never turns a usable offline tab into a cold offline page on update', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { listeners } = installServiceWorkerMock();
+    const reload = vi.fn();
+    render(<PwaUpdateManager reloadPage={reload} />);
+    fireControllerChange(listeners);
+    expect(reload).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(RELOAD_GUARD_STORAGE_KEY)).toBeNull();
+    online.mockReturnValue(true);
+    act(() => window.dispatchEvent(new Event('online')));
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('protects an open cardio dialog until a later safe resume', () => {
+    const { listeners } = installServiceWorkerMock();
+    const reload = vi.fn();
+    const view = render(
+      <>
+        <PwaUpdateManager reloadPage={reload} />
+        <div role="dialog" data-state="open" />
+      </>,
+    );
+    fireControllerChange(listeners);
+    expect(reload).not.toHaveBeenCalled();
+    view.rerender(
+      <>
+        <PwaUpdateManager reloadPage={reload} />
+      </>,
+    );
+    act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('does not reload again inside the guard window after a previous update reload', () => {
     const { listeners } = installServiceWorkerMock({} as ServiceWorker);
     const reload = vi.fn();
@@ -232,6 +286,9 @@ describe('isLiveSessionRoute', () => {
     expect(isLiveSessionRoute('/session/abc')).toBe(true);
     expect(isLiveSessionRoute('/session/new')).toBe(true);
     expect(isLiveSessionRoute('/sessions')).toBe(false);
+    expect(isLiveSessionRoute('/machines')).toBe(true);
+    expect(isLiveSessionRoute('/machines/')).toBe(true);
+    expect(isLiveSessionRoute('/machines-examples')).toBe(false);
     expect(isLiveSessionRoute('/history')).toBe(false);
     expect(isLiveSessionRoute(null)).toBe(false);
   });

@@ -157,7 +157,6 @@ export function RestTimer({
           {t('returnToSet', { number: nextSetNumber })}
         </button>
       )}
-      {remaining > 0 && <p className="text-sm text-muted-foreground">{t('restNote')}</p>}
     </section>
   );
 }

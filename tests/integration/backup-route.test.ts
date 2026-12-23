@@ -1065,6 +1065,59 @@ describe('POST /api/backup - malformed and oversized input (issue #168)', () => 
     }
   });
 
+  it('rejects unresolved v22 set links before replacing training records', async () => {
+    const user = await seedFullUser('bad-set-links@test.dev');
+    actAs(user.id);
+    const original = await (await getBackup()).json();
+    const rows = () =>
+      db.set.findMany({
+        where: { session: { userId: user.id } },
+        orderBy: { id: 'asc' },
+        select: { id: true, exerciseId: true, gymEquipmentId: true },
+      });
+    const before = await rows();
+    expect(before.some((row) => row.gymEquipmentId)).toBe(true);
+    for (const changed of [
+      { exerciseName: null },
+      { exerciseName: 'Missing exercise' },
+      { gymEquipmentName: 'Missing equipment' },
+      { gymEquipmentName: 'Different gym only' },
+    ]) {
+      const payload = structuredClone(original);
+      const otherGym = structuredClone(payload.gyms[0]);
+      otherGym.name = 'Elsewhere';
+      otherGym.equipment[0].name = 'Different gym only';
+      payload.gyms.push(otherGym);
+      const set = payload.sessions[0].sets.find(
+        (row: { gymEquipmentName: string | null }) => row.gymEquipmentName,
+      );
+      Object.assign(set, changed);
+      const res = await postBackup(jsonReq({ payload, confirmReplace: true }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/set.*(exercise|equipment)/i);
+      expect(await rows()).toEqual(before);
+    }
+  });
+
+  it('keeps v22 snapshot-only sets and the legacy import path', async () => {
+    const user = await seedFullUser('old-set-links@test.dev');
+    actAs(user.id);
+    const payload = await (await getBackup()).json();
+    const set = payload.sessions[0].sets.find(
+      (row: { gymEquipmentName: string | null }) => row.gymEquipmentName,
+    );
+    set.gymEquipmentName = null;
+    const restore = () => postBackup(jsonReq({ payload, confirmReplace: true }));
+    expect((await restore()).status).toBe(200);
+    const historical = await db.set.findFirstOrThrow({
+      where: { session: { userId: user.id }, equipmentNameSnapshot: 'Competition bench station' },
+    });
+    expect(historical.gymEquipmentId).toBeNull();
+    payload.version = 21;
+    set.exerciseName = null;
+    expect((await restore()).status).toBe(200);
+  });
+
   it('still imports a version 10 backup without the session heart rate (issue #562)', async () => {
     const user = await seedFullUser('hr-v10@test.dev');
     actAs(user.id);

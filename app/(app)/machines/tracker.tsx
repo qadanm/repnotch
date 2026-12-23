@@ -1273,10 +1273,20 @@ export default function Tracker({
     const draft = record.draft;
     const { station, variant } = currentMachine(draft);
     if (stationSetsOf(draft, station).length > 0) return 'conflict';
-    const nextEntry = prefillEntry(draft, station, variant, {
-      setup: machineSetupFor(effectiveSetups, station, variant, machineNumber),
-      previous: previousFor(snap.previous, station, variant, machineNumber),
-    });
+    // Explicit selection leaves unknown mode even if this is the last-used number.
+    const target = machineSetupFor(effectiveSetups, station, variant, machineNumber);
+    const nextEntry = prefillEntry(
+      machineReducer(draft, { type: 'SET_MACHINE', station, machineNumber, entry: draft.entry }),
+      station,
+      variant,
+      {
+        setup: target,
+        previous:
+          target?.equipmentId && snapshotMatchesDraft
+            ? previousFor(snap.previous, station, variant, machineNumber)
+            : null,
+      },
+    );
     try {
       const nextRecord = await mutateDraft(
         userId,
@@ -1657,8 +1667,9 @@ export default function Tracker({
     activeDraft && restStation ? chosenVariant(activeDraft, restStation) : 'standard';
   const restMachineNumber =
     activeDraft && restStation ? chosenMachineNumber(activeDraft, restStation, restVariant) : '';
+  const restUnknown = Boolean(restStation && activeDraft?.unknownStations?.[restStation]);
   const restSetup =
-    activeDraft && restStation
+    activeDraft && restStation && !restUnknown
       ? machineSetupFor(effectiveSetups, restStation, restVariant, restMachineNumber)
       : null;
   const restSetupText = restSetup
@@ -1992,7 +2003,7 @@ export default function Tracker({
                   nextName={restName}
                   nextSetNumber={restSetNumber}
                   nextSetupText={restSetupText}
-                  nextStation={restStation ?? undefined}
+                  nextStation={restUnknown ? undefined : (restStation ?? undefined)}
                   nextVariant={restVariant}
                   onExtend={() => void extendRest()}
                   onReturn={() => void skipRest()}
@@ -2003,12 +2014,12 @@ export default function Tracker({
             ) : !stale ? (
               <>
                 <StationCard
-                  key={`${currentStation}:${currentVariant}:${currentMachineNumber}`}
+                  key={`${currentStation}:${currentVariant}:${currentMachineNumber}:${currentIdentityUnknown}`}
                   draft={activeDraft}
                   station={currentStation}
                   variant={currentVariant}
-                  machineNumber={currentMachineNumber}
-                  setup={currentSetup}
+                  machineNumber={currentIdentityUnknown ? '' : currentMachineNumber}
+                  setup={currentIdentityUnknown ? null : currentSetup}
                   previous={
                     currentIdentityUnknown || !currentSetup?.equipmentId ? null : currentPrevious
                   }
@@ -2272,8 +2283,10 @@ export default function Tracker({
               )
             }
             setupList={effectiveSetups}
+            unidentified={currentIdentityUnknown}
             onSelectEquipment={async (target) => {
-              if (target.machineNumber === currentMachineNumber) return 'ok';
+              if (!currentIdentityUnknown && target.machineNumber === currentMachineNumber)
+                return 'ok';
               const result = await switchMachine(target.machineNumber);
               if (result === 'ok') setDetailsOpen(false);
               return result;

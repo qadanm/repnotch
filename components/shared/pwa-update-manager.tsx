@@ -20,6 +20,8 @@ interface Props {
 // arriving on these routes wait for the next navigation away or the next
 // return to the tab.
 const LIVE_SESSION_ROUTE_PREFIX = '/session/';
+const OPEN_DIALOG_SELECTOR =
+  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], dialog[open]';
 
 // Guard against a reload cycle across page loads (mixed-version serving during
 // a rolling deploy can make each reload install the other service worker). One
@@ -29,7 +31,12 @@ export const RELOAD_GUARD_STORAGE_KEY = 'gymcoach.pwa.update-reload';
 export const RELOAD_GUARD_WINDOW_MS = 30_000;
 
 export function isLiveSessionRoute(pathname: string | null): boolean {
-  return pathname !== null && pathname.startsWith(LIVE_SESSION_ROUTE_PREFIX);
+  return (
+    pathname !== null &&
+    (pathname.startsWith(LIVE_SESSION_ROUTE_PREFIX) ||
+      pathname === '/machines' ||
+      pathname.startsWith('/machines/'))
+  );
 }
 
 export function reloadedRecently(now = Date.now()): boolean {
@@ -87,7 +94,14 @@ export function PwaUpdateManager({ reloadPage = reloadCurrentPage }: Props = {})
 
     function reloadForUpdate() {
       if (reloading) return;
-      if (document.visibilityState === 'hidden' || isLiveSessionRoute(pathnameRef.current)) {
+      // A cold navigation offline can only serve the generic fallback. Keep
+      // the open tab and any half-entered set or optional cardio form intact.
+      if (
+        document.visibilityState !== 'visible' ||
+        navigator.onLine === false ||
+        isLiveSessionRoute(pathnameRef.current) ||
+        document.querySelector(OPEN_DIALOG_SELECTOR)
+      ) {
         reloadPendingRef.current = true;
         return;
       }
@@ -118,7 +132,7 @@ export function PwaUpdateManager({ reloadPage = reloadCurrentPage }: Props = {})
         const registration = await navigator.serviceWorker.getRegistration();
         await registration?.update();
       } catch {
-        // Updates are best-effort; offline mode continues through Workbox caches.
+        // Best effort. The current page stays usable without a network.
       }
     }
 
@@ -131,13 +145,15 @@ export function PwaUpdateManager({ reloadPage = reloadCurrentPage }: Props = {})
       void checkForUpdate();
     }
 
-    function handleOnline() {
-      void checkForUpdate();
+    function handlePageShow(event: PageTransitionEvent) {
+      // Restoring a page from the back/forward cache need not reload JS.
+      if (event.persisted) handleVisibilityChange();
     }
 
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('online', handleOnline);
+    window.addEventListener('online', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
     void navigator.serviceWorker.ready
       .then((registration) => registration.update())
       .catch(() => {});
@@ -145,7 +161,8 @@ export function PwaUpdateManager({ reloadPage = reloadCurrentPage }: Props = {})
     return () => {
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('online', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, [reloadPage]);
 
