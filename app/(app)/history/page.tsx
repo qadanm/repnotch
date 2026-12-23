@@ -19,6 +19,7 @@ import { getTrainingDisplayName } from '@/i18n/training-names';
 import { programDisplayName } from '@/lib/generated-sessions';
 import { parseExerciseMachineKey } from '@/lib/machines';
 import {
+  dateKeyInTimeZone,
   formatMonthKey,
   getMonthDateKeyBounds,
   getMonthQueryRange,
@@ -388,6 +389,7 @@ export default async function HistoryPage(props: { searchParams: Promise<SearchP
           <HistoryCalendar
             monthKey={monthKey}
             initialDay={searchParams.day}
+            serverTodayKey={dateKeyInTimeZone(new Date(), timeZone)}
             sessions={calendarSessions}
             selectedProgramId={searchParams.programId}
             timeZone={timeZone}

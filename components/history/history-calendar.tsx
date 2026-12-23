@@ -48,6 +48,9 @@ export interface HistoryCalendarSession {
 interface Props {
   monthKey: string;
   initialDay?: string;
+  // Server-rendered date key for the viewer zone so hydration is stable even
+  // when a device clock is skewed across midnight; updated after mount.
+  serverTodayKey?: string;
   sessions: HistoryCalendarSession[];
   selectedProgramId?: string;
   timeZone: string;
@@ -56,6 +59,7 @@ interface Props {
 export function HistoryCalendar({
   monthKey,
   initialDay,
+  serverTodayKey,
   sessions,
   selectedProgramId,
   timeZone,
@@ -73,7 +77,13 @@ export function HistoryCalendar({
   const month = useMemo(() => parseMonthKey(monthKey), [monthKey]);
   const weekStartsOn = weekStartsOnForLocale(locale);
   const cells = useMemo(() => buildMonthGrid(month, weekStartsOn), [month, weekStartsOn]);
-  const todayKey = dateKeyInTimeZone(new Date(), timeZone);
+  const [todayKey, setTodayKey] = useState(
+    () => serverTodayKey ?? dateKeyInTimeZone(new Date(), timeZone),
+  );
+  useEffect(() => {
+    const actual = dateKeyInTimeZone(new Date(), timeZone);
+    setTodayKey((current) => (current === actual ? current : actual));
+  }, [timeZone]);
 
   const sessionsByDate = useMemo(() => {
     const grouped = new Map<string, HistoryCalendarSession[]>();
