@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Repnotch | Know your machine. Keep your progress.</title>
-<meta name="description" content="Repnotch is a free, open-source, self-hosted, machine-first training log. Remember each physical machine, record actual typed loads, add optional cardio, recover offline work and own your data.">
+<title>Repnotch | Track your machine workouts.</title>
+<meta name="description" content="A free, open-source workout tracker for people who train on gym machines. Follow a routine, log weights and reps, time your rests and see your progress.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Repnotch">
+<meta property="og:title" content="Repnotch | Track your machine workouts.">
+<meta property="og:description" content="A free, open-source workout tracker for people who train on gym machines. Follow a routine, log weights and reps, time your rests and see your progress.">
+<meta property="og:url" content="https://qadanm.github.io/repnotch/about/">
+<meta property="og:image" content="https://qadanm.github.io/repnotch/assets/brand/open-graph.png">
+<meta property="og:image:alt" content="Repnotch · Track your machine workouts.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Repnotch | Track your machine workouts.">
+<meta name="twitter:description" content="A free, open-source workout tracker for people who train on gym machines. Follow a routine, log weights and reps, time your rests and see your progress.">
+<meta name="twitter:image" content="https://qadanm.github.io/repnotch/assets/brand/open-graph.png">
 <meta name="theme-color" content="#f4f3ed">
 <link rel="canonical" href="https://qadanm.github.io/repnotch/about/">
 <style>
@@ -16,7 +27,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-sys
 a{color:inherit}
 a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 h1,h2,h3{font-family:Space,system-ui,sans-serif;line-height:1.04;letter-spacing:-.04em;margin:0}
-h1{font-size:clamp(40px,5.6vw,68px);line-height:1;letter-spacing:-.05em;max-width:15ch}
+h1{font-size:clamp(40px,5.6vw,68px);line-height:1;letter-spacing:-.05em;max-width:15ch;text-wrap:balance}
 h2{font-size:clamp(30px,4.1vw,46px)}
 h3{font-size:20px;letter-spacing:-.025em;line-height:1.15}
 p{margin:0}
@@ -40,11 +51,9 @@ nav.site a.nav-cta{border:1px solid var(--ink);border-radius:12px;padding:8px 14
 .btn.secondary{background:var(--surface);color:var(--ink);border-color:var(--rule)}
 .btn.secondary:hover{background:var(--lightgreen);opacity:1}
 .hero-meta{font-size:13px;color:var(--quiet);margin-top:16px;line-height:1.55}
-.hero-meta code{font-size:12px;background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:1px 5px}
 .hero-shot{display:grid;justify-items:center;gap:10px;min-width:0}
 .phone{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:26px;padding:10px;width:min(100%,336px)}
 .phone img{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--rule)}
-.shot-note{font-size:12.5px;color:var(--quiet);text-align:center;max-width:38ch;line-height:1.45}
 section{padding:52px 0;border-top:1px solid var(--rule)}
 .lead{font-size:17px;line-height:1.55;color:var(--quiet);max-width:64ch;margin-top:14px}
 .feature-layout{display:grid;grid-template-columns:1.08fr .92fr;gap:42px;align-items:start;margin-top:8px}
@@ -54,15 +63,10 @@ section{padding:52px 0;border-top:1px solid var(--rule)}
 .features p{font-size:15.5px;color:var(--quiet);margin-top:6px;max-width:58ch}
 .editorial{margin:4px 0 0}
 .editorial img{width:100%;height:auto;display:block;border-radius:20px;border:1px solid var(--rule);background:var(--tile)}
-.editorial figcaption{font-size:13px;color:var(--quiet);margin-top:9px}
-.library{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
-.library figure{margin:0;display:grid;gap:8px}
-.library img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tile);border:1px solid var(--rule);border-radius:16px;display:block}
+.library{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;margin-top:28px}
+.library figure{margin:0;display:grid;align-content:start;gap:8px}
+.library img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:var(--tile);border:1px solid var(--rule);border-radius:16px;display:block}
 .library figcaption{font-size:13px;color:var(--quiet)}
-.shots-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 28px}
-.build-line{font-size:13px;color:var(--quiet);max-width:46ch;line-height:1.5}
-.build-line code{font-size:12px;background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:1px 5px}
-.build-line a{text-underline-offset:3px}
 .gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px;margin-top:28px;align-items:start}
 .gallery-grid figure{margin:0;min-width:0}
 .shot-link{display:block;border:1px solid var(--rule);border-radius:20px;background:var(--surface);overflow:hidden}
@@ -70,17 +74,10 @@ section{padding:52px 0;border-top:1px solid var(--rule)}
 .shot-link img{display:block;width:100%;height:auto}
 .gallery-grid figcaption{font-size:13px;line-height:1.45;color:var(--quiet);margin-top:8px}
 .gallery-grid figcaption strong{display:block;color:var(--ink);font-size:14px;font-weight:650;margin-bottom:2px}
-.shot-meta{display:block;font-size:12px;color:var(--quiet);margin-top:4px}
 .how-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:26px}
 .how-grid article{border-top:2px solid var(--rule);padding-top:14px}
 .how-grid article:first-child{border-top-color:var(--green)}
-.how-grid img{width:88px;height:88px;object-fit:contain;background:var(--tile);border:1px solid var(--rule);border-radius:16px;display:block;margin-bottom:12px}
 .how-grid p{font-size:15px;color:var(--quiet);margin-top:6px}
-.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:26px}
-.status-grid article{border-top:2px solid var(--rule);padding-top:14px}
-.status-grid article:first-child{border-top-color:var(--green)}
-.status-grid p{font-size:15px;line-height:1.55;color:var(--quiet);margin-top:8px}
-.status-label{display:inline-block;font-size:13px;font-weight:650;color:var(--oxide);margin-bottom:8px}
 .docs-links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:24px;font-size:14px;font-weight:650}
 .docs-links a{padding:6px 0;text-underline-offset:4px}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:42px;align-items:start}
@@ -102,8 +99,8 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
 @media(max-width:900px){
   .hero{grid-template-columns:1fr;gap:26px;padding:20px 0 40px}
   .feature-layout,.split{grid-template-columns:1fr;gap:28px}
-  .how-grid,.status-grid{grid-template-columns:1fr;gap:18px}
-  .library{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .how-grid{grid-template-columns:1fr;gap:18px}
+  .library{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:640px){
   .wrap{padding:0 18px}
@@ -116,9 +113,13 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
   h1{font-size:clamp(37px,10.4vw,56px)}
   .gallery-grid{gap:22px 12px}
 }
+@media(max-width:480px){.library{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:359px){.gallery-grid{grid-template-columns:1fr}}
 @media(min-width:640px){
-  .gallery-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:26px 20px}
+  .gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 20px}
+}
+@media(min-width:940px){
+  .gallery-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -139,227 +140,151 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <span class="tag">Free and open source · Self-hosted · 0.6.0-beta.1</span>
-        <h1 id="hero-title">Know your machine. Keep your progress.</h1>
-        <p class="lede">Machine-first training log. Optional cardio. Your server. Repnotch remembers the seat, pads and real pins for each physical machine, keeps actual typed loads and optional cardio (walk, treadmill, stationary bike, elliptical) separate and honest, and recovers offline work without duplicates — on a server you run.</p>
+        <span class="tag">Free and open source · Self-hosted</span>
+        <h1 id="hero-title">Track your machine workouts.</h1>
+        <p class="lede">Repnotch guides you through your gym routine, one machine at a time. See what’s next, log your sets and follow your progress from one workout to the next.</p>
         <div class="actions">
           <a class="btn" href="../">Try the demo</a>
           <a class="btn secondary" href="https://github.com/qadanm/repnotch">View GitHub</a>
-          <a class="btn secondary" href="#host">Self-host</a>
         </div>
-        <p class="hero-meta">No account is needed for the static synthetic demo. The signed-in app shown here is a current Phase 7 production build <code>b9817b53</code> captured <span>2026-12-23</span> with disposable PostgreSQL, synthetic accounts and invented fixtures. All screenshots come from the production app; artwork is explicitly labelled illustration.</p>
+        <p class="hero-meta">No account needed. Reload to reset the demo.</p>
       </div>
       <div class="hero-shot">
         <figure class="phone">
-          <img src="../assets/screenshots/p7-today-known-390.png" alt="Repnotch Today on a phone: machine-first Start workout card with warm editorial gym image, optional cardio section and quiet weekly strip" width="780" height="1688">
+          <img src="../assets/screenshots/p7-today-first-390.png" width="780" height="1688" alt="Repnotch on a phone with today’s full-body workout ready to start and optional cardio below">
         </figure>
-        <p class="shot-note">Today · current production capture, synthetic account, 390×844 viewport · build <code>b9817b53</code></p>
       </div>
     </section>
-
     <section id="how" aria-labelledby="how-title">
       <span class="tag">How it works</span>
-      <h2 id="how-title">Recognize. Remember. Record.</h2>
-      <p class="lead">Generic portraits help you recognize a machine category — never identify the physical unit for you. Your saved gym, label, setup and actual pinned load are the authority.</p>
+      <h2 id="how-title">Eight machines. Two sets each.</h2>
+      <p class="lead">Start with a full-body routine you can follow on your phone. Here’s what a workout looks like.</p>
+      <div class="library">
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/leg-press-standard.webp" alt=""><figcaption>Leg press</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/chest-press-standard.webp" alt=""><figcaption>Chest press</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/lat-pulldown-standard.webp" alt=""><figcaption>Lat pulldown</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/seated-row-standard.webp" alt=""><figcaption>Seated row</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/seated-leg-curl-standard.webp" alt=""><figcaption>Seated leg curl</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/shoulder-press-standard.webp" alt=""><figcaption>Shoulder press</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/biceps-curl-standard.webp" alt=""><figcaption>Biceps curl</figcaption></figure>
+        <figure><img loading="lazy" width="440" height="440" src="../assets/equipment/triceps-extension-standard.webp" alt=""><figcaption>Triceps extension</figcaption></figure>
+      </div>
       <div class="how-grid">
         <article>
-          <img src="../assets/equipment/leg-press-standard.webp" alt="" width="440" height="440" loading="lazy">
-          <h3>1 · Recognize the category</h3>
-          <p>Original generic equipment portraits and CC0 diagrams are visual recognition only. They are not a model-specific manual, a setup instruction or a safety guide.</p>
+          <h3>1. Start with the leg press</h3>
+          <p>Open Today and tap Start workout. Repnotch shows the first machine, then keeps your place as you go.</p>
         </article>
         <article>
-          <img src="../assets/screenshots/p7-chooser-390.png" alt="Exact equipment chooser listing two physical machines at the current gym with seat and pin details" loading="lazy" width="780" height="1688">
-          <h3>2 · Remember the actual machine</h3>
-          <p>Pick the exact active unit for this gym, station and variant. Duplicate labels are disambiguated with known details, archived gear is hidden, and you can always choose <em>Use without identifying</em>.</p>
+          <h3>2. Log each set</h3>
+          <p>Enter the weight and reps you did. While you rest, the timer shows what’s coming up next.</p>
         </article>
         <article>
-          <img src="../assets/screenshots/p7-active-known-390.png" alt="Active Leg press set with saved seat and real next stack pin prefilled, one-tap Log set button" loading="lazy" width="780" height="1688">
-          <h3>3 · Record the actual set</h3>
-          <p>One tap logs the prefill. Only genuine stack pins within the existing 10% rule suggest the next load; unknown machines stay blank with no stale setup or suggestion. Rest is optional and never auto-logs.</p>
+          <h3>3. See what changed</h3>
+          <p>Look back at your sets after the workout. Next time you sit down at that machine, your last numbers are right there.</p>
         </article>
       </div>
     </section>
-
     <section id="features" aria-labelledby="features-title">
       <div class="feature-layout">
         <div>
-          <span class="tag">Machine first. Optional cardio.</span>
-          <h2 id="features-title">Less to figure out between sets.</h2>
-          <p class="lead">The web app is complete on its own. Optional native and watch pieces are experimental source projects — not a requirement for logging, history, backup or self-hosting.</p>
+          <span class="tag">At the gym</span>
+          <h2 id="features-title">Make the routine yours.</h2>
           <div class="features">
             <article>
-              <h3>Know the exact physical machine.</h3>
-              <p>Identity is your gym ID plus the physical equipment row — not a label or a station key. Two gyms can both have a “Near window” press without mixing setup, history or prefill. Start freezes the gym and gear; changing gym only affects the next workout. Unknown gear is explicit, with blank load and no pin guess.</p>
+              <h3>Remember your setup</h3>
+              <p>Save your seat height, pad position and notes for each machine. Check them before your next set.</p>
             </article>
             <article>
-              <h3>Optional cardio, never a daily walk requirement.</h3>
-              <p>Walk, treadmill, stationary bike and elliptical have equal priority in a clear 2×2 chooser. Duration and distance start blank; only actual duration is required. Distance and machine settings are optional, explicit start time is never invented, and unit changes convert visibly instead of silently reinterpreting the number.</p>
+              <h3>Work around a busy gym</h3>
+              <p>Someone on the chest press? Move it to the end of your plan or switch to another version before your first set.</p>
             </article>
             <article>
-              <h3>Keep moving when equipment is busy.</h3>
-              <p>Defer occupied equipment with an inline Undo, swap variants before the first set, correct any unsubmitted set by its stable ID, and keep your place through focused rest with a real deadline. Dedicated machine and cardio history renderers show typed loads and measured distances without generic volume or one-rep-max claims.</p>
+              <h3>Pick up where you left off</h3>
+              <p>Resume an unfinished workout from Today. If the gym Wi-Fi drops, keep logging in the open tab and sync when you reconnect.</p>
             </article>
             <article>
-              <h3>Own your log, including offline and restore.</h3>
-              <p>Authenticated pages and APIs are never cached: a cold offline reload shows a generic public shell, while durable drafts and outbox stay account-scoped on-device and an already-open tab keeps working. Pending is never shown as saved. Backup v22 is the current portable format; v1–v22 import and newer versions are refused. Restore runs as a fenced owner-generation transaction with relinked, validated portable references and secret rejection.</p>
+              <h3>Leave room for cardio</h3>
+              <p>Log a walk or time on the treadmill, stationary bike or elliptical whenever you like. Your machine workout stands on its own.</p>
             </article>
           </div>
         </div>
         <figure class="editorial">
-          <img src="../assets/equipment/editorial-gym.webp" alt="Generic original illustration of selectorized gym machines in a warm neutral training space" width="440" height="440" loading="lazy">
-          <figcaption>Original generic editorial artwork for Repnotch Phase 7. It is an illustration, not a photograph of the user’s gym and not an equipment manual. Production screenshots are real captures of the app.</figcaption>
+          <img src="../assets/equipment/editorial-gym.webp" width="508" height="508" alt="Illustration of a sunlit gym with a row of strength machines" loading="lazy">
         </figure>
       </div>
-      <div class="library" aria-label="Equipment and cardio portrait library">
-        <figure><img src="../assets/equipment/leg-press-standard.webp" alt="" width="440" height="440" loading="lazy"><figcaption>Leg press · strength portrait (generic illustration)</figcaption></figure>
-        <figure><img src="../assets/equipment/chest-press-alternative.webp" alt="" width="440" height="440" loading="lazy"><figcaption>Converging chest press · variant portrait</figcaption></figure>
-        <figure><img src="../assets/equipment/cardio-treadmill.webp" alt="" width="440" height="440" loading="lazy"><figcaption>Treadmill · optional cardio portrait</figcaption></figure>
-        <figure><img src="../assets/equipment/cardio-bike.webp" alt="" width="440" height="440" loading="lazy"><figcaption>Stationary bike · optional cardio portrait</figcaption></figure>
-      </div>
     </section>
-
     <section id="screens" aria-labelledby="screens-title">
-      <div class="shots-head">
-        <div>
-          <span class="tag">Actual current product, not a mockup</span>
-          <h2 id="screens-title">From first visit to a saved session.</h2>
-          <p class="lead">Every image below is a full-page link to the original PNG. Captures come from the signed-in production web app with synthetic accounts, disposable PostgreSQL and invented fixtures. The manifest records each SHA-256, viewport, browser, timezone, theme and fixture.</p>
-        </div>
-        <p class="build-line">Phase 7 production build <code>b9817b53</code> · captured <span>2026-12-23</span> · <a href="https://github.com/qadanm/repnotch/commit/b9817b53283e7293b85ee2644adbf2239c751795">commit</a> · <a href="https://github.com/qadanm/repnotch/tree/main/docs/repnotch/screenshots">manifest and evidence</a></p>
-      </div>
+      <span class="tag">Inside Repnotch</span>
+      <h2 id="screens-title">From your first set to your next visit.</h2>
+      <p class="lead">Explore a sample workout. Open any screen for a closer look.</p>
       <div class="gallery-grid">
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-today-known-390.png" aria-label="Open full-size screenshot: Today is machine first.">
-            <img src="../assets/screenshots/p7-today-known-390.png" alt="Today showing Start workout primary action, optional cardio section and weekly machine summary" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Today is machine first.</strong> Optional cardio sits in its own section with Add cardio; there is no daily walk goal, no Log walk prompt and no streak pressure. <span class="shot-meta">390×844 · synthetic returning account</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-today-first-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-today-first-390.png" alt="Today with a full-body workout ready to start"></a>
+          <figcaption><strong>Start your workout</strong>Today shows your full-body routine with eight machines and 16 sets.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-active-known-390.png" aria-label="Open full-size screenshot: Exact machine and real next pin.">
-            <img src="../assets/screenshots/p7-active-known-390.png" alt="Active Leg press set showing Near window at Riverside, Seat 4, previous 50 lb sets and prefilled 55 lb next real pin" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Exact machine and real next pin.</strong> Gym, alias, seat and typed load come from the saved physical equipment row. The suggestion uses only the real entered stack pins and is skipped for unidentified gear. <span class="shot-meta">390×844 · returning known Leg press</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-plan-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-plan-390.png" alt="Workout plan with the leg press up first"></a>
+          <figcaption><strong>See the whole plan</strong>Check which machines you’ve finished and which are still ahead.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-chooser-390.png" aria-label="Open full-size screenshot: Choosing the exact physical unit.">
-            <img src="../assets/screenshots/p7-chooser-390.png" alt="Choose this exact machine sheet listing active equipment for the current gym and variant with category portraits and details" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Choosing the exact physical unit.</strong> Recent same-variant equipment comes first, duplicate labels are disambiguated with known details, archived machines are hidden, and Use without identifying remains explicit. <span class="shot-meta">390×844 · synthetic two-gym account</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-active-known-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-active-known-390.png" alt="Leg press with the previous two sets and weight and rep controls"></a>
+          <figcaption><strong>Log a set</strong>Check your last weight, adjust the reps and tap to log.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-rest-390.png" aria-label="Open full-size screenshot: Rest is honest and never auto-logs.">
-            <img src="../assets/screenshots/p7-rest-390.png" alt="Focused rest screen with large timer, +30s and Ready early controls and an Up next card with Leg press portrait" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Rest is honest and never auto-logs.</strong> The timer follows an absolute deadline, +30 and Ready early are one tap, and the next station portrait and setup context stay close without stealing the primary action. <span class="shot-meta">390×844 · synthetic rest state</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-rest-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-rest-390.png" alt="Rest timer with a preview of the next set"></a>
+          <figcaption><strong>Take a break</strong>Add 30 seconds or start your next set early.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-cardio-chooser-390.png" aria-label="Open full-size screenshot: Optional cardio with four equal choices.">
-            <img src="../assets/screenshots/p7-cardio-chooser-390.png" alt="Add optional cardio chooser with a 2 by 2 grid of Walk, Treadmill, Stationary bike and Elliptical portraits" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Optional cardio, four equal choices.</strong> Walk, treadmill, stationary bike and elliptical share equal priority with generic original portraits. Nothing is chosen by default. <span class="shot-meta">390×844 · synthetic chooser</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-defer-undo-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-defer-undo-390.png" alt="Chest press after moving the leg press to the end of the plan"></a>
+          <figcaption><strong>Keep moving</strong>Move a busy machine to the end. Tap Undo if it frees up.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-cardio-bike-390.png" aria-label="Open full-size screenshot: Cardio starts blank with actual values.">
-            <img src="../assets/screenshots/p7-cardio-bike-390.png" alt="Stationary bike cardio form with empty duration and optional distance fields, date and collapsed optional details" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Blank actual values.</strong> Duration and optional distance start blank; there is no invented clock or distance. Actual duration is required, advanced details stay collapsed, and Save creates one durable local entry. <span class="shot-meta">390×844 · synthetic cardio form</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-alternative-variant-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-alternative-variant-390.png" alt="Horizontal leg press with a saved seat setting"></a>
+          <figcaption><strong>Swap a machine</strong>Switch to a horizontal leg press before your first set.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-cardio-treadmill-390.png" aria-label="Open full-size screenshot: Measured treadmill distance without an invented clock.">
-            <img src="../assets/screenshots/p7-cardio-treadmill-390.png" alt="Treadmill cardio form with 15 minutes, measured 0.6 miles, optional speed and incline and no invented start time" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Measured values stay typed.</strong> Treadmill distance, speed and incline are optional and stored as entered. When no start time is entered, history says Time not recorded instead of showing a fabricated clock. <span class="shot-meta">390×844 · synthetic cardio form</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-recorded-correction-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-recorded-correction-390.png" alt="Edit set panel with weight, reps and effort"></a>
+          <figcaption><strong>Fix a typo</strong>Edit an earlier set without losing your place.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-machine-history-detail-390.png" aria-label="Open full-size screenshot: Dedicated machine history.">
-            <img src="../assets/screenshots/p7-machine-history-detail-390.png" alt="Machine workout history detail grouped by exact equipment with typed 50 lb loads and a display-only unit toggle" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Dedicated machine history.</strong> Typed loads are primary with display-only unit conversion, grouped by exact equipment in frozen station order. No generic volume or estimated 1RM is forced onto a machine day. <span class="shot-meta">390×844 · finished machine session</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-cardio-chooser-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-cardio-chooser-390.png" alt="Four optional cardio activities with illustrations"></a>
+          <figcaption><strong>Add cardio if you like</strong>Record a walk, treadmill session, bike ride or elliptical workout.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-history-date-only-390.png" aria-label="Open full-size screenshot: Date-only cardio is not given a fake time.">
-            <img src="../assets/screenshots/p7-history-date-only-390.png" alt="History list showing a date-only cardio entry with Time not recorded and no invented clock, alongside machine workouts" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Date-only history stays date-only.</strong> Local dates are preserved without a fabricated clock in every viewer timezone; machine workouts show typed loads and actual machine count instead of Free session volume. <span class="shot-meta">390×844 · synthetic history</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-today-confirmed-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-today-confirmed-390.png" alt="Today confirming a saved partial workout"></a>
+          <figcaption><strong>Finish when you need to</strong>Keep the sets you did, even on a short day.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-progress-exact-390.png" aria-label="Open full-size screenshot: Exact machine progress.">
-            <img src="../assets/screenshots/p7-progress-exact-390.png" alt="Progress by machine showing one exact physical unit, typed loads, accessible table and no line for unknown or single-date data" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Progress by exact physical unit.</strong> Original typed units stay visible with display conversion marked; unknown identities stay separate in a table with no trend line and no cross-gym comparison. <span class="shot-meta">390×844 · synthetic progress</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-machine-history-detail-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-machine-history-detail-390.png" alt="A saved workout with two sets on one machine"></a>
+          <figcaption><strong>Look back at a workout</strong>Review the sets and machines from a previous visit.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-progress-cardio-390.png" aria-label="Open full-size screenshot: Optional cardio summary with measured data only.">
-            <img src="../assets/screenshots/p7-progress-cardio-390.png" alt="Progress optional cardio summary grouped by activity and local date showing duration and measured distance only" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Optional cardio progress without goals.</strong> Duration is summed by activity and local date; distance appears only when measured, with no fabricated zero, no planned walk days and no default walk goal. <span class="shot-meta">390×844 · synthetic progress</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-progress-exact-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-progress-exact-390.png" alt="Progress chart for one leg press over 12 weeks"></a>
+          <figcaption><strong>Follow your progress</strong>Choose a machine and see how your weights change over time.</figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-sync-pending-390.png" aria-label="Open full-size screenshot: Pending is not confirmed.">
-            <img src="../assets/screenshots/p7-sync-pending-390.png" alt="Sync and recovery sheet for a pending finish with honest synthetic state, immutable operation ID behind technical details and exact receipt check" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Pending is never shown as saved.</strong> One immutable operation ID and body are reused for retry; the owner receipt check reports exact confirmation, review, stale generation or an honest pending state — never a silent guess. <span class="shot-meta">390×844 · synthetic pending finish</span></figcaption>
-        </figure>
-        <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-settings-strong-390.png" aria-label="Open full-size screenshot: Settings reflows without horizontal scrolling.">
-            <img src="../assets/screenshots/p7-settings-strong-390.png" alt="Settings screen at 390 pixels wide showing the Strong CSV import card fully readable without horizontal overflow" loading="lazy" width="780" height="1688">
-          </a>
-          <figcaption><strong>Settings that fit the phone.</strong> Import actions wrap instead of forcing a 504 px page; the same responsive check covers More and preferences at 320/390/430 px. <span class="shot-meta">390×844 · synthetic account</span></figcaption>
-        </figure>
-        <figure>
-          <a class="shot-link" href="../assets/screenshots/p7-today-1440.png" aria-label="Open full-size screenshot: Desktop Today uses the full workspace.">
-            <img src="../assets/screenshots/p7-today-1440.png" alt="Desktop 1440 Today layout with fixed named rail, central machine-first card and meaningful secondary week column" loading="lazy" width="1440" height="900">
-          </a>
-          <figcaption><strong>Desktop without wasted space.</strong> A named fixed rail, fluid central column and quiet secondary week panel keep the main action obvious and advanced routes reachable under More. <span class="shot-meta">1440×900 · synthetic account</span></figcaption>
+          <a class="shot-link" href="../assets/screenshots/p7-progress-cardio-390.png"><img loading="lazy" width="780" height="1688" src="../assets/screenshots/p7-progress-cardio-390.png" alt="Cardio history by activity and date with duration and distance"></a>
+          <figcaption><strong>Review your cardio</strong>See time by activity and distance when you recorded it.</figcaption>
         </figure>
       </div>
+      <div class="actions"><a class="btn" href="../">Try the demo</a></div>
     </section>
-
-    <section id="status" aria-labelledby="status-title">
-      <span class="tag">Release status</span>
-      <h2 id="status-title">What is verified, and what is not.</h2>
-      <p class="lead">Repnotch is an independent derivative with upstream attribution retained. The web app is a beta; the optional native and watch pieces are explicitly experimental source and do not block using the web app.</p>
-      <div class="status-grid">
-        <article>
-          <span class="status-label">Web app · v0.6.0-beta.1</span>
-          <h3>The core tracker is the supported surface.</h3>
-          <p>Exact gym/equipment/variant identity, durable drafts and outbox operations, typed load truth, optional four-type cardio with blank defaults, date-only calendar integrity without invented clocks, owner-generation restore fences, exact receipts, backup v22 with portable relink, fail-closed offline privacy and 11 locale catalogs are implemented with unit, real PostgreSQL integration and production browser tests. Physical iPhone Safari/PWA install, real on-screen keyboard, VoiceOver/TalkBack and three real gym visits are not yet verified.</p>
-        </article>
-        <article>
-          <span class="status-label">iPhone companion · experimental</span>
-          <h3>Source-only Apple Health helper, not a signed app.</h3>
-          <p>The optional SwiftUI companion remains experimental and source-only: it is not signed or distributed through an app store, and real HealthKit samples or camera QR scans are not claimed. The web app, CSV/FIT/TCX/GPX imports and manual cardio work fully without it.</p>
-        </article>
-        <article>
-          <span class="status-label">Watch mirror · experimental</span>
-          <h3>Read-only source target, no runtime claim.</h3>
-          <p>The read-only watchOS target compiles against the watchOS Simulator SDK and shares contract tests for stale/expired mirror ordering and stop tombstones. No watchOS simulator runtime or paired Watch hardware was available, so no Watch runtime or physical-device verification is claimed. No watch writer or signed distribution exists.</p>
-        </article>
-      </div>
-      <p class="lead">Current limits and evidence: Phase 6 historical shots and video remain archived as historical, clearly labelled and not current Phase 7 collateral. Native/Watch stay experimental source-only. The public demo is a standalone synthetic sample with no account, server or IndexedDB and states that honestly.</p>
-      <nav class="docs-links" aria-label="Documentation and project links">
-        <a href="https://github.com/qadanm/repnotch#readme">README</a>
-        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/self-host.md">Self-host guide</a>
-        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/native.md">Native companion notes</a>
-        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/testing.md">Testing evidence</a>
-        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/architecture.md">Architecture</a>
-        <a href="https://github.com/qadanm/repnotch/releases">Releases</a>
-        <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/screenshots/README.md">Historical screenshot archive</a>
-      </nav>
-    </section>
-
     <section id="host" aria-labelledby="host-title">
       <div class="split">
         <div>
-          <span class="tag">Your infrastructure</span>
+          <span class="tag">Self-hosting</span>
           <h2 id="host-title">Run Repnotch yourself.</h2>
-          <p class="lead">Docker Compose with PostgreSQL, served on loopback by default. No subscription, ads, tracking or paid API is required for the web app.</p>
-          <p class="cost">The app is free and open source; you provide the server. A VPS or home machine, domain and TLS can cost money. Building the optional experimental iPhone companion needs Xcode, and installing it on a physical device may require Apple developer provisioning. Those costs are yours to choose and none are needed for the web tracker.</p>
+          <p class="lead">Keep your workout history on a computer or server you control. Repnotch is free and open source, with no ads or subscription.</p>
+          <p class="cost">The commands here use Docker Compose to start the web app and a PostgreSQL database on your computer. Renting a server or buying a domain can cost money.</p>
           <div class="actions">
             <a class="btn" href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/self-host.md">Read the self-host guide</a>
             <a class="btn secondary" href="https://github.com/qadanm/repnotch/releases">Releases</a>
           </div>
-          <p class="hero-meta">Backup format: v22 is current; older v1–v22 exports import, newer versions are refused. Roll back application code with a normal PR revert; additive migrations remain compatible. Restore a backup only with owner approval after validating it in an isolated database.</p>
+          <div class="docs-links">
+            <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/privacy.md">Privacy</a>
+            <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/accessibility.md">Accessibility</a>
+            <a href="https://github.com/qadanm/repnotch/blob/main/docs/repnotch/testing.md">Testing</a>
+          </div>
         </div>
         <div class="install">
           <div class="install-head">
@@ -382,8 +307,10 @@ docker compose -f docker-compose.selfhost.yml \
     </section>
   </main>
   <footer class="site">
+    <p><strong>Web beta · 0.6.0-beta.1</strong> · Screenshots show sample data from build <code>b9817b53</code>.</p>
+    <p style="margin:8px 0 20px;max-width:84ch">The optional iPhone and Watch companions are experimental source projects. They are not signed or distributed as apps. No watchOS simulator runtime or physical Watch results have been verified.</p>
     <div class="footer-inner">
-      <span>Repnotch · independent derivative maintained by qadanm · MIT code; upstream GymCoach attribution and notices retained</span>
+      <span>Repnotch by qadanm · Based on GymCoach · MIT license</span>
       <div class="footer-links">
         <a href="../">Try the demo</a>
         <a href="https://github.com/qadanm/repnotch">Source and attribution</a>

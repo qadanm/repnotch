@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: '以器械为主的训练日志',
-    title: '了解你的器械，留住你的进步。',
-    body: '记住每台实体器械的座椅、靠垫和真实配重插销位置。可选有氧、诚实的保存与离线恢复——运行在你自己的服务器上。',
-    note: '免费开源 · 自托管 · 有氧可选，绝不强制每日步行目标。',
+    eyebrow: '力量训练',
+    title: '记录你的器械训练。',
+    body: '记下每组训练，给组间休息计时，查看下一个要用的器械。对比每次训练的重量和次数，想做有氧时也能随时添加。',
+    note: 'Repnotch 免费开源，支持部署在自己的服务器上。',
   },
   login: {
     title: '登录',
-    description: '查看和管理你的训练记录。',
+    description: '继续上次的训练。',
     submit: '登录',
     submitting: '正在登录...',
     demoTitle: '演示账户',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: '创建账户',
-    description: '开始记录你的训练。',
+    description: '保存每组记录，查看训练进展。',
     submit: '创建账户',
     submitting: '正在创建账户...',
     hasAccount: '已有账户？',

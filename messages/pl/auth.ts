@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Dziennik treningowy skupiony na maszynach',
-    title: 'Znaj swoją maszynę. Zachowaj postęp.',
-    body: 'Zapamiętaj siedzisko, podkładki i prawdziwe bolce każdej fizycznej maszyny. Opcjonalne cardio, uczciwe zapisy i odzyskiwanie offline — na własnym serwerze.',
-    note: 'Darmowe i open source · Self-hosted · Cardio opcjonalne, nigdy obowiązkowy dzienny cel spaceru.',
+    eyebrow: 'Trening siłowy',
+    title: 'Zapisuj treningi na maszynach.',
+    body: 'Notuj serie, odmierzaj czas przerw i sprawdzaj, która maszyna jest następna. Porównuj obciążenia i liczbę powtórzeń z kolejnych treningów. Dodawaj cardio, kiedy chcesz.',
+    note: 'Bezpłatna aplikacja z otwartym kodem. Możesz uruchomić Repnotch na własnym serwerze.',
   },
   login: {
     title: 'Zaloguj się',
-    description: 'Otwórz swój dziennik treningowy.',
+    description: 'Wróć do ostatniego treningu.',
     submit: 'Zaloguj się',
     submitting: 'Logowanie...',
     demoTitle: 'Konto demo',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Załóż konto',
-    description: 'Zacznij zapisywać swoje treningi.',
+    description: 'Zapisuj serie i obserwuj swoje postępy.',
     submit: 'Załóż konto',
     submitting: 'Zakładanie konta...',
     hasAccount: 'Masz już konto?',

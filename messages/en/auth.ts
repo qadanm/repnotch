@@ -1,13 +1,13 @@
 export const auth = {
   brand: {
-    eyebrow: 'Machine-first training log',
-    title: 'Know your machine. Keep your progress.',
-    body: 'Remember the seat, pads and real pins for each physical machine. Optional cardio, honest saves and offline recovery — on a server you run.',
-    note: 'Free and open source · Self-hosted · Optional cardio, never a daily walk requirement.',
+    eyebrow: 'Strength training',
+    title: 'Track your machine workouts.',
+    body: 'Log your sets, time your rests and see which machine is next. Compare weights and reps across workouts. Add cardio whenever you like.',
+    note: 'Free and open source. Host Repnotch on your own server.',
   },
   login: {
     title: 'Sign in',
-    description: 'Access your training log.',
+    description: 'Pick up where you left off.',
     submit: 'Sign in',
     submitting: 'Signing in...',
     demoTitle: 'Demo account',
@@ -18,7 +18,7 @@ export const auth = {
   },
   signup: {
     title: 'Create account',
-    description: 'Start tracking your training.',
+    description: 'Save your sets and follow your progress.',
     submit: 'Create account',
     submitting: 'Creating account...',
     hasAccount: 'Already have an account?',

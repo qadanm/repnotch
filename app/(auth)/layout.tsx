@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { LanguageSelector } from '@/components/shared/language-selector';
 import { RepnotchLogo } from '@/components/shared/repnotch-logo';
+// Static imports let signed-out visitors load the illustration from /_next/static.
+import gymScene from '@/public/repnotch/machines/phase7/editorial-gym.webp';
 
 // Auth layout: calm single column on phones; on wide screens a warm,
 // contained editorial gym scene and product promise sit beside the form.
@@ -14,16 +16,16 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           <div className="overflow-hidden rounded-[24px] border border-border bg-[#f6f3ee]">
             {/* eslint-disable-next-line @next/next/no-img-element -- local original editorial artwork */}
             <img
-              src="/repnotch/machines/phase7/editorial-gym.webp"
+              src={gymScene.src}
               alt=""
-              width={440}
-              height={440}
+              width={gymScene.width}
+              height={gymScene.height}
               className="h-64 w-full object-cover"
             />
           </div>
           <div className="grid max-w-md gap-3">
             <p className="rn-label">{t('eyebrow')}</p>
-            <h2 className="font-display text-[2.5rem] leading-[1.04] tracking-tight">
+            <h2 className="text-balance font-display text-[2.5rem] leading-[1.04] tracking-tight [overflow-wrap:anywhere]">
               {t('title')}
             </h2>
             <p className="text-[15px] leading-relaxed text-muted-foreground">{t('body')}</p>
@@ -37,7 +39,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         </div>
         <div className="flex flex-col items-center gap-2 lg:hidden">
           <RepnotchLogo />
-          <p className="rn-label">{t('eyebrow')}</p>
+          <p className="text-balance text-center font-display text-lg font-bold leading-tight tracking-tight">
+            {t('title')}
+          </p>
         </div>
         {children}
       </main>

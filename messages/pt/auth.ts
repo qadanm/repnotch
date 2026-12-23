@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Registro de treino focado em máquinas',
-    title: 'Conheça sua máquina. Mantenha seu progresso.',
-    body: 'Lembre o assento, as almofadas e os pinos reais de cada máquina física. Cardio opcional, salvamentos honestos e recuperação offline — em um servidor seu.',
-    note: 'Grátis e código aberto · Auto-hospedado · Cardio opcional, nunca uma meta diária de caminhada.',
+    eyebrow: 'Treino de força',
+    title: 'Registre seus treinos nos aparelhos.',
+    body: 'Anote as séries, cronometre os intervalos e veja qual é o próximo aparelho. Compare as cargas e repetições de cada treino. Adicione cardio quando quiser.',
+    note: 'Grátis e de código aberto. Você pode hospedar o Repnotch no seu próprio servidor.',
   },
   login: {
     title: 'Entrar',
-    description: 'Acesse seu registro de treinos.',
+    description: 'Continue de onde parou.',
     submit: 'Entrar',
     submitting: 'Entrando...',
     demoTitle: 'Conta de demonstração',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Criar conta',
-    description: 'Comece a registrar seus treinos.',
+    description: 'Salve suas séries e acompanhe seu progresso.',
     submit: 'Criar conta',
     submitting: 'Criando conta...',
     hasAccount: 'Já tem uma conta?',

@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Séances générées',
   generatedSession: 'Séance générée',
   metadata: {
-    description: 'Suivi de musculation et coach IA personnel.',
+    description:
+      'Suivez vos séances sur machines avec Repnotch, un carnet gratuit à héberger sur votre serveur. Notez vos charges et répétitions et chronométrez vos pauses.',
   },
   actions: {
     add: 'Ajouter',

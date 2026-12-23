@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Sessões geradas',
   generatedSession: 'Sessão gerada',
   metadata: {
-    description: 'Registro de treino de força e coach pessoal com IA.',
+    description:
+      'Registre seus treinos nos aparelhos com o Repnotch, um diário gratuito que você hospeda no seu servidor. Anote cargas e repetições e cronometre os intervalos.',
   },
   actions: {
     add: 'Adicionar',

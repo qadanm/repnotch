@@ -1,6 +1,14 @@
 name: Publish Repnotch product site and demo
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'repnotch/site/**'
+      - 'repnotch/showcase/**'
+      - 'repnotch/brand/open-graph.png'
+      - 'repnotch/checks/build-site.mjs'
 
 permissions:
   contents: read

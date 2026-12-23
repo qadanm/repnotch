@@ -1,11 +1,12 @@
 // Verify the staged static product site + preserved demo root:
 // - zero page errors, zero unsolicited remote requests
 // - every image/font loads, every relative internal link resolves to a staged file
-// - no horizontal overflow at 390 and 1440
+// - no horizontal overflow at 320, 390, 768 and 1440
 // - axe-core zero WCAG 2 A/AA + 2.1 A/AA violations on both pages
 // Run after `node repnotch/checks/build-site.mjs`.
 import fs from 'node:fs';
 import http from 'node:http';
+import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
@@ -28,6 +29,7 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.ttf': 'font/ttf',
@@ -60,7 +62,9 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
 const base = `http://127.0.0.1:${address.port}`;
-const browser = await chromium.launch();
+const browser = process.env.BROWSER_MODULE
+  ? (await import(pathToFileURL(path.resolve(process.env.BROWSER_MODULE)).href)).browser
+  : await chromium.launch();
 const problems = [];
 const results = [];
 
@@ -70,7 +74,9 @@ function check(condition, message) {
 
 for (const pathname of ['/about/', '/']) {
   for (const viewport of [
+    { width: 320, height: 568 },
     { width: 390, height: 844 },
+    { width: 768, height: 1024 },
     { width: 1440, height: 900 },
   ]) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'en-US' });
@@ -92,8 +98,9 @@ for (const pathname of ['/about/', '/']) {
     check(response?.status() === 200, `${label}: HTTP ${response?.status()}`);
     await page.evaluate(() => document.fonts.ready);
     // Trigger lazy-loaded screenshots and give them a bounded chance to decode.
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await page.waitForTimeout(350);
+    await page.evaluate(() => {
+      for (const image of document.images) image.loading = 'eager';
+    });
     await page
       .waitForFunction(
         () =>
@@ -106,7 +113,6 @@ for (const pathname of ['/about/', '/']) {
         },
       )
       .catch(() => {});
-    await page.evaluate(() => window.scrollTo(0, 0));
     const info = await page.evaluate(() => {
       const broken = Array.from(document.images)
         .filter(
@@ -135,6 +141,13 @@ for (const pathname of ['/about/', '/']) {
         },
       );
       return {
+        title: document.title,
+        ogTitle: document.querySelector('meta[property="og:title"]')?.content,
+        ogImage: document.querySelector('meta[property="og:image"]')?.content,
+        twitterImage: document.querySelector('meta[name="twitter:image"]')?.content,
+        machineNames: Array.from(document.querySelectorAll('.library figcaption'), (el) =>
+          el.textContent.trim(),
+        ),
         broken,
         links,
         overflow,
@@ -149,6 +162,20 @@ for (const pathname of ['/about/', '/']) {
         })),
       };
     });
+    check(
+      info.title.includes('Track your machine workouts.') && info.ogTitle === info.title,
+      `${label}: inconsistent product title`,
+    );
+    check(
+      info.ogImage === 'https://qadanm.github.io/repnotch/assets/brand/open-graph.png' &&
+        info.ogImage === info.twitterImage &&
+        fs.existsSync(path.join(siteDir, 'assets/brand/open-graph.png')),
+      `${label}: share image missing`,
+    );
+    check(
+      !/phase \d+|same alias|same name\W+different machine/i.test(info.bodyText),
+      `${label}: stale campaign copy`,
+    );
     check(info.broken.length === 0, `${label}: broken images ${JSON.stringify(info.broken)}`);
     check(info.overflow <= 1, `${label}: horizontal overflow ${info.overflow}px`);
     check(pageErrors.length === 0, `${label}: page errors ${JSON.stringify(pageErrors)}`);
@@ -194,9 +221,10 @@ for (const pathname of ['/about/', '/']) {
 
     if (pathname === '/about/') {
       check(
-        info.h1 === 'Know your machine. Keep your progress.',
+        info.h1 === 'Track your machine workouts.',
         `${label}: product value sentence is not the h1 (${JSON.stringify(info.h1)})`,
       );
+      check(new Set(info.machineNames).size === 8, `${label}: incomplete machine circuit`);
       for (const action of [
         { text: 'Try the demo', href: '../' },
         { text: 'View GitHub', href: 'https://github.com/qadanm/repnotch' },
@@ -267,6 +295,12 @@ for (const pathname of ['/about/', '/']) {
       check(violations.length === 0, `${label}: axe violations ${JSON.stringify(violations)}`);
       results.push(`${label}: axe 0 violations, font loaded`);
     } else {
+      const start = await page.locator('[data-do="start"]').boundingBox();
+      const nav = await page.locator('#bottomnav').boundingBox();
+      check(
+        start && start.y >= 0 && start.y + start.height <= (nav?.y ?? viewport.height),
+        `${label}: start button obstructed or off screen`,
+      );
       const about = await page
         .locator('footer a', { hasText: 'About Repnotch' })
         .first()
@@ -289,4 +323,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(`SITE_PROBLEM ${problem}`);
   process.exit(1);
 }
-console.log('SITE PASS: landing + preserved demo root verified at 390 and 1440');
+console.log('SITE PASS: landing + preserved demo root verified at 320, 390, 768 and 1440');

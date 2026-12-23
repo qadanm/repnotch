@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Carnet d’entraînement centré machines',
-    title: 'Connais ta machine. Garde ta progression.',
-    body: 'Mémorise l’assise, les coussins et les vraies goupilles de chaque machine physique. Cardio facultatif, sauvegardes honnêtes et récupération hors ligne — sur ton propre serveur.',
-    note: 'Libre et open source · Auto-hébergé · Cardio facultatif, jamais d’objectif de marche quotidien.',
+    eyebrow: 'Musculation',
+    title: 'Suivez vos séances sur machines.',
+    body: 'Notez vos séries, chronométrez vos pauses et voyez quelle machine utiliser ensuite. Comparez les charges et les répétitions d’une séance à l’autre. Ajoutez du cardio si vous le souhaitez.',
+    note: 'Gratuit et open source. Vous pouvez héberger Repnotch sur votre propre serveur.',
   },
   login: {
     title: 'Connexion',
-    description: 'Accédez à votre carnet d’entraînement.',
+    description: 'Reprenez là où vous en étiez.',
     submit: 'Se connecter',
     submitting: 'Connexion...',
     demoTitle: 'Compte démo',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Créer un compte',
-    description: 'Commencez à suivre vos entraînements.',
+    description: 'Enregistrez vos séries et suivez vos progrès.',
     submit: 'Créer le compte',
     submitting: 'Création du compte...',
     hasAccount: 'Déjà un compte ?',

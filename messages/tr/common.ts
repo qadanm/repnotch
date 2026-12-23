@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Oluşturulan seanslar',
   generatedSession: 'Oluşturulan seans',
   metadata: {
-    description: 'Kuvvet antrenmanı günlüğü ve kişisel yapay zekâ koçu.',
+    description:
+      'Kendi sunucunda çalışan ücretsiz Repnotch ile makine antrenmanlarını takip et. Ağırlık ve tekrarları kaydet, dinlenme süreni ölç ve gelişimini gör.',
   },
   actions: {
     add: 'Ekle',

@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Wygenerowane sesje',
   generatedSession: 'Wygenerowana sesja',
   metadata: {
-    description: 'Dziennik treningu siłowego i osobisty trener AI.',
+    description:
+      'Repnotch to darmowy dziennik treningów na maszynach, który uruchomisz na własnym serwerze. Zapisuj obciążenia i powtórzenia, mierz przerwy i śledź postępy.',
   },
   actions: {
     add: 'Dodaj',

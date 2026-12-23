@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Machines-eerst trainingslogboek',
-    title: 'Ken je machine. Houd je vooruitgang bij.',
-    body: 'Onthoud de zitting, kussens en echte pinnen van elke fysieke machine. Optionele cardio, eerlijke opslag en offline herstel — op een server van jezelf.',
-    note: 'Gratis en opensource · Zelf gehost · Cardio optioneel, nooit een dagelijks wandeldoel.',
+    eyebrow: 'Krachttraining',
+    title: 'Houd je trainingen op toestellen bij.',
+    body: 'Noteer je sets, houd je rusttijd bij en zie welk toestel aan de beurt is. Vergelijk gewichten en herhalingen van verschillende trainingen. Voeg cardio toe wanneer je wilt.',
+    note: 'Gratis en open source. Je kunt Repnotch op je eigen server draaien.',
   },
   login: {
     title: 'Inloggen',
-    description: 'Open je trainingslogboek.',
+    description: 'Ga verder waar je gebleven was.',
     submit: 'Inloggen',
     submitting: 'Inloggen...',
     demoTitle: 'Demo-account',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Account aanmaken',
-    description: 'Begin met het bijhouden van je trainingen.',
+    description: 'Sla je sets op en volg je vooruitgang.',
     submit: 'Account aanmaken',
     submitting: 'Account aanmaken...',
     hasAccount: 'Heb je al een account?',

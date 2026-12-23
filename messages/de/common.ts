@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Generierte Einheiten',
   generatedSession: 'Generierte Einheit',
   metadata: {
-    description: 'Krafttrainings-Tracker und persönlicher AI-Coach.',
+    description:
+      'Repnotch ist ein kostenloses Trainingstagebuch für dein Gerätetraining auf deinem eigenen Server. Erfasse Gewichte, Wiederholungen, Pausen und Fortschritte.',
   },
   actions: {
     add: 'Hinzufügen',

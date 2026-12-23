@@ -1,7 +1,7 @@
 {
   "name": "Repnotch",
   "short_name": "Repnotch",
-  "description": "A machine training log that remembers your setup.",
+  "description": "Track your machine workouts with Repnotch, a free, self-hosted workout log. Record weights and reps, time your rests and see your progress.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

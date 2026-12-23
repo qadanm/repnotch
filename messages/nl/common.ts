@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: 'Gegenereerde sessies',
   generatedSession: 'Gegenereerde sessie',
   metadata: {
-    description: 'Tracker voor krachttraining en persoonlijke AI-coach.',
+    description:
+      'Houd je trainingen op toestellen bij met Repnotch, een gratis logboek op je eigen server. Noteer gewichten en herhalingen, meet je rusttijd en volg je vooruitgang.',
   },
   actions: {
     add: 'Toevoegen',

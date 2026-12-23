@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Diario di allenamento per macchine',
-    title: 'Conosci la tua macchina. Conserva i tuoi progressi.',
-    body: 'Ricorda sedile, imbottiture e perni reali di ogni macchina fisica. Cardio facoltativo, salvataggi onesti e recupero offline — su un server tuo.',
-    note: 'Gratis e open source · Self-hosted · Cardio facoltativo, mai un obiettivo giornaliero di camminata.',
+    eyebrow: 'Allenamento di forza',
+    title: 'Registra gli allenamenti alle macchine.',
+    body: 'Annota le serie, cronometra i recuperi e scopri quale macchina usare dopo. Confronta carichi e ripetizioni tra una sessione e l’altra. Aggiungi il cardio quando vuoi.',
+    note: 'Gratuito e open source. Puoi installare Repnotch sul tuo server.',
   },
   login: {
     title: 'Accedi',
-    description: 'Accedi al tuo diario di allenamento.',
+    description: 'Riprendi da dove avevi lasciato.',
     submit: 'Accedi',
     submitting: 'Accesso in corso...',
     demoTitle: 'Account demo',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Crea account',
-    description: 'Inizia a registrare i tuoi allenamenti.',
+    description: 'Salva le serie e segui i tuoi progressi.',
     submit: 'Crea account',
     submitting: 'Creazione account...',
     hasAccount: 'Hai già un account?',
