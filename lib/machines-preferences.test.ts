@@ -23,7 +23,7 @@ describe('machine plan preferences', () => {
     expect(a).toEqual({
       schemaVersion: 1,
       trainingDays: [1, 3, 5],
-      walkGoalEnabled: true,
+      walkGoalEnabled: false,
       walkGoalMeters: DEFAULT_WALK_GOAL_METERS,
       weightUnit: 'LB',
       preferredVariants: {},

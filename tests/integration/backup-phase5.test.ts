@@ -315,7 +315,7 @@ describe('backup v21 native provenance, transactional relink and secrets', () =>
     const fixture = await seedNativeFixture(userId);
     const dump = await exportDump(userId);
 
-    expect(dump.version).toBe(21);
+    expect(dump.version).toBe(22);
     expect(findForbiddenBackupKey(dump)).toBeNull();
     const dumpText = JSON.stringify(dump);
     expect(dumpText).not.toContain(fixture.deviceTokenHash);
@@ -376,9 +376,7 @@ describe('backup v21 native provenance, transactional relink and secrets', () =>
       state: 'open',
       payloadSessionRefs: { existingSessionId: walkIndex },
     });
-    expect(openReview.payload).toMatchObject({
-      existingSessionId: fixture.sessionIds.walkSessionId,
-    });
+    expect(openReview.payload).not.toHaveProperty('existingSessionId');
     const resolvedReview = native.reviews.find((review) => review.state === 'resolved')!;
     expect(resolvedReview).toMatchObject({
       resolution: 'keep-existing',
@@ -673,7 +671,7 @@ describe('backup v21 native provenance, transactional relink and secrets', () =>
 
     // Newer versions are refused by schema without replacing rows.
     const newer = structuredClone(dump);
-    newer.version = 22;
+    newer.version = 23;
     await expectBad(newer);
 
     // Sanity: the still-valid original dump restores after all rejected attempts.

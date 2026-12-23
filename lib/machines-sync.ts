@@ -67,12 +67,14 @@ export function parseOperationBody(op: Pick<MachineOutboxRecord, 'kind' | 'body'
 }
 
 export interface ClassifiedResponse {
-  outcome: 'saved' | 'retry' | 'action-required';
+  outcome: 'saved' | 'retry' | 'action-required' | 'review-required' | 'resolved';
   serverId?: string | null;
   error?: string;
   status: number;
   retryAfterSec?: number | null;
   response?: unknown;
+  reviewId?: string | null;
+  resolution?: string | null;
 }
 
 function asError(value: unknown, fallback: string): string {
@@ -112,9 +114,33 @@ export function classifyResponse(
         return { outcome: 'retry', error: 'Unexpected response from the server.', status };
       }
       return {
-        outcome: 'action-required',
+        outcome: 'review-required',
+        reviewId,
         error:
-          'This walk overlaps an existing walk. Review it in Settings → Imports to review before saving again.',
+          'This activity may overlap an existing cardio record. Review it in Settings → Imports to review.',
+        status,
+        response: json,
+      };
+    }
+    if ((json as { reviewResolved?: unknown }).reviewResolved === true) {
+      const reviewId = (json as { reviewId?: unknown }).reviewId;
+      const resolution = (json as { resolution?: unknown }).resolution;
+      const id = (json as { id?: unknown }).id;
+      if (typeof id === 'string' && id.length > 0) {
+        return {
+          outcome: 'saved',
+          serverId: id,
+          reviewId: typeof reviewId === 'string' ? reviewId : null,
+          resolution: typeof resolution === 'string' ? resolution : null,
+          status,
+          response: json,
+        };
+      }
+      return {
+        outcome: 'resolved',
+        serverId: null,
+        reviewId: typeof reviewId === 'string' ? reviewId : null,
+        resolution: typeof resolution === 'string' ? resolution : 'dismissed',
         status,
         response: json,
       };
@@ -200,6 +226,8 @@ export interface FlushResult {
   accountChanged: boolean;
   offline: boolean;
   processed: number;
+  reviewRequired: number;
+  resolved: number;
   // Server responses for saved operations, for callers that merge setup data.
   savedOps: Array<{ op: MachineOutboxRecord; response: unknown }>;
 }
@@ -228,6 +256,8 @@ export async function flushMachineOutbox(options: FlushOptions): Promise<FlushRe
     accountChanged: false,
     offline: false,
     processed: 0,
+    reviewRequired: 0,
+    resolved: 0,
     savedOps: [],
   };
   if (!online()) {
@@ -377,6 +407,8 @@ export async function flushMachineOutbox(options: FlushOptions): Promise<FlushRe
           lastError: null,
           serverId: classified.serverId ?? null,
           nextAttemptAt: null,
+          ...(classified.reviewId ? { reviewId: classified.reviewId } : {}),
+          ...(classified.resolution ? { resolution: classified.resolution } : {}),
         },
         now(),
       );
@@ -385,6 +417,38 @@ export async function flushMachineOutbox(options: FlushOptions): Promise<FlushRe
         result.savedOps.push({ op: claimed, response: classified.response });
         options.onSaved?.(claimed, classified.response);
       }
+    } else if (classified.outcome === 'review-required') {
+      await settleOutboxOp(
+        options.userId,
+        claimed.opId,
+        options.tabId,
+        {
+          status: 'review-required',
+          attempts: claimed.attempts + 1,
+          lastError: classified.error ?? 'This activity needs review before saving.',
+          nextAttemptAt: null,
+          reviewId: classified.reviewId ?? null,
+        },
+        now(),
+      );
+      result.reviewRequired += 1;
+    } else if (classified.outcome === 'resolved') {
+      await settleOutboxOp(
+        options.userId,
+        claimed.opId,
+        options.tabId,
+        {
+          status: 'resolved',
+          attempts: claimed.attempts + 1,
+          lastError: null,
+          serverId: null,
+          nextAttemptAt: null,
+          reviewId: classified.reviewId ?? null,
+          resolution: classified.resolution ?? 'dismissed',
+        },
+        now(),
+      );
+      result.resolved += 1;
     } else if (classified.outcome === 'retry') {
       const attemptsAfter = claimed.attempts + 1;
       const delay = retryDelayMs(attemptsAfter, classified.retryAfterSec);
@@ -453,6 +517,46 @@ export function buildWalkOperation(input: {
           datePrecision: input.datePrecision ?? null,
         }
       : {}),
+  });
+  return { opId, body };
+}
+
+export function buildCardioOperationBody(input: {
+  id?: string;
+  activity: 'walk' | 'treadmill' | 'bike' | 'elliptical';
+  durationSec: number;
+  distance?: { value: number; unit: 'mi' | 'km' } | null;
+  localDate: string;
+  timeZone: string;
+  startInstant?: string | null;
+  gymId?: string | null;
+  details?: {
+    speedKmh?: number | null;
+    inclinePct?: number | null;
+    resistanceLevel?: number | null;
+  };
+  generation: number;
+}): { opId: string; body: string } {
+  const opId = input.id ?? newOperationId();
+  const details: Record<string, number> = {};
+  if (input.details?.speedKmh != null) details.speedKmh = input.details.speedKmh;
+  if (input.details?.inclinePct != null) details.inclinePct = input.details.inclinePct;
+  if (input.details?.resistanceLevel != null) {
+    details.resistanceLevel = input.details.resistanceLevel;
+  }
+  const body = JSON.stringify({
+    version: 3,
+    kind: 'cardio',
+    id: opId,
+    generation: input.generation,
+    activity: input.activity,
+    durationSec: input.durationSec,
+    ...(input.distance ? { distance: input.distance } : {}),
+    localDate: input.localDate,
+    zone: input.timeZone,
+    ...(input.startInstant ? { startInstant: input.startInstant } : {}),
+    ...(input.gymId ? { gymId: input.gymId } : {}),
+    ...(Object.keys(details).length > 0 ? { details } : {}),
   });
   return { opId, body };
 }

@@ -539,7 +539,7 @@ it('keeps machine setup and identity through a backup export and restore (v19)',
   const exported = await getBackup();
   expect(exported.status).toBe(200);
   const dump = (await exported.json()) as Record<string, unknown>;
-  expect(dump.version).toBe(21);
+  expect(dump.version).toBe(22);
   const gyms = dump.gyms as Array<{ equipment: Array<Record<string, unknown>> }>;
   const equipment = gyms[0]!.equipment.find((item) => item.machineKey === 'leg-press:standard:');
   expect(equipment).toMatchObject({
@@ -618,7 +618,11 @@ it('returns a receipt only for an owned operation and never reveals a foreign on
   vi.mocked(getCurrentUserId).mockResolvedValue(other);
   const foreign = await request(id, other);
   expect(foreign.status).toBe(200);
-  await expect(foreign.json()).resolves.toEqual({ status: 'not-found', opId: id });
+  await expect(foreign.json()).resolves.toEqual({
+    status: 'not-found',
+    state: 'not_found',
+    opId: id,
+  });
 
   vi.mocked(getCurrentUserId).mockResolvedValue(owner);
   const missing = await request(crypto.randomUUID(), owner);
@@ -743,7 +747,7 @@ it('validates and persists plan preferences per account through the real API', a
     preferences: {
       schemaVersion: 1,
       trainingDays: [1, 3, 5],
-      walkGoalEnabled: true,
+      walkGoalEnabled: false,
       weightUnit: 'LB',
     },
   });

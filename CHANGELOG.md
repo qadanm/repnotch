@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.0-beta.1 — Phase 6 machine-first prerelease
+
+### Added
+
+- **Machine-first Today:** Today always prioritizes the machine workout (start, resume, review finish, view session). Off-plan days say “No machine workout planned” with “Start machine workout” and never promote walking; optional cardio is a separate section with recent confirmed activity and distinct pending/review counts. New accounts default to no daily walk goal (`walkGoalEnabled` SQL/code default false only; existing explicit preferences and all historical/imported walks remain untouched).
+- **Optional cardio v3:** Add cardio offers Walk, Treadmill, Stationary bike and Elliptical equally with blank duration/distance; actual duration required; optional typed distance/unit, date, explicit start time, gym and applicable machine settings. Local date/zone/precision preserved, DST gaps/ambiguities rejected, IndexedDB commit before async flush; existing Session/Set/outbox path reused and v1/v2 operations/fingerprints unchanged.
+- **Typed history and dedicated renderers:** `Set.cardioActivity`, `Set.enteredDistance`, `Set.enteredDistanceUnit`; dedicated cardio history (modality, actual date/duration, typed distance with display-only toggle, source/precision, review state, no strength metrics) and machine strength history (frozen station order, exact equipment groups, typed load primary with secondary conversion, explicit unknown, no generic volume/1RM). Generic live/imported cardio keeps track charts/settings/totals. Strength PATCH derives canonical kg from strict typed load, rejects mismatches, clears stale typed metadata on weight change, preserves canonical+typed on no-op edits and includes typed values in the stale guard.
+- **Durable receipts/reviews/backup v22:** Owner/generation/fingerprint receipt projection; no resurrection after resolved reviews; resolution fingerprint conflicts on changed retries; target/revision/provenance revalidation; source deletion never removes manual linked records; symmetric cardio-family overlap; backup v22 typed cardio + sanitized review payloads with validated portable relink/gym-name mapping, raw-ref/unknown-field/secret rejection before purge, v1–v21 still import. Additive migration `20261222150000_phase6_optional_cardio_integrity`.
+- **Exact equipment chooser and conservative progress:** same-gym/station-variant active equipment ordered recent then alphabetical, duplicate-label disambiguation, archived hidden, explicit “Use without identifying”; progress shows typed loads, hides charts for unknown equipment and keeps actual reps.
+- **All new copy translated across 11 locales** (ICU parity 2074 tests).
+
+### Verification and limits
+
+- Unit 243 files/5633 tests; integration 81 files/1025 tests; typecheck/lint/build clean; `checks:repnotch` exit 0; E2E Repnotch Chromium+WebKit 47 passed/1 skipped, Machines 39 passed/1 skipped, upstream 89/89 in UTC and America/Los_Angeles.
+- Native (optional, experimental source-only): Xcode 27.1 iOS 27.0 simulator tests 10 (1 live-server test skipped), 0 failures; watchOS SDK build succeeded (no runtime/paired hardware run).
+- Docker field rehearsal: production arm64 container built, 52 migrations applied, health 200; real Playwright flow (signup, optional cardio, machine set, machine history, two-gym same-alias isolation, v22 backup export with SHA-256, restore into isolated second Compose project/DB, restart persistence) passed. The UTC-server hydration mismatch exposed by the rehearsal was fixed; the final Docker re-run after the fix was blocked by the local resource gate and left to CI Docker smoke.
+- Physical iPhone Safari/PWA, VoiceOver/TalkBack, real HealthKit/camera QR/signed builds/paired Watch/hardware and field visits remain unverified. Phase 6 screenshot recapture, updated static demo copy and a new Phase 6 walkthrough video were not produced before cutoff; historical Phase 4/5 media remain labelled as such.
+
 ## v0.4.0-beta.1 — Phase 5 field-ready prerelease
 
 ### Added

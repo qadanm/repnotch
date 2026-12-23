@@ -1,6 +1,6 @@
 {
   "name": "repnotch",
-  "version": "0.4.0-beta.1",
+  "version": "0.5.0-beta.1",
   "private": true,
   "description": "Repnotch — a machine training log that remembers your setup, works around busy equipment and follows the pins on your stack.",
   "license": "MIT",

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ApiError, handleApiError, parseJsonBody, requireApiUserId } from '@/lib/api';
+import { typedLoad } from '@/lib/machines-identity.mjs';
 import { setPatchSchema } from '@/lib/schemas/set';
 import {
   lockExerciseGoal,
@@ -65,10 +66,15 @@ export async function PATCH(req: Request, props: Params) {
       if (data.expected) {
         if ('weight' in data) {
           const expected = data.expected;
+          const typedChanged =
+            (expected.enteredWeight !== undefined &&
+              expected.enteredWeight !== set.enteredWeight) ||
+            (expected.enteredUnit !== undefined && expected.enteredUnit !== set.enteredUnit);
           if (
             Math.abs(set.weight - expected.weight) > 1e-9 ||
             set.reps !== expected.reps ||
-            set.rir !== expected.rir
+            set.rir !== expected.rir ||
+            typedChanged
           ) {
             throw new ApiError(
               409,
@@ -101,12 +107,38 @@ export async function PATCH(req: Request, props: Params) {
           throw new ApiError(400, 'Cardio sets cannot be edited with strength fields.');
         }
         await lockExerciseGoal(tx, userId, set.exerciseId);
+        // Typed load truth: when the user's entered decimal + unit is sent,
+        // it is the source of truth and the canonical kg weight is derived
+        // from it (rejecting a payload whose two forms disagree). A weight
+        // change without typed data clears stale typed metadata; an unchanged
+        // weight keeps the stored typed value byte-for-byte.
+        let nextWeight = data.weight;
+        let typedUpdate: { enteredWeight?: string | null; enteredUnit?: string | null } = {};
+        if (data.enteredLoad) {
+          let parsed: ReturnType<typeof typedLoad>;
+          try {
+            parsed = typedLoad(data.enteredLoad.value, data.enteredLoad.unit);
+          } catch {
+            throw new ApiError(400, 'Enter a valid load with at most two decimals.');
+          }
+          if (parsed.kg > 500) {
+            throw new ApiError(400, 'Enter a valid load within the supported range.');
+          }
+          if (Math.abs(parsed.kg - data.weight) > 0.01) {
+            throw new ApiError(400, 'The typed load does not match the stored weight.');
+          }
+          nextWeight = parsed.kg;
+          typedUpdate = { enteredWeight: parsed.value, enteredUnit: parsed.unit };
+        } else if (Math.abs(data.weight - set.weight) > 1e-9) {
+          typedUpdate = { enteredWeight: null, enteredUnit: null };
+        }
         const row = await tx.set.update({
           where: { id: set.id, session: { userId } },
           data: {
-            weight: data.weight,
+            weight: nextWeight,
             reps: data.reps,
             rir: data.rir,
+            ...typedUpdate,
             ...(amend && data.isWarmup !== undefined ? { isWarmup: data.isWarmup } : {}),
             ...(amend && data.isDropSet !== undefined ? { isDropSet: data.isDropSet } : {}),
           },

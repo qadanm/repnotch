@@ -40,9 +40,11 @@ import {
   resolveMachineExercise,
 } from '@/lib/machines-server';
 import { isValidLocalDate, typedLoad, zonedDateKey } from '@/lib/machines-identity.mjs';
-import { findWalkOverlap } from '@/lib/walk-overlap-server';
+import { findCardioOverlap, findWalkOverlap } from '@/lib/walk-overlap-server';
+import { CARDIO_TYPES, normalizeCardio, type NormalizedCardio } from '@/lib/phase6-contracts.mjs';
+import { fingerprint as canonicalFingerprint } from '@/lib/phase6-server.mjs';
 import { getServerInstanceId } from '@/lib/native/pairing';
-import { reviewJson } from '@/lib/native/reviews';
+import { reviewRequiredResponse, reviewResolvedResponse } from '@/lib/machines-receipt';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -81,6 +83,26 @@ const liftSetSchema = z.object({
 });
 
 const input = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('cardio'),
+      id: z.string().uuid(),
+      version: z.literal(3),
+      activity: z.enum(CARDIO_TYPES),
+      durationSec: z.number().int().min(1).max(86400),
+      distance: z
+        .object({ value: z.number().finite(), unit: z.enum(['mi', 'km']) })
+        .strict()
+        .nullable()
+        .optional(),
+      localDate: z.string().min(1).max(10),
+      zone: z.string().min(1).max(64),
+      startInstant: z.string().max(40).nullable().optional(),
+      gymId: z.string().min(1).max(64).nullable().optional(),
+      details: z.record(z.string(), z.unknown()).nullable().optional(),
+      generation: z.number().int().min(1).max(1_000_000),
+    })
+    .strict(),
   z.object({
     kind: z.literal('walk'),
     id: z.string().uuid(),
@@ -131,7 +153,22 @@ const LIFT_ERRORS: Record<LiftValidationCode, string> = {
   'extra-sets': 'Each station takes at most two work sets.',
 };
 
-function normalizeInput(raw: RawInput, now: number): NormalizedMachineInput {
+function normalizeInput(
+  raw: RawInput,
+  now: number,
+  ownsGym: (gymId: string) => boolean = () => false,
+): NormalizedMachineInput | NormalizedCardio {
+  if (raw.kind === 'cardio') {
+    try {
+      const { id, ...rest } = raw;
+      return normalizeCardio({ ...rest, opId: id }, { now: new Date(now), ownsGym });
+    } catch (err) {
+      throw new ApiError(
+        400,
+        err instanceof Error ? `Invalid cardio entry: ${err.message}` : 'Invalid cardio entry.',
+      );
+    }
+  }
   if (raw.kind === 'walk') {
     const at = raw.at ?? now;
     if (at > now + FUTURE_SKEW_MS) throw new ApiError(400, 'Walk time cannot be in the future.');
@@ -233,15 +270,6 @@ async function replayExisting(
   return { id: existing.id };
 }
 
-function reviewRequiredResponse(review: Parameters<typeof reviewJson>[0]) {
-  return {
-    id: null,
-    reviewRequired: true,
-    reviewId: review.id,
-    review: reviewJson(review),
-  };
-}
-
 interface ValidatedEquipment {
   id: string;
   gymId: string;
@@ -267,9 +295,39 @@ export async function POST(req: Request) {
     }
     const raw = await parseJsonBody(req, input, { maxBytes: MAX_BODY_BYTES });
     const now = Date.now();
-    const data = normalizeInput(raw, now);
-    const importKey = 'machines:' + data.id;
-    const fingerprint = fingerprintMachineInput(data);
+    const ownedGymIds = new Set<string>();
+    if (raw.kind === 'cardio' && raw.gymId) {
+      const ownedGym = await db.gym.findFirst({
+        where: { id: raw.gymId, userId },
+        select: { id: true },
+      });
+      if (ownedGym) ownedGymIds.add(ownedGym.id);
+    }
+    const data = normalizeInput(raw, now, (gymId) => ownedGymIds.has(gymId));
+    const opId = data.kind === 'cardio' ? data.opId : data.id;
+    const importKey = 'machines:' + opId;
+    const fingerprint =
+      data.kind === 'cardio' ? canonicalFingerprint(data) : fingerprintMachineInput(data);
+
+    // Phase 6: a new v2/v3 mutable payload carrying a stale owner generation
+    // is fenced even if a prior session with the same id exists. Legacy v1
+    // exact replay remains handled inside the transaction.
+    if (
+      data.kind === 'cardio' ||
+      (data.kind !== 'walk' && data.version === 2) ||
+      (data.kind === 'walk' && data.version === 2)
+    ) {
+      const currentOwner = await db.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { ownerGeneration: true },
+      });
+      if (data.generation !== (currentOwner.ownerGeneration ?? 1)) {
+        throw new ApiError(
+          409,
+          'This saved item belongs to an earlier account generation. Review or discard the saved copy in Sync and recovery.',
+        );
+      }
+    }
 
     // Fast path for a confirmed retry: no transaction needed when the exact
     // payload was already stored.
@@ -299,6 +357,149 @@ export async function POST(req: Request) {
           select: { activeGymId: true, ownerGeneration: true },
         });
         const generation = user.ownerGeneration ?? 1;
+
+        if (data.kind === 'cardio') {
+          if (data.generation !== generation) {
+            throw new ApiError(
+              409,
+              'This cardio entry was captured before an account restore. Review or discard the saved copy in Sync and recovery.',
+            );
+          }
+          const reviewKey = `manual:${data.opId}`;
+          const priorReview = await tx.nativeHealthReview.findUnique({
+            where: { userId_sourceOperationId: { userId, sourceOperationId: reviewKey } },
+          });
+          if (priorReview) {
+            const stored = priorReview.payload as { fingerprint?: string } | null;
+            if (stored?.fingerprint !== fingerprint) {
+              throw new ApiError(
+                409,
+                'This entry ID was already used with different details. Reload and try again.',
+              );
+            }
+            return priorReview.state === 'open'
+              ? reviewRequiredResponse(priorReview)
+              : reviewResolvedResponse(priorReview);
+          }
+          const placeholderStart = Date.parse(`${data.localDate}T12:00:00.000Z`);
+          const startMs = data.interval ? Date.parse(data.interval.start) : placeholderStart;
+          const endMs = data.interval
+            ? Date.parse(data.interval.end)
+            : placeholderStart + data.durationSec * 1000;
+          const overlap = await findCardioOverlap(tx, userId, {
+            owner: userId,
+            id: data.opId,
+            source: 'manual',
+            precision: data.precision,
+            localDate: data.localDate,
+            zone: data.zone,
+            startedAt: startMs,
+            completedAt: endMs,
+            family: data.family,
+            activity: data.activity,
+          });
+          if (overlap) {
+            const review = await tx.nativeHealthReview.create({
+              data: {
+                userId,
+                instanceId,
+                kind: data.activity,
+                reason: 'overlap-review',
+                state: 'open',
+                revision: 1,
+                eventAt: new Date(endMs),
+                sourceOperationId: reviewKey,
+                provenance: 'manual',
+                payload: {
+                  kind: 'cardio',
+                  activity: data.activity,
+                  family: data.family,
+                  durationSec: data.durationSec,
+                  distanceValue: data.distance?.value ?? null,
+                  distanceUnit: data.distance?.unit ?? null,
+                  distanceM: data.distanceM,
+                  details: data.details,
+                  source: 'manual',
+                  operationId: data.opId,
+                  fingerprint,
+                  startAt: new Date(startMs).toISOString(),
+                  endAt: new Date(endMs).toISOString(),
+                  startInstant: data.interval?.start ?? null,
+                  localDate: data.localDate,
+                  timeZone: data.zone,
+                  datePrecision: data.precision,
+                  gymId: data.gymId,
+                  existingSessionId: overlap.sessionId,
+                  existingStartAt: new Date(overlap.startedAt).toISOString(),
+                  existingEndAt: new Date(overlap.completedAt).toISOString(),
+                  existingSource: overlap.source,
+                  existingLocalDate: overlap.localDate,
+                  existingActivity: overlap.activity ?? null,
+                  existingDistanceM: overlap.distanceM,
+                  existingDurationSec: overlap.durationSec,
+                },
+              },
+            });
+            return reviewRequiredResponse(review);
+          }
+          let ownedGymId: string | null = null;
+          if (data.gymId) {
+            const gym = await tx.gym.findFirst({
+              where: { id: data.gymId, userId },
+              select: { id: true },
+            });
+            if (!gym) throw new ApiError(403, 'Gym does not belong to this account.');
+            ownedGymId = gym.id;
+          }
+          const exerciseName =
+            data.activity === 'walk'
+              ? 'Walking'
+              : data.activity === 'treadmill'
+                ? 'Treadmill'
+                : data.activity === 'bike'
+                  ? 'Stationary bike'
+                  : 'Elliptical';
+          const exercise = await resolveCardioExercise(
+            tx,
+            userId,
+            exerciseName,
+            'Created by Repnotch optional cardio.',
+          );
+          const session = await tx.session.create({
+            data: {
+              userId,
+              importKey,
+              importFingerprint: fingerprint,
+              freestyle: true,
+              gymId: ownedGymId,
+              startedAt: new Date(startMs),
+              finishedAt: new Date(endMs),
+              localDate: data.localDate,
+              timeZone: data.zone,
+              datePrecision: data.precision,
+              notes: null,
+              sets: {
+                create: {
+                  exerciseId: exercise.id,
+                  setNumber: 1,
+                  weight: 0,
+                  reps: 1,
+                  durationSec: data.durationSec,
+                  distanceM: data.distanceM,
+                  cardioActivity: data.activity,
+                  enteredDistance: data.distance != null ? String(data.distance.value) : null,
+                  enteredDistanceUnit: data.distance?.unit ?? null,
+                  speedKmh: data.details.speedKmh ?? null,
+                  inclinePct: data.details.inclinePct ?? null,
+                  resistanceLevel: data.details.resistanceLevel ?? null,
+                  completedAt: new Date(endMs),
+                },
+              },
+            },
+            select: { id: true },
+          });
+          return { id: session.id };
+        }
 
         if (data.kind === 'walk') {
           if (data.version !== 2) {
@@ -353,7 +554,7 @@ export async function POST(req: Request) {
           // 2) Retry of a manual walk that became an overlap review is exact.
           const reviewKey = `manual:${data.id}`;
           const priorReview = await tx.nativeHealthReview.findUnique({
-            where: { sourceOperationId: reviewKey },
+            where: { userId_sourceOperationId: { userId, sourceOperationId: reviewKey } },
           });
           if (priorReview) {
             const stored = priorReview.payload as { fingerprint?: string } | null;
@@ -363,7 +564,11 @@ export async function POST(req: Request) {
                 'This walk ID was already used with different details. Reload and try again.',
               );
             }
-            return reviewRequiredResponse(priorReview);
+            // Never resurrect or re-import an operation whose review already
+            // reached a terminal decision; replay that exact outcome instead.
+            return priorReview.state === 'open'
+              ? reviewRequiredResponse(priorReview)
+              : reviewResolvedResponse(priorReview);
           }
           // 3) Symmetric overlap policy: a manual walk landing on an
           //    imported/native walk interval or local day becomes a durable

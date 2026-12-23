@@ -194,7 +194,7 @@ for (const pathname of ['/about/', '/']) {
 
     if (pathname === '/about/') {
       check(
-        info.h1 === 'A self-hosted tracker for machine workouts and walks.',
+        info.h1 === 'Know your machine. Keep your progress.',
         `${label}: product value sentence is not the h1 (${JSON.stringify(info.h1)})`,
       );
       for (const action of [

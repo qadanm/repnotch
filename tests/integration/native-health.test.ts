@@ -1067,7 +1067,7 @@ describe('native Health companion v2 integrity', () => {
         reviews: Array<Record<string, unknown>>;
       };
     };
-    expect(backupJson.version).toBe(21);
+    expect(backupJson.version).toBe(22);
     expect(backupJson.native.devices.length).toBeGreaterThan(0);
     expect(backupJson.native.devices.every((d) => !('tokenHash' in d))).toBe(true);
     expect(

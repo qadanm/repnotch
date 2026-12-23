@@ -99,6 +99,8 @@ export default async function HistorySessionEditPage(props: Params) {
                 gymEquipmentId: set.gymEquipmentId,
                 setNumber: set.setNumber,
                 weight: set.weight,
+                enteredWeight: set.enteredWeight,
+                enteredUnit: set.enteredUnit,
                 reps: set.reps,
                 rir: set.rir,
                 durationSec: set.durationSec,

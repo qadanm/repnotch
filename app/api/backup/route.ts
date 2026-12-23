@@ -120,7 +120,7 @@ import { IMPORT_KEY_PATTERN, MCP_IMPORT_KEY_MAX_CHARS } from '@/lib/mcp/limits';
 // - Program.createdAt / Program.updatedAt and Exercise.createdAt (server-side
 //   bookkeeping with no user-facing meaning; reset to the import time).
 
-const VERSION = 21;
+const VERSION = 22;
 
 // Hard cap on the import body size, enforced while reading the stream (the
 // Content-Length header is attacker-controlled). Generous: a decade of daily
@@ -435,6 +435,11 @@ export async function GET() {
           rir: set.rir,
           durationSec: set.durationSec,
           distanceM: set.distanceM,
+          // New in v22: explicit optional cardio modality and typed distance
+          // metadata from manual logging; absent/legacy rows stay untouched.
+          cardioActivity: set.cardioActivity,
+          enteredDistance: set.enteredDistance,
+          enteredDistanceUnit: set.enteredDistanceUnit,
           avgHr: set.avgHr,
           maxHr: set.maxHr,
           // New in v16 (issue #558, slice 3): the machine settings a cardio
@@ -503,6 +508,7 @@ export async function GET() {
         reviews: nativeReviews,
         sessionIndexById: new Map(sessions.map((session, index) => [session.id, index])),
         bodyweightIndexById: new Map(bodyweightEntries.map((entry, index) => [entry.id, index])),
+        gymNameById: new Map(gyms.map((gym) => [gym.id, gym.name])),
       }),
     };
 
@@ -645,6 +651,7 @@ const nativeBackupSchema = z.object({
           .object({
             existingSessionId: z.number().int().min(0).nullable().optional(),
             linkedSessionId: z.number().int().min(0).nullable().optional(),
+            importedSessionId: z.number().int().min(0).nullable().optional(),
           })
           .strict()
           .optional(),
@@ -660,6 +667,11 @@ const nativeBackupSchema = z.object({
         resolution: z.string().max(80).nullable().optional(),
         resolutionNote: z.string().max(500).nullable().optional(),
         resolutionIdempotencyKey: z.string().max(160).nullable().optional(),
+        resolutionFingerprint: z
+          .string()
+          .regex(/^[0-9a-fA-F]{64}$/)
+          .nullable()
+          .optional(),
         linkedSessionIndex: z.number().int().min(0).nullable().optional(),
         linkedBodyweightIndex: z.number().int().min(0).nullable().optional(),
         provenance: z.string().max(80).nullable().optional(),
@@ -871,6 +883,18 @@ const importSchema = z.object({
               // v2 cardio fields; absent in v1 backups.
               durationSec: z.number().int().min(1).max(MAX_DURATION_SEC).nullable().optional(),
               distanceM: z.number().min(0).max(MAX_DISTANCE_M).nullable().optional(),
+              // New in v22: explicit selected cardio modality + typed distance.
+              cardioActivity: z
+                .enum(['walk', 'treadmill', 'bike', 'elliptical'])
+                .nullable()
+                .optional(),
+              enteredDistance: z
+                .string()
+                .regex(/^\d+(?:\.\d{1,2})?$/)
+                .max(16)
+                .nullable()
+                .optional(),
+              enteredDistanceUnit: z.enum(['mi', 'km']).nullable().optional(),
               avgHr: z.number().int().min(AVG_HR_MIN).max(AVG_HR_MAX).nullable().optional(),
               maxHr: z.number().int().min(MAX_HR_MIN).max(MAX_HR_MAX).nullable().optional(),
               // v16 (issue #558, slice 3): machine settings of a cardio set,
@@ -1076,10 +1100,14 @@ export async function POST(req: Request) {
     const nativePayload = payload.native as NativeBackup | undefined;
     if (nativePayload) {
       try {
-        validateNativeBackup(nativePayload, {
-          sessions: payload.sessions.length,
-          bodyweights: (payload.bodyweightEntries ?? []).length,
-        });
+        validateNativeBackup(
+          nativePayload,
+          {
+            sessions: payload.sessions.length,
+            bodyweights: (payload.bodyweightEntries ?? []).length,
+          },
+          payload.version,
+        );
       } catch (err) {
         const code = err instanceof Error ? err.message : 'INVALID_NATIVE';
         throw new ApiError(
@@ -1088,7 +1116,9 @@ export async function POST(req: Request) {
             ? 'This backup contains duplicate native record IDs.'
             : code === 'SECRET'
               ? 'This backup contains credentials and cannot be restored.'
-              : 'This backup links native records to sessions or body weights that are not in the backup.',
+              : code === 'INVALID_PAYLOAD'
+                ? 'This backup contains invalid or unsupported native review data.'
+                : 'This backup links native records to sessions or body weights that are not in the backup.',
         );
       }
     }
@@ -1135,6 +1165,21 @@ export async function POST(req: Request) {
       const parsedPreferences = parseMachinePreferencesInput(payload.machinePreferences);
       if (!parsedPreferences.ok) throw new ApiError(400, parsedPreferences.reason);
       importedPreferences = parsedPreferences.value;
+    }
+    // v22 kind-specific cardio field consistency, validated before any purge.
+    for (const session of payload.sessions) {
+      for (const set of session.sets) {
+        const hasTypedDistance = set.enteredDistance != null || set.enteredDistanceUnit != null;
+        if (hasTypedDistance && (set.enteredDistance == null || set.enteredDistanceUnit == null)) {
+          throw new ApiError(400, 'This backup contains incomplete cardio distance metadata.');
+        }
+        if ((set.cardioActivity != null || hasTypedDistance) && set.durationSec == null) {
+          throw new ApiError(400, 'This backup contains cardio metadata on a non-cardio set.');
+        }
+        if (set.enteredDistanceUnit != null && set.distanceM == null) {
+          throw new ApiError(400, 'This backup contains a typed distance without a distance.');
+        }
+      }
     }
 
     await db.$transaction(
@@ -1481,6 +1526,10 @@ export async function POST(req: Request) {
                 rir: set.rir ?? null,
                 durationSec: set.durationSec ?? null,
                 distanceM: set.distanceM ?? null,
+                cardioActivity: set.durationSec != null ? (set.cardioActivity ?? null) : null,
+                enteredDistance: set.durationSec != null ? (set.enteredDistance ?? null) : null,
+                enteredDistanceUnit:
+                  set.durationSec != null ? (set.enteredDistanceUnit ?? null) : null,
                 avgHr: set.avgHr ?? null,
                 maxHr: set.maxHr ?? null,
                 // Machine settings (v16): only a cardio set (one with a
@@ -1685,26 +1734,64 @@ export async function POST(req: Request) {
             });
             sampleMap.set(s.portableId, created.id);
           }
+          const rawRefKeys = new Set([
+            'existingSessionId',
+            'linkedSessionId',
+            'importedSessionId',
+            'gymId',
+            'existingEntryId',
+            'existingBodyweightEntryId',
+            'linkedBodyweightEntryId',
+          ]);
           for (const r of nativePayload.reviews) {
-            // Relink typed session/bodyweight references inside review payloads
-            // to the restored rows so an open overlap/conflict review still
-            // resolves against the right replacement, never a vanished ID.
+            // Reconstruct review payload reference fields solely from
+            // validated portable indexes into the newly created rows. Raw
+            // server IDs from v21 payloads are dropped, never persisted.
             const restoredPayload: Record<string, unknown> | null = r.payload
-              ? { ...r.payload }
+              ? Object.fromEntries(
+                  Object.entries(r.payload).filter(([key]) => !rawRefKeys.has(key)),
+                )
               : null;
             if (restoredPayload) {
+              // Re-map a portable gym name to the newly created owner gym.
+              if (typeof restoredPayload.gymName === 'string') {
+                const mappedGymId = gymIdByName.get(restoredPayload.gymName) ?? null;
+                if (mappedGymId) restoredPayload.gymId = mappedGymId;
+              }
+              delete restoredPayload.gymName;
               for (const [key, index] of Object.entries(r.payloadSessionRefs ?? {})) {
-                if (index === null || index === undefined) {
-                  restoredPayload[key] = null;
-                } else {
-                  restoredPayload[key] = restoredSessionIds[index] ?? null;
-                }
+                if (!rawRefKeys.has(key)) continue;
+                restoredPayload[key] =
+                  index === null || index === undefined
+                    ? null
+                    : (restoredSessionIds[index] ?? null);
               }
               for (const [key, index] of Object.entries(r.payloadBodyweightRefs ?? {})) {
-                if (index === null || index === undefined) {
+                if (!rawRefKeys.has(key)) continue;
+                restoredPayload[key] =
+                  index === null || index === undefined
+                    ? null
+                    : (restoredBodyweightIds[index] ?? null);
+              }
+              // A legacy v21 payload with an unmapped reference must not
+              // carry the old server ID forward.
+              for (const key of rawRefKeys) {
+                if (key === 'gymId') continue;
+                if (!Object.hasOwn(restoredPayload, key)) continue;
+                if (
+                  !Object.hasOwn(r.payloadSessionRefs ?? {}, key) &&
+                  !Object.hasOwn(r.payloadBodyweightRefs ?? {}, key)
+                ) {
                   restoredPayload[key] = null;
-                } else {
-                  restoredPayload[key] = restoredBodyweightIds[index] ?? null;
+                  continue;
+                }
+                if (
+                  (Object.hasOwn(r.payloadSessionRefs ?? {}, key) &&
+                    r.payloadSessionRefs?.[key as keyof typeof r.payloadSessionRefs] == null) ||
+                  (Object.hasOwn(r.payloadBodyweightRefs ?? {}, key) &&
+                    r.payloadBodyweightRefs?.[key as keyof typeof r.payloadBodyweightRefs] == null)
+                ) {
+                  restoredPayload[key] = null;
                 }
               }
             }
@@ -1727,6 +1814,7 @@ export async function POST(req: Request) {
                 resolution: r.resolution ?? null,
                 resolutionNote: r.resolutionNote ?? null,
                 resolutionIdempotencyKey: r.resolutionIdempotencyKey ?? null,
+                resolutionFingerprint: r.resolutionFingerprint ?? null,
                 linkedSessionId:
                   r.linkedSessionIndex != null
                     ? (restoredSessionIds[r.linkedSessionIndex] ?? null)

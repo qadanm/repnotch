@@ -119,12 +119,21 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
     [locale],
   );
 
-  const chartPoints = points.map((point) => ({
-    at: point.at,
-    load: Number(formatDisplayWeight(point.lb, weightUnit)),
-    reps: point.reps,
-  }));
-  const distinctDates = new Set(points.map((point) => localDay(new Date(point.at)))).size;
+  // Conservative chart eligibility: exact identified equipment only, with at
+  // least two points on different local dates. Unknown identities are table
+  // only. Points keep their actual rep counts; no line is drawn between sets
+  // with different reps and no "stronger" claim is made from unequal reps.
+  const chartPoints =
+    !chosen || chosen.unknown
+      ? []
+      : points.map((point) => ({
+          at: point.at,
+          load: Number(formatDisplayWeight(point.lb, weightUnit)),
+          reps: point.reps,
+        }));
+  const distinctDates = new Set(
+    (!chosen || chosen.unknown ? [] : points).map((point) => localDay(new Date(point.at))),
+  ).size;
   const canChart = chartPoints.length >= 2 && distinctDates >= 2;
   const chosenName = chosen ? displayName(chosen) : '';
 
@@ -355,7 +364,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
             </div>
           ) : (
             <p className="rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">
-              {t('chartNotEnough')}
+              {chosen.unknown ? t('unknownHint') : t('chartNotEnough')}
             </p>
           )}
 
@@ -401,7 +410,21 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                   >
                     <td className="px-2 py-2 align-top">{dateTime.format(new Date(point.at))}</td>
                     <td className="px-2 py-2 align-top font-semibold">
-                      {formatDisplayWeight(point.lb, weightUnit)} {unitLabel}
+                      {point.enteredWeight &&
+                      (point.enteredUnit === 'lb' || point.enteredUnit === 'kg') ? (
+                        <>
+                          {point.enteredWeight} {point.enteredUnit}
+                          {point.enteredUnit !== unitLabel && (
+                            <span className="ml-1 block text-xs font-normal text-muted-foreground">
+                              ≈ {formatDisplayWeight(point.lb, weightUnit)} {unitLabel}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {formatDisplayWeight(point.lb, weightUnit)} {unitLabel}
+                        </>
+                      )}
                     </td>
                     <td className="px-2 py-2 align-top">{point.reps}</td>
                     <td className="px-2 py-2 align-top text-muted-foreground">

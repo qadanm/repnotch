@@ -97,9 +97,9 @@ async function signup(page: Page, name = 'Machine E2E', email = uniqueEmail()) {
 }
 
 async function openMachines(page: Page) {
-  // On a default walk-first weekday Today's secondary action is "Start optional
-  // workout"; both it and a lifting-day "Start workout" open the same draft.
-  const start = page.getByRole('button', { name: /^(Start workout|Start optional workout)$/ });
+  // Planned lifting days show "Start workout"; off-plan days show the
+  // machine-first "Start machine workout". Both open the same draft.
+  const start = page.getByRole('button', { name: /^(Start workout|Start machine workout)$/ });
   const resume = page.getByRole('link', { name: 'Resume workout', exact: true });
   await expect(start.or(resume).first()).toBeVisible();
   if (await start.count()) await start.click();
@@ -112,6 +112,20 @@ async function openIdleMachines(page: Page) {
   await page.goto('/machines');
   await expect(page.locator('#plan-heading')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Daily walk' })).toBeVisible();
+}
+
+// Legacy walk affordance tests opt in to a saved walk goal explicitly; new
+// accounts default to no goal and Today never promotes walking.
+async function enableLegacyWalkGoal(page: Page, miles = '1') {
+  await page.goto('/more/preferences');
+  const box = page.getByLabel('Show a personal daily walk goal (optional)');
+  if (!(await box.isChecked())) await box.check();
+  await page.getByLabel('Daily walk goal (miles)').fill(miles);
+  await page.getByRole('button', { name: 'Apply preferences' }).click();
+  await expect(page.getByText('Preferences saved. New sessions will use them.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
 }
 
 async function startWorkout(page: Page) {
@@ -308,7 +322,8 @@ test('new account: Today starts one direct workout with blank weight and no fake
   await signup(page);
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add cardio', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log walk', exact: true })).toHaveCount(0);
   await expect(page.locator('#other-training')).toHaveCount(0);
   await openMachines(page);
   await expect(page.getByLabel('Load (lb)', { exact: true })).toHaveValue('');
@@ -907,6 +922,7 @@ test('walking: two half-mile walks total one mile and do not inflate strength to
   page,
 }) => {
   await signup(page);
+  await enableLegacyWalkGoal(page);
   await openIdleMachines(page);
   const walk = page.locator('section', { has: page.getByRole('heading', { name: 'Daily walk' }) });
   for (const leg of [1, 2]) {
@@ -918,13 +934,19 @@ test('walking: two half-mile walks total one mile and do not inflate strength to
     });
   }
   await page.goto('/');
-  await expect(page.getByTestId('today-week-summary')).toContainText(
-    '0 of 3 workouts · 1.00 mi walked',
-  );
+  const todayCardio = page.getByRole('region', { name: 'Optional cardio' });
+  await expect(todayCardio.getByRole('listitem')).toHaveCount(2, { timeout: 15_000 });
+  // Legacy v2 walks have no typed unit, so recent activity converts the
+  // stored metres once to the account's display distance unit (here km).
+  await expect(todayCardio.getByRole('listitem').filter({ hasText: '0.8 km' })).toHaveCount(2);
+  await expect(todayCardio.getByRole('listitem').filter({ hasText: '10:00' })).toHaveCount(2);
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
+  await expect(page.getByText(/\/ 1 mi today/)).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId('today-week-summary')).toContainText(
-    '0 of 3 workouts · 1.00 mi walked',
-  );
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
+  await expect(
+    page.getByRole('region', { name: 'Optional cardio' }).getByRole('listitem'),
+  ).toHaveCount(2);
   await page.goto('/machines');
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible();
   await page.goto('/progress');
@@ -1012,6 +1034,7 @@ test('apple health: imports a ZIP walk and weight, refreshes the tracker, and re
 }, testInfo) => {
   test.setTimeout(90_000);
   await signup(page);
+  await enableLegacyWalkGoal(page);
   await openIdleMachines(page);
   const now = new Date();
   const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
@@ -1035,9 +1058,14 @@ test('apple health: imports a ZIP walk and weight, refreshes the tracker, and re
   // Tracker refreshed automatically after the import.
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible({ timeout: 15_000 });
   await page.goto('/');
-  await expect(page.getByTestId('today-week-summary')).toContainText(
-    '0 of 3 workouts · 1.00 mi walked',
-  );
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
+  await expect(
+    page
+      .getByRole('region', { name: 'Optional cardio' })
+      .getByRole('listitem')
+      .filter({ hasText: '20:00' })
+      .first(),
+  ).toBeVisible({ timeout: 15_000 });
   const weights = (await (await page.request.get('/api/bodyweight')).json()) as Array<{
     weightKg: number;
     source?: string;
@@ -1069,6 +1097,7 @@ test('apple health: review skips walks overlapping a manual walk, shows missing 
 }, testInfo) => {
   test.setTimeout(120_000);
   await signup(page);
+  await enableLegacyWalkGoal(page);
   await openIdleMachines(page);
   const walkSection = page.locator('section', {
     has: page.getByRole('heading', { name: 'Daily walk' }),
@@ -1105,9 +1134,9 @@ test('apple health: review skips walks overlapping a manual walk, shows missing 
   await expect(page.getByText('1.00 / 1 mile today')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('1 walk without a distance is not counted')).toBeVisible();
   await page.goto('/');
-  await expect(page.getByTestId('today-week-summary')).toContainText(
-    '0 of 3 workouts · 1.00 mi walked',
-  );
+  await expect(page.getByTestId('today-week-summary')).toContainText('0 of 3 workouts');
+  const reviewCardio = page.getByRole('region', { name: 'Optional cardio' });
+  await expect(reviewCardio.getByRole('listitem')).toHaveCount(2, { timeout: 15_000 });
 
   // Manual walk + imported missing-distance walk: two sessions, not three.
   await page.reload();

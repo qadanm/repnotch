@@ -4,8 +4,7 @@ export type TodayKind =
   | 'resume'
   | 'view-session'
   | 'start'
-  | 'walk'
-  | 'overview';
+  | 'start-optional';
 
 export interface TodayAction {
   kind: TodayKind;
@@ -18,13 +17,18 @@ export interface TodayInput {
   draft: { id: string } | null;
   liftedToday: boolean;
   plannedLift: boolean;
-  walkEnabled: boolean;
-  walkRemainingM: number;
 }
 
 export function todayAction(input: TodayInput): TodayAction;
 
-export type SyncOperationStatus = 'queued' | 'pending' | 'syncing' | 'action-required' | 'saved';
+export type SyncOperationStatus =
+  | 'queued'
+  | 'pending'
+  | 'syncing'
+  | 'action-required'
+  | 'review-required'
+  | 'saved'
+  | 'resolved';
 
 export interface SyncOperation {
   status: SyncOperationStatus | string;
@@ -34,7 +38,8 @@ export type SyncState =
   | { kind: 'idle'; count: 0 }
   | { kind: 'syncing'; count: number }
   | { kind: 'pending'; count: number }
-  | { kind: 'action-required'; count: number; actionRequired: number };
+  | { kind: 'action-required'; count: number; actionRequired: number }
+  | { kind: 'review'; count: number; review: number };
 
 export function syncStatus(operations: readonly SyncOperation[]): SyncState;
 
@@ -71,7 +76,6 @@ export type DayPrimary =
   | 'review-finish'
   | 'view-session'
   | 'start'
-  | 'walk'
   | 'start-optional';
 
 export interface ProjectDayInput {
@@ -98,15 +102,12 @@ export interface ProjectDayInput {
   }>;
   today: string;
   plannedLift: boolean;
-  walkEnabled: boolean;
-  walkRemainingM: number;
 }
 
 export interface DayProjection {
   primary: DayPrimary;
-  secondary: string | null;
   canCreateDraft: boolean;
-  walkAvailable: boolean;
+  cardioAvailable: boolean;
   draftId?: string;
   sessionId?: string;
   complete?: boolean;

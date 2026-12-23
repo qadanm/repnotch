@@ -371,6 +371,26 @@ export interface MachineSetupRecord {
   readonly adjustments: string;
   readonly stepLb: number | null;
   readonly stackPinsLb: readonly number[];
+  // Phase 6 chooser ordering: most recently used exact equipment first.
+  readonly lastUsedAt?: number | null;
+}
+
+export type CardioActivity = 'walk' | 'treadmill' | 'bike' | 'elliptical';
+
+export interface CardioRecentEntry {
+  readonly sessionId: string;
+  readonly setId: string;
+  readonly at: number;
+  readonly localDate: string | null;
+  readonly timeZone: string | null;
+  readonly datePrecision: string | null;
+  readonly activity: CardioActivity | null;
+  readonly exerciseName: string;
+  readonly durationSec: number;
+  readonly distanceM: number | null;
+  readonly enteredDistance: string | null;
+  readonly enteredDistanceUnit: 'mi' | 'km' | null;
+  readonly source: 'manual' | 'imported';
 }
 
 export interface PreviousResult {
@@ -421,6 +441,9 @@ export interface MachineSnapshot {
   readonly setups: readonly MachineSetupRecord[];
   readonly previous: readonly PreviousResult[];
   readonly weekSessions: readonly WeekSessionData[];
+  readonly recentCardio?: readonly CardioRecentEntry[];
+  readonly openCardioReviewCount?: number;
+  readonly distanceUnit?: 'mi' | 'km';
   readonly weights: readonly WeightEntryData[];
   readonly waists: readonly WaistEntryData[];
   // Recent import keys (`machines:<uuid>`) for draft reconciliation.

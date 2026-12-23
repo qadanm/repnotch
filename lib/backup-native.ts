@@ -102,6 +102,7 @@ export interface NativeBackupReview {
   payloadSessionRefs?: {
     existingSessionId?: number | null;
     linkedSessionId?: number | null;
+    importedSessionId?: number | null;
   };
   payloadBodyweightRefs?: {
     existingEntryId?: number | null;
@@ -112,6 +113,7 @@ export interface NativeBackupReview {
   resolution: string | null;
   resolutionNote: string | null;
   resolutionIdempotencyKey: string | null;
+  resolutionFingerprint: string | null;
   linkedSessionIndex: number | null;
   linkedBodyweightIndex: number | null;
   provenance: string | null;
@@ -139,6 +141,7 @@ export function buildNativeBackup(input: {
   reviews: Row[];
   sessionIndexById: Map<string, number>;
   bodyweightIndexById: Map<string, number>;
+  gymNameById?: Map<string, string>;
 }): NativeBackup {
   const sessionRef = (id: string | null | undefined) =>
     id && input.sessionIndexById.has(id) ? input.sessionIndexById.get(id)! : null;
@@ -217,7 +220,27 @@ export function buildNativeBackup(input: {
       createdAt: (s.createdAt as Date).toISOString(),
     })),
     reviews: input.reviews.map((r) => {
-      const payload = (r.payload as Row | null) ?? null;
+      const rawPayload = (r.payload as Row | null) ?? null;
+      // v22 never carries raw server identifiers inside review payloads; only
+      // validated portable indexes in payloadSessionRefs/BodyweightRefs.
+      const payload = rawPayload ? { ...rawPayload } : null;
+      if (payload) {
+        if (typeof payload.gymId === 'string') {
+          const gymName = input.gymNameById?.get(payload.gymId);
+          if (gymName) payload.gymName = gymName;
+        }
+        for (const key of [
+          'existingSessionId',
+          'linkedSessionId',
+          'importedSessionId',
+          'existingEntryId',
+          'existingBodyweightEntryId',
+          'linkedBodyweightEntryId',
+          'gymId',
+        ]) {
+          delete payload[key];
+        }
+      }
       return {
         portableId: r.id,
         instanceId: r.instanceId,
@@ -231,18 +254,20 @@ export function buildNativeBackup(input: {
         revision: r.revision,
         payload,
         payloadSessionRefs: compactRefs({
-          existingSessionId: sessionRefValue(payload, 'existingSessionId'),
-          linkedSessionId: sessionRefValue(payload, 'linkedSessionId'),
+          existingSessionId: sessionRefValue(rawPayload, 'existingSessionId'),
+          linkedSessionId: sessionRefValue(rawPayload, 'linkedSessionId'),
+          importedSessionId: sessionRefValue(rawPayload, 'importedSessionId'),
         }),
         payloadBodyweightRefs: compactRefs({
-          existingEntryId: bodyweightRefValue(payload, 'existingEntryId'),
-          existingBodyweightEntryId: bodyweightRefValue(payload, 'existingBodyweightEntryId'),
-          linkedBodyweightEntryId: bodyweightRefValue(payload, 'linkedBodyweightEntryId'),
+          existingEntryId: bodyweightRefValue(rawPayload, 'existingEntryId'),
+          existingBodyweightEntryId: bodyweightRefValue(rawPayload, 'existingBodyweightEntryId'),
+          linkedBodyweightEntryId: bodyweightRefValue(rawPayload, 'linkedBodyweightEntryId'),
         }),
         eventAt: r.eventAt ? (r.eventAt as Date).toISOString() : null,
         resolution: r.resolution ?? null,
         resolutionNote: r.resolutionNote ?? null,
         resolutionIdempotencyKey: r.resolutionIdempotencyKey ?? null,
+        resolutionFingerprint: r.resolutionFingerprint ?? null,
         linkedSessionIndex: sessionRef(r.linkedSessionId),
         linkedBodyweightIndex: bodyweightRef(r.linkedBodyweightEntryId),
         provenance: r.provenance ?? null,
@@ -255,16 +280,104 @@ export function buildNativeBackup(input: {
   };
 }
 
-// Validate referential integrity and duplicate portable IDs before any
-// destructive replacement. Throws plain Error with a stable code.
+// Phase 6 portable-native validation. No raw server identifiers may persist
+// inside review payloads: reference fields are reconstructed solely from
+// validated portable indexes. v21 compatibility accepts legacy raw reference
+// keys only when the corresponding portable index is also present; v22+
+// exports omit raw keys entirely.
+const RAW_REF_KEYS = new Set([
+  'existingSessionId',
+  'linkedSessionId',
+  'importedSessionId',
+  'gymId',
+  'existingEntryId',
+  'existingBodyweightEntryId',
+  'linkedBodyweightEntryId',
+]);
+
+const CARDIO_PAYLOAD_KEYS = new Set([
+  'kind',
+  'eventKind',
+  'source',
+  'activity',
+  'family',
+  'durationSec',
+  'distance',
+  'distanceValue',
+  'distanceUnit',
+  'distanceM',
+  'localDate',
+  'timeZone',
+  'datePrecision',
+  'startInstant',
+  'gymId',
+  'details',
+  'startAt',
+  'endAt',
+  'miles',
+  'minutes',
+  'fingerprint',
+  'operationId',
+  'existingStartAt',
+  'existingEndAt',
+  'existingSource',
+  'existingLocalDate',
+  'existingActivity',
+  'existingDistanceM',
+  'existingDurationSec',
+  'existingEnteredDistance',
+  'existingEnteredDistanceUnit',
+  'gymName',
+]);
+const BODY_MASS_PAYLOAD_KEYS = new Set([
+  'kind',
+  'source',
+  'kg',
+  'dayStart',
+  'dayEnd',
+  'existingKg',
+  'existingMeasuredAt',
+]);
+const DUPLICATE_PAYLOAD_KEYS = new Set(['eventKind', 'source', 'existingTombstone']);
+const DELETION_PAYLOAD_KEYS = new Set(['source', 'deletedAt']);
+
+function isPlainScalar(value: unknown): boolean {
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+function validateNestedPayload(key: string, value: unknown): void {
+  if (key !== 'distance' && key !== 'details') throw new Error('INVALID_PAYLOAD');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('INVALID_PAYLOAD');
+  }
+  const obj = value as Record<string, unknown>;
+  const allowed =
+    key === 'distance' ? ['unit', 'value'] : ['speedKmh', 'inclinePct', 'resistanceLevel'];
+  if (Object.keys(obj).some((k) => !allowed.includes(k))) throw new Error('INVALID_PAYLOAD');
+  if (key === 'distance') {
+    if (!['mi', 'km'].includes(obj.unit as string)) throw new Error('INVALID_PAYLOAD');
+    if (typeof obj.value !== 'number' || !Number.isFinite(obj.value) || obj.value <= 0) {
+      throw new Error('INVALID_PAYLOAD');
+    }
+  }
+}
+
 export function validateNativeBackup(
   native: NativeBackup,
   counts: { sessions: number; bodyweights: number },
+  version = 22,
 ): void {
   const unique = (items: Array<{ portableId: string }>, code: string) => {
     const seen = new Set<string>();
     for (const item of items) {
-      if (!item.portableId || seen.has(item.portableId)) throw new Error(code);
+      if (typeof item.portableId !== 'string' || !item.portableId || seen.has(item.portableId)) {
+        throw new Error(code);
+      }
       seen.add(item.portableId);
     }
     return seen;
@@ -280,14 +393,21 @@ export function validateNativeBackup(
     }
   };
   const deviceSourceIds = new Set<string>();
+  const deviceSourceById = new Map<string, string>();
   for (const d of native.devices) {
-    if (deviceSourceIds.has(d.sourceId)) throw new Error('DUPLICATE_ID');
+    if (typeof d.sourceId !== 'string' || !d.sourceId || deviceSourceIds.has(d.sourceId)) {
+      throw new Error('DUPLICATE_ID');
+    }
     deviceSourceIds.add(d.sourceId);
+    deviceSourceById.set(d.portableId, d.sourceId);
   }
   const receiptKeys = new Set<string>();
   for (const r of native.receipts) {
     if (!r.devicePortableId || !devices.has(r.devicePortableId)) throw new Error('INVALID_LINK');
     if (r.reviewPortableId && !reviews.has(r.reviewPortableId)) throw new Error('INVALID_LINK');
+    if (deviceSourceById.get(r.devicePortableId) !== r.sourceId) {
+      throw new Error('INVALID_LINK');
+    }
     const receiptKey = `${r.devicePortableId}\u0000${r.operationId}\u0000${r.kind}`;
     if (receiptKeys.has(receiptKey)) throw new Error('DUPLICATE_ID');
     receiptKeys.add(receiptKey);
@@ -297,6 +417,7 @@ export function validateNativeBackup(
   const sampleKeys = new Set<string>();
   for (const s of native.samples) {
     if (s.receiptPortableId && !receipts.has(s.receiptPortableId)) throw new Error('INVALID_LINK');
+    if (!deviceSourceIds.has(s.sourceId)) throw new Error('INVALID_LINK');
     const sampleKey = `${s.instanceId}\u0000${s.sampleKey}`;
     if (sampleKeys.has(sampleKey)) throw new Error('DUPLICATE_ID');
     sampleKeys.add(sampleKey);
@@ -326,5 +447,73 @@ export function validateNativeBackup(
     }
     checkIndex(r.linkedSessionIndex, counts.sessions, 'INVALID_LINK');
     checkIndex(r.linkedBodyweightIndex, counts.bodyweights, 'INVALID_LINK');
+    if (
+      r.resolutionFingerprint != null &&
+      (typeof r.resolutionFingerprint !== 'string' ||
+        !/^[0-9a-f]{64}$/i.test(r.resolutionFingerprint))
+    ) {
+      throw new Error('INVALID_PAYLOAD');
+    }
+
+    const payload = r.payload;
+    if (payload !== null && payload !== undefined) {
+      if (
+        typeof payload !== 'object' ||
+        Array.isArray(payload) ||
+        Object.getPrototypeOf(payload) !== Object.prototype
+      ) {
+        throw new Error('INVALID_PAYLOAD');
+      }
+      let serialized: string;
+      try {
+        serialized = JSON.stringify(payload);
+      } catch {
+        throw new Error('INVALID_PAYLOAD');
+      }
+      if (serialized.length > 8192) throw new Error('INVALID_PAYLOAD');
+      const allowedBase =
+        r.reason === 'missing-distance' || r.reason === 'overlap-review'
+          ? CARDIO_PAYLOAD_KEYS
+          : r.reason === 'body-mass-day-has-entry'
+            ? BODY_MASS_PAYLOAD_KEYS
+            : r.reason === 'duplicate-sample-review'
+              ? DUPLICATE_PAYLOAD_KEYS
+              : r.reason === 'deletion-review-required'
+                ? DELETION_PAYLOAD_KEYS
+                : new Set<string>();
+      const sessionRefs = r.payloadSessionRefs ?? {};
+      const bodyweightRefs = r.payloadBodyweightRefs ?? {};
+      for (const [key, value] of Object.entries(payload)) {
+        if (RAW_REF_KEYS.has(key)) {
+          if (value === null || value === undefined) continue;
+          // Legacy v21 files included raw IDs alongside portable indexes;
+          // never accept them without the corresponding validated index.
+          if (version >= 22) throw new Error('INVALID_PAYLOAD');
+          const hasRef = Object.hasOwn(sessionRefs, key) || Object.hasOwn(bodyweightRefs, key);
+          if (!hasRef) throw new Error('INVALID_LINK');
+          continue;
+        }
+        if (!allowedBase.has(key)) throw new Error('INVALID_PAYLOAD');
+        if (isPlainScalar(value)) {
+          if (typeof value === 'string' && value.length > 2000) {
+            throw new Error('INVALID_PAYLOAD');
+          }
+          continue;
+        }
+        validateNestedPayload(key, value);
+      }
+      // Reject a payload reference index for a field not allowed by reason.
+      if (r.reason === 'body-mass-day-has-entry') {
+        if (
+          Object.keys(sessionRefs).length > 0 ||
+          Object.keys(bodyweightRefs).some((key) => key !== 'existingEntryId')
+        ) {
+          throw new Error('INVALID_LINK');
+        }
+      }
+      if (r.reason === 'missing-distance' || r.reason === 'overlap-review') {
+        if (Object.keys(bodyweightRefs).length > 0) throw new Error('INVALID_LINK');
+      }
+    }
   }
 }

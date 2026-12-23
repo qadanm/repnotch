@@ -264,7 +264,7 @@ test('physical identity: unidentified gear is explicit, starts with blank load a
   ).toHaveCount(0);
 });
 
-test('walk dialog: blank defaults, explicit 1 mi preset, local close before flush and pending vs confirmed totals', async ({
+test('cardio dialog: blank defaults, local IDB commit before flush, pending vs confirmed and typed backup', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -279,49 +279,51 @@ test('walk dialog: blank defaults, explicit 1 mi preset, local close before flus
   await page.route('**/api/machines', async (route) => {
     const request = route.request();
     if (request.method() !== 'POST') return route.continue();
-    let parsed: { kind?: string } | null = null;
+    let parsed: { kind?: string; activity?: string } | null = null;
     try {
-      parsed = JSON.parse(request.postData() ?? '{}') as { kind?: string };
+      parsed = JSON.parse(request.postData() ?? '{}') as { kind?: string; activity?: string };
     } catch {
       parsed = null;
     }
-    if (parsed?.kind === 'walk') {
+    if (parsed?.kind === 'cardio' && parsed.activity === 'walk') {
       walkRequests += 1;
       await held;
       return route.fulfill({
         status: 503,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'Synthetic offline walk' }),
+        body: JSON.stringify({ error: 'Synthetic offline cardio' }),
       });
     }
     return route.continue();
   });
 
-  await page.getByRole('button', { name: 'Log walk', exact: true }).first().click();
+  const cardio = page.getByRole('region', { name: 'Optional cardio' });
+  await cardio.getByRole('button', { name: 'Add cardio', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Miles')).toHaveValue('');
-  await expect(dialog.getByLabel('Minutes')).toHaveValue('');
-  await dialog.getByRole('button', { name: 'Use 1 mi preset', exact: true }).click();
-  await expect(dialog.getByLabel('Miles')).toHaveValue('1');
-  await expect(dialog.getByLabel('Minutes')).toHaveValue('20');
-  await dialog.getByLabel('Miles').fill('0.5');
-  await dialog.getByLabel('Minutes').fill('10');
+  await dialog.getByRole('button', { name: /^Walk/ }).click();
+  await expect(dialog.getByLabel('Duration (minutes)')).toHaveValue('');
+  await expect(dialog.getByLabel('Distance (optional)')).toHaveValue('');
+  await expect(dialog.getByRole('button', { name: 'Save cardio', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Unit').selectOption('mi');
+  await dialog.getByLabel('Distance (optional)').fill('0.5');
+  await dialog.getByLabel('Duration (minutes)').fill('10');
   const clickedAt = Date.now();
-  await dialog.getByRole('button', { name: 'Save walk', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save cardio', exact: true }).click();
   // Local IndexedDB commit closes the dialog before the held network flush.
   await expect(dialog).toBeHidden({ timeout: 1500 });
   expect(Date.now() - clickedAt).toBeLessThan(1500);
   await expect.poll(() => walkRequests, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
-  await expect(page.getByText('0.50 mi waiting to sync')).toBeVisible();
-  await expect(page.getByText('0.00 / 1 mi today').first()).toBeVisible();
+  await expect(cardio.getByText('1 activity waiting to sync')).toBeVisible();
+  await expect(page.getByText(/\/ 1 mi today/)).toHaveCount(0);
   expect(releaseFetch).toBeTruthy();
   releaseFetch!();
-  // The failed flush leaves the immutable walk queued, never counted as confirmed.
+  // The failed flush leaves the immutable cardio operation queued, never
+  // counted as confirmed.
   await expect(page.getByTestId('sync-status')).toContainText(/waiting to sync/, {
     timeout: 15_000,
   });
-  await expect(page.getByText('0.00 / 1 mi today').first()).toBeVisible();
+  await expect(cardio.getByText('1 activity waiting to sync')).toBeVisible();
 
   const outbox = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -340,32 +342,61 @@ test('walk dialog: blank defaults, explicit 1 mi preset, local close before flus
     db.close();
     return rows;
   });
-  const queuedWalk = outbox.find((row) => row.kind === 'walk');
+  const queuedWalk = outbox.find((row) => row.kind === 'cardio');
   expect(queuedWalk).toBeTruthy();
   expect(['queued', 'syncing', 'action-required']).toContain(queuedWalk!.status);
   const queuedBody = JSON.parse(queuedWalk!.body) as Record<string, unknown>;
   expect(queuedBody).toMatchObject({
-    version: 2,
-    kind: 'walk',
-    miles: 0.5,
-    minutes: 10,
+    version: 3,
+    kind: 'cardio',
+    activity: 'walk',
+    durationSec: 600,
+    distance: { value: 0.5, unit: 'mi' },
     generation: 1,
   });
   expect(typeof queuedBody.localDate).toBe('string');
-  expect(typeof queuedBody.timeZone).toBe('string');
-  expect(['interval', 'date-only']).toContain(queuedBody.datePrecision);
+  expect(typeof queuedBody.zone).toBe('string');
 
-  // Reconnect after the short retry backoff: the queued walk flushes once with
-  // the same immutable operation and becomes confirmed.
+  // Reconnect after the short retry backoff: the queued operation flushes once
+  // with the same immutable body and becomes confirmed.
   await page.unroute('**/api/machines');
   await page.waitForTimeout(2300);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.getByText('0.50 / 1 mi today').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('0.50 mi waiting to sync')).toHaveCount(0);
+  await expect(cardio.getByRole('listitem').filter({ hasText: '0.5 mi' }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText('1 activity waiting to sync')).toHaveCount(0);
   const backup = (await (await page.request.get('/api/backup')).json()) as {
-    sessions: Array<{ sets: Array<{ exerciseName: string | null }> }>;
+    sessions: Array<{
+      sets: Array<{
+        exerciseName: string | null;
+        cardioActivity: string | null;
+        enteredDistance: string | null;
+        enteredDistanceUnit: string | null;
+        durationSec: number | null;
+      }>;
+    }>;
   };
-  expect(
-    backup.sessions.filter((session) => session.sets.some((set) => set.exerciseName === 'Walking')),
-  ).toHaveLength(1);
+  const walks = backup.sessions.filter((session) =>
+    session.sets.some((set) => set.exerciseName === 'Walking'),
+  );
+  expect(walks).toHaveLength(1);
+  expect(walks[0]!.sets[0]).toMatchObject({
+    cardioActivity: 'walk',
+    enteredDistance: '0.5',
+    enteredDistanceUnit: 'mi',
+    durationSec: 600,
+  });
+  // The recorded set appears in machine/cardio history with typed distance and
+  // source/precision labels, not generic strength metrics.
+  await page.goto('/history');
+  await page.locator('a[href^="/history/"]').first().click();
+  await expect(page.getByRole('heading', { name: 'Cardio', level: 1 })).toBeVisible();
+  const detail = page.getByTestId('cardio-session-detail');
+  await expect(detail).toContainText('Walk');
+  await expect(detail).toContainText('10:00');
+  await expect(detail).toContainText('0.5 mi');
+  await expect(detail).toContainText('Manual entry');
+  await expect(detail).toContainText('Date only · no start time recorded');
+  await expect(detail).not.toContainText('1RM');
 });

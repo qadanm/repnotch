@@ -1,9 +1,11 @@
 import type { Prisma } from '@/prisma/generated/client';
 import { candidateOverlap } from '@/lib/machines-identity.mjs';
+import { cardioFamilyForExerciseName, cardioFamilyOf } from '@/lib/phase6-contracts.mjs';
 
 type Tx = Prisma.TransactionClient;
 
 export type WalkSource = 'manual' | 'native' | 'import';
+export type CardioFamily = 'walking' | 'cycling' | 'elliptical';
 
 export function walkSourceOf(importKey: string | null | undefined): WalkSource {
   if (importKey?.startsWith('machines:')) return 'manual';
@@ -20,6 +22,9 @@ export interface WalkCandidateInput {
   zone?: string | null;
   startedAt: number;
   completedAt: number;
+  // Phase 6: optional cardio family; omitted keeps the Phase 5 walking scope.
+  family?: CardioFamily;
+  activity?: string | null;
 }
 
 export interface WalkOverlapRecord {
@@ -33,6 +38,10 @@ export interface WalkOverlapRecord {
   precision: 'date-only' | 'interval';
   distanceM: number | null;
   durationSec: number | null;
+  family?: CardioFamily;
+  activity?: string | null;
+  enteredDistance?: string | null;
+  enteredDistanceUnit?: string | null;
 }
 
 const WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -51,23 +60,20 @@ function nearbyLocalDates(seeds: Array<string | null | undefined>): string[] {
   return [...dates];
 }
 
-// Shared server overlap policy for every manual/native/import path. Loads only
-// this owner's Walking sets in a bounded window around the incoming event,
-// then applies the pure symmetric candidateOverlap rule. Imported XML/FIT
-// activities keep their own duplicate pipeline; native ingest and manual v2
-// walks both call this helper so manual-after-native and native-after-manual
-// produce the same durable review.
-export async function findWalkOverlap(
+// Shared server overlap policy for every manual/native/import cardio path.
+// Loads only this owner's cardio sets in a bounded window around the incoming
+// event (plus nearby calendar dates for date-only rows), maps explicit or
+// inherited exercise identity to a canonical family for comparison only, and
+// applies the symmetric pure overlap rule. Generic running/other cardio with
+// no supported family is never matched by guesswork.
+export async function findCardioOverlap(
   tx: Pick<Tx, 'set'>,
   userId: string,
   input: WalkCandidateInput,
 ): Promise<WalkOverlapRecord | null> {
+  const family = input.family ?? 'walking';
   const from = new Date(input.startedAt - WINDOW_MS);
   const to = new Date(input.completedAt + WINDOW_MS);
-  // Date-only walks carry their intended local day but their saved row may use
-  // the entry timestamp, not the historical interval. Include nearby calendar
-  // dates (UTC projection ±2 days) so a measured native/import walk still finds
-  // same-local-day date-only entries via the shared pure policy.
   const localDates = nearbyLocalDates([
     input.localDate,
     new Date(input.startedAt).toISOString().slice(0, 10),
@@ -76,7 +82,7 @@ export async function findWalkOverlap(
   const rows = await tx.set.findMany({
     where: {
       session: { userId, finishedAt: { not: null } },
-      exercise: { name: 'Walking', category: 'CARDIO' },
+      exercise: { category: 'CARDIO' },
       OR: [
         { completedAt: { gte: from, lte: to } },
         { session: { startedAt: { gte: from, lte: to } } },
@@ -90,6 +96,10 @@ export async function findWalkOverlap(
       durationSec: true,
       completedAt: true,
       distanceM: true,
+      cardioActivity: true,
+      enteredDistance: true,
+      enteredDistanceUnit: true,
+      exercise: { select: { name: true } },
       session: {
         select: {
           id: true,
@@ -103,7 +113,13 @@ export async function findWalkOverlap(
       },
     },
   });
-  const existing: WalkOverlapRecord[] = rows.map((row) => {
+  const existing: WalkOverlapRecord[] = [];
+  for (const row of rows) {
+    const rowFamily = row.cardioActivity
+      ? cardioFamilyOf(row.cardioActivity)
+      : cardioFamilyForExerciseName(row.exercise.name);
+    if (!rowFamily || rowFamily !== family) continue;
+    if (rowFamily !== family) continue;
     const end =
       row.completedAt?.getTime() ??
       row.session.finishedAt?.getTime() ??
@@ -113,7 +129,7 @@ export async function findWalkOverlap(
         ? end - row.durationSec * 1000
         : row.session.startedAt.getTime();
     const precision = row.session.datePrecision === 'date-only' ? 'date-only' : 'interval';
-    return {
+    existing.push({
       sessionId: row.session.id,
       source: walkSourceOf(row.session.importKey),
       importKey: row.session.importKey,
@@ -124,10 +140,15 @@ export async function findWalkOverlap(
       precision,
       distanceM: row.distanceM ?? null,
       durationSec: row.durationSec ?? null,
-    };
-  });
+      family: rowFamily,
+      activity: row.cardioActivity ?? null,
+      enteredDistance: row.enteredDistance ?? null,
+      enteredDistanceUnit: row.enteredDistanceUnit ?? null,
+    });
+  }
   for (const row of existing) {
     if (row.sessionId === input.id) continue;
+    if (row.family !== family) continue;
     const match = candidateOverlap(
       {
         owner: userId,
@@ -155,4 +176,12 @@ export async function findWalkOverlap(
     if (match) return row;
   }
   return null;
+}
+
+export async function findWalkOverlap(
+  tx: Pick<Tx, 'set'>,
+  userId: string,
+  input: WalkCandidateInput,
+): Promise<WalkOverlapRecord | null> {
+  return findCardioOverlap(tx, userId, { ...input, family: 'walking' });
 }

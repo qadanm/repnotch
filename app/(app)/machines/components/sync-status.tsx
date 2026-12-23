@@ -25,8 +25,9 @@ import {
 } from '@/components/ui/dialog';
 
 export interface ReceiptResult {
-  status: 'checking' | 'confirmed' | 'not-found' | 'error';
+  status: 'checking' | 'confirmed' | 'not-found' | 'error' | 'review' | 'resolved';
   sessionId?: string;
+  reviewId?: string;
 }
 
 interface BarProps {
@@ -58,13 +59,15 @@ export function SyncStatusBar({ ops, notice, online = true, onOpenDetails }: Bar
       </p>
     );
   }
-  const urgent = status.kind === 'action-required';
+  const urgent = status.kind === 'action-required' || status.kind === 'review';
   const text =
     status.kind === 'action-required'
       ? s('actionRequired', { count: status.actionRequired })
-      : status.kind === 'syncing'
-        ? s('syncing')
-        : s('pendingSaved', { count: status.count });
+      : status.kind === 'review'
+        ? s('reviewRequired', { count: status.review })
+        : status.kind === 'syncing'
+          ? s('syncing')
+          : s('pendingSaved', { count: status.count });
   return (
     <div
       role={urgent ? 'alert' : 'status'}
@@ -124,6 +127,7 @@ function kindLabel(
 ): string {
   if (op.kind === 'lift') return t('kindLift');
   if (op.kind === 'walk') return t('kindWalk');
+  if (op.kind === 'cardio') return t('kindCardio');
   return t('kindSetup');
 }
 
@@ -132,7 +136,9 @@ function statusLabel(
   t: ReturnType<typeof useTranslations<'machines.sync'>>,
 ): string {
   if (op.status === 'saved') return t('savedStatus');
+  if (op.status === 'resolved') return t('resolvedStatus');
   if (op.status === 'action-required') return t('actionStatus');
+  if (op.status === 'review-required') return t('reviewStatus');
   if (op.status === 'syncing') return t('syncing');
   return t('pending');
 }
@@ -193,7 +199,7 @@ export function SyncSheet({
   const t = useTranslations('machines.sync');
   const s = useTranslations('machines.session');
   const [discardTarget, setDiscardTarget] = useState<MachineOutboxRecord | null>(null);
-  const active = ops.filter((op) => op.status !== 'saved');
+  const active = ops.filter((op) => op.status !== 'saved' && op.status !== 'resolved');
   const saved = ops
     .filter((op) => op.status === 'saved')
     .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
@@ -249,8 +255,21 @@ export function SyncSheet({
                       </p>
                     )}
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      {op.status === 'action-required' ? t('actionHelp') : t('queuedHelp')}
+                      {op.status === 'action-required'
+                        ? t('actionHelp')
+                        : op.status === 'review-required'
+                          ? t('reviewHelp')
+                          : t('queuedHelp')}
                     </p>
+                    {op.status === 'review-required' && (
+                      <Link
+                        href="/settings#health-reviews"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                        onClick={() => onOpenChange(false)}
+                      >
+                        {t('openReview')}
+                      </Link>
+                    )}
                     {receipt?.status === 'not-found' && (
                       <p role="status" className="text-sm font-medium">
                         {t('receiptNotFound')}
@@ -262,6 +281,23 @@ export function SyncSheet({
                         className="text-sm font-medium text-[hsl(var(--accent-text))]"
                       >
                         {t('receiptFailed')}
+                      </p>
+                    )}
+                    {receipt?.status === 'review' && (
+                      <div role="status" className="grid gap-1 text-sm">
+                        <p>{t('reviewHelp')}</p>
+                        <Link
+                          href="/settings#health-reviews"
+                          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                          onClick={() => onOpenChange(false)}
+                        >
+                          {t('openReview')}
+                        </Link>
+                      </div>
+                    )}
+                    {receipt?.status === 'resolved' && (
+                      <p role="status" className="text-sm font-medium">
+                        {t('resolvedStatus')}
                       </p>
                     )}
                     {receipt?.status === 'confirmed' && (

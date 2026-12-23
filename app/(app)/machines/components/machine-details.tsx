@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { Check } from 'lucide-react';
 import {
   MAX_LB,
   machineNumberPattern,
@@ -17,6 +18,7 @@ import {
   parseDisplayWeightToLb,
 } from '@/lib/machines-units';
 import type { MachineWeightUnit } from '@/lib/machines-preferences';
+import { equipmentChoices, type EquipmentChoice } from '@/lib/phase6-contracts.mjs';
 import {
   Dialog,
   DialogContent,
@@ -73,6 +75,14 @@ interface Props {
   weightUnit?: MachineWeightUnit;
   disabled?: boolean;
   setupForNumber?: (machineNumber: string) => MachineSetupRecord | null;
+  // Phase 6 exact-equipment quick chooser: active setups for the current gym,
+  // station and variant only. Selecting one switches to that exact physical
+  // unit (same machine number → same GymEquipment ID in this gym).
+  setupList?: readonly MachineSetupRecord[];
+  onSelectEquipment?: (
+    setup: MachineSetupRecord,
+  ) => Promise<'ok' | 'invalid' | 'conflict' | 'error'> | void;
+  onUseUnknown?: () => void;
   onSelectVariant: (variant: Variant) => Promise<void> | void;
   onSaveSetup: (values: SetupFormValues) => Promise<'ok' | 'invalid' | 'conflict' | 'error'>;
   onPickPhoto: (file: File) => Promise<PhotoActionResult>;
@@ -91,6 +101,9 @@ function MachineDetailsForm({
   weightUnit = 'LB',
   disabled = false,
   setupForNumber,
+  setupList = [],
+  onSelectEquipment,
+  onUseUnknown,
   onSelectVariant,
   onSaveSetup,
   onPickPhoto,
@@ -116,6 +129,7 @@ function MachineDetailsForm({
   const [alias, setAlias] = useState(setup?.alias ?? '');
   const [saving, setSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const setupTouched = useRef(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -159,6 +173,44 @@ function MachineDetailsForm({
     if (result === 'decode') return t('photoReadError');
     if (result === 'storage') return t('photoStorageError');
     return t('validationMachine');
+  }
+
+  const choices = equipmentChoices(setupList, { station, variant });
+  const currentEquipmentId = setup?.equipmentId ?? null;
+
+  function choiceDetail(choice: EquipmentChoice): string {
+    return choice.detailParts
+      .map((part) => {
+        if (part.kind === 'number') return `#${part.value}`;
+        if (part.kind === 'seat') return t('choiceSeat', { value: part.value });
+        if (part.kind === 'adjustments') return part.value;
+        return `ID ${part.value}`;
+      })
+      .join(' · ');
+  }
+
+  async function chooseEquipment(choice: EquipmentChoice) {
+    if (
+      hasSets ||
+      disabled ||
+      switching ||
+      choosing !== null ||
+      choice.id === currentEquipmentId ||
+      !onSelectEquipment
+    ) {
+      return;
+    }
+    const target = setupList.find((item) => item.equipmentId === choice.id);
+    if (!target) return;
+    setChoosing(choice.id);
+    setFormError(null);
+    try {
+      const result = await onSelectEquipment(target);
+      if (result === 'conflict') setFormError(t('machineLocked'));
+      else if (result && result !== 'ok') setFormError(t('invalid'));
+    } finally {
+      setChoosing(null);
+    }
   }
 
   async function pickVariant(next: Variant) {
@@ -269,6 +321,62 @@ function MachineDetailsForm({
           {t('identityTitle')}
         </h3>
         <p className="text-sm text-muted-foreground">{t('identityHelp')}</p>
+        {choices.length > 0 && (
+          <fieldset className="grid gap-2" disabled={hasSets || disabled || switching}>
+            <legend className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {t('chooserLabel')}
+            </legend>
+            <div className="grid gap-2">
+              {choices.map((choice) => {
+                const active = choice.id === currentEquipmentId;
+                const detail = choiceDetail(choice);
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={hasSets || disabled || switching || choosing !== null}
+                    onClick={() => void chooseEquipment(choice)}
+                    className={[
+                      'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left',
+                      active
+                        ? 'border-foreground bg-secondary'
+                        : 'border-border bg-background hover:bg-secondary/60',
+                    ].join(' ')}
+                  >
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className="break-words font-semibold leading-tight">
+                        {choice.label}
+                      </span>
+                      <span className="break-words text-xs text-muted-foreground">
+                        {detail || t('choiceNoDetails')}
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
+                        <Check className="size-4" aria-hidden="true" />
+                        {t('choiceCurrent')}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {hasSets ? t('machineLocked') : t('chooserHint')}
+            </p>
+          </fieldset>
+        )}
+        {!hasSets && onUseUnknown && (
+          <button
+            type="button"
+            onClick={onUseUnknown}
+            disabled={disabled || switching}
+            className="justify-self-start whitespace-normal text-left text-sm font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+          >
+            {t('useWithoutIdentifying')}
+          </button>
+        )}
         <fieldset className="grid gap-2" disabled={hasSets || disabled || switching}>
           <legend className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {t('variantLabel')}
@@ -326,14 +434,14 @@ function MachineDetailsForm({
         </p>
         <label className="grid gap-1.5 text-sm">
           <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Alias (optional)
+            {t('aliasLabel')}
           </span>
           <input
             name="alias"
             className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
             type="text"
             maxLength={60}
-            placeholder="e.g. Near window (max 60 characters)"
+            placeholder={t('aliasPlaceholder')}
             value={alias}
             onChange={(e) => setAlias(e.target.value)}
             disabled={disabled}

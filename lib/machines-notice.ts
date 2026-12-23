@@ -2,7 +2,7 @@
 // Machine Day workout navigates from /machines back to Today. It is consumed
 // once and never shown again after a hard reload or in another tab.
 export const JUST_SAVED_KEY = 'repnotch.machine-just-saved';
-export type JustSavedKind = 'lift' | 'walk' | 'setup';
+export type JustSavedKind = 'lift' | 'walk' | 'cardio' | 'setup';
 
 export const JUST_SAVED_EVENT = 'repnotch:machine-just-saved';
 
@@ -25,7 +25,9 @@ export function consumeMachineJustSaved(): JustSavedKind | null {
     const value = window.sessionStorage.getItem(JUST_SAVED_KEY);
     if (!value) return null;
     window.sessionStorage.removeItem(JUST_SAVED_KEY);
-    return value === 'lift' || value === 'walk' || value === 'setup' ? value : null;
+    return value === 'lift' || value === 'walk' || value === 'cardio' || value === 'setup'
+      ? value
+      : null;
   } catch {
     return null;
   }

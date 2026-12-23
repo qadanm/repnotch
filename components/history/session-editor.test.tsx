@@ -367,10 +367,82 @@ describe('SessionEditor (issue #389)', () => {
         weight: 105,
         reps: 5,
         rir: 2,
+        enteredLoad: { value: '105', unit: 'kg' },
         amend: true,
         expected: { weight: 100, reps: 5, rir: 2 },
       },
     });
+  });
+
+  it('preserves stored typed load on a no-op edit and includes it in the stale guard', async () => {
+    const typed = strengthSet('s1', 1, {
+      weight: 24.94758035,
+      enteredWeight: '55',
+      enteredUnit: 'lb',
+    });
+    const fetchMock = stubFetch(
+      () => new Response(JSON.stringify({ ...typed, isWarmup: true }), { status: 200 }),
+    );
+    renderEditor([typed]);
+
+    fireEvent.click(screen.getByText('warm-up 1'));
+
+    await waitFor(() =>
+      expect(requestOf(fetchMock.mock.calls[0])).toEqual({
+        url: '/api/sets/s1',
+        method: 'PATCH',
+        body: {
+          weight: 24.94758035,
+          reps: 5,
+          rir: 2,
+          isWarmup: true,
+          isDropSet: false,
+          amend: true,
+          expected: {
+            weight: 24.94758035,
+            reps: 5,
+            rir: 2,
+            enteredWeight: '55',
+            enteredUnit: 'lb',
+          },
+        },
+      }),
+    );
+  });
+
+  it('sends the edited display value and unit as typed load when the load changes', async () => {
+    const typed = strengthSet('s1', 1, {
+      weight: 24.94758035,
+      enteredWeight: '55',
+      enteredUnit: 'lb',
+    });
+    const fetchMock = stubFetch(
+      () => new Response(JSON.stringify({ ...typed, weight: 29.48350405 }), { status: 200 }),
+    );
+    renderEditor([typed]);
+
+    fireEvent.click(screen.getByText('heavier 1'));
+
+    await waitFor(() =>
+      expect(requestOf(fetchMock.mock.calls[0])).toEqual({
+        url: '/api/sets/s1',
+        method: 'PATCH',
+        body: {
+          weight: 29.94758035,
+          reps: 5,
+          rir: 2,
+          enteredLoad: { value: '29.95', unit: 'kg' },
+          amend: true,
+          expected: {
+            weight: 24.94758035,
+            reps: 5,
+            rir: 2,
+            enteredWeight: '55',
+            enteredUnit: 'lb',
+          },
+        },
+      }),
+    );
   });
 
   it('keeps the stored values when the server refuses an edit', async () => {

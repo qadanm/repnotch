@@ -28,10 +28,17 @@ for (const [name, patch, kind] of [
   ],
   ['finished workout view', { liftedToday: true }, 'view-session'],
   ['planned lift', {}, 'start'],
-  ['walk first on non-lift day', { plannedLift: false }, 'walk'],
-  ['disabled walk', { plannedLift: false, walkEnabled: false }, 'overview'],
-  ['completed walk', { plannedLift: false, walkRemainingM: 0 }, 'overview'],
-  ['unknown distance', { plannedLift: false, walkRemainingM: NaN }, 'overview'],
+  ['off-plan day still offers machine start', { plannedLift: false }, 'start-optional'],
+  [
+    'legacy walk goal never takes over non-lift day',
+    { plannedLift: false, walkEnabled: true, walkRemainingM: 1609 },
+    'start-optional',
+  ],
+  [
+    'disabled walk keeps machine start optional',
+    { plannedLift: false, walkEnabled: false },
+    'start-optional',
+  ],
 ]) {
   test(name, () => assert.equal(todayAction({ ...base, ...patch }).kind, kind));
 }

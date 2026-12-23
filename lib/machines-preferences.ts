@@ -41,7 +41,8 @@ export function defaultMachinePreferences(): MachinePlanPreferences {
   return {
     schemaVersion: MACHINE_PREFERENCES_SCHEMA_VERSION,
     trainingDays: [...DEFAULT_TRAINING_DAYS],
-    walkGoalEnabled: true,
+    // Phase 6: optional cardio only; new accounts have no walking goal.
+    walkGoalEnabled: false,
     walkGoalMeters: DEFAULT_WALK_GOAL_METERS,
     weightUnit: 'LB',
     preferredVariants: {},
