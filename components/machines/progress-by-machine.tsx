@@ -119,25 +119,22 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
     [locale],
   );
 
-  // Conservative chart eligibility: exact identified equipment only, and only
-  // points sharing the latest recorded rep count are plotted together so
-  // unequal reps are never compared as if they were the same result. The
-  // accessible table below always lists every recorded set.
-  const comparablePoints = useMemo(() => {
-    if (!chosen || chosen.unknown || points.length === 0) return [];
-    const latestReps = pointsNewest[0]?.reps;
-    if (!Number.isFinite(latestReps)) return [];
-    return pointsNewest.filter((point) => point.reps === latestReps).sort((a, b) => a.at - b.at);
-  }, [chosen, points, pointsNewest]);
-  const chartPoints = comparablePoints.map((point) => ({
-    at: point.at,
-    load: Number(formatDisplayWeight(point.lb, weightUnit)),
-    reps: point.reps,
-  }));
-  const distinctDates = new Set(comparablePoints.map((point) => localDay(new Date(point.at)))).size;
+  // Conservative chart eligibility: exact identified equipment only, with at
+  // least two points on different local dates. Unknown identities are table
+  // only. Points keep their actual rep counts; no line is drawn between sets
+  // with different reps and no "stronger" claim is made from unequal reps.
+  const chartPoints =
+    !chosen || chosen.unknown
+      ? []
+      : points.map((point) => ({
+          at: point.at,
+          load: Number(formatDisplayWeight(point.lb, weightUnit)),
+          reps: point.reps,
+        }));
+  const distinctDates = new Set(
+    (!chosen || chosen.unknown ? [] : points).map((point) => localDay(new Date(point.at))),
+  ).size;
   const canChart = chartPoints.length >= 2 && distinctDates >= 2;
-  const omittedOtherReps =
-    !chosen?.unknown && comparablePoints.length > 0 && comparablePoints.length < points.length;
   const chosenName = chosen ? displayName(chosen) : '';
 
   function effortText(effort: boolean | null): string {
@@ -364,11 +361,6 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                 </ResponsiveContainer>
               </div>
               <p className="text-xs text-muted-foreground">{t('chartPoints')}</p>
-              {omittedOtherReps && comparablePoints[0] && (
-                <p className="text-xs text-muted-foreground" data-testid="chart-omitted-reps">
-                  {t('chartSameReps', { reps: comparablePoints[0].reps })}
-                </p>
-              )}
             </div>
           ) : (
             <p className="rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">

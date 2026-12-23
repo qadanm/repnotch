@@ -119,15 +119,15 @@ export default async function HistorySessionPage(props: Params) {
     notFound();
   }
   // Phase 6 classification uses stored provenance, never the session title.
-  // A cardio-only session uses the cardio detail renderer; a Machine Day
-  // strength session uses the exact-equipment machine renderer. Everything
-  // else keeps the generic history layout untouched.
+  // Machine Day sessions (manual optional cardio/walk and machine strength)
+  // use the dedicated renderers. Generic live/imported cardio keeps the
+  // existing cardio table with its activity track, totals and machine columns.
   const allCardio =
     session.sets.length > 0 && session.sets.every((s) => s.exercise.category === 'CARDIO');
   const isMachineImport = Boolean(session.importKey?.startsWith('machines:'));
   const isMachineStrength =
     isMachineImport && !allCardio && session.sets.some((s) => s.exercise.category !== 'CARDIO');
-  const isCardioSession = allCardio;
+  const isCardioSession = allCardio && isMachineImport;
   const isSpecializedSession = isMachineStrength || isCardioSession;
   const bodyweight = user?.bodyweight ?? null;
   const unit = user?.unit ?? 'KG';
@@ -182,35 +182,42 @@ export default async function HistorySessionPage(props: Params) {
   const machineGroups: MachineDetailGroupData[] = [];
   if (isMachineStrength) {
     const byGroup = new Map<string, MachineDetailGroupData>();
-    for (const set of session.sets) {
-      if (set.exercise.category === 'CARDIO') continue;
-      const snapshot = set.equipmentNameSnapshot?.trim() || null;
-      const key = set.gymEquipmentId
-        ? `eq:${set.gymEquipmentId}`
-        : `unknown:${set.exerciseId}:${snapshot ?? ''}`;
-      let group = byGroup.get(key);
-      if (!group) {
-        group = {
-          key,
-          label: snapshot || getExerciseDisplayName(set.exercise.name, locale),
-          unknown: !set.gymEquipmentId,
-          sets: [],
-        };
-        byGroup.set(key, group);
-        machineGroups.push(group);
+    // Follow the session's frozen exercise order (Machine Day stations 1..8),
+    // never the raw exerciseId ordering of the database rows.
+    for (const exerciseKey of exerciseOrder) {
+      const entry = setsByExercise.get(exerciseKey);
+      if (!entry) continue;
+      for (const set of entry.sets) {
+        if (set.exercise.category === 'CARDIO') continue;
+        const snapshot = set.equipmentNameSnapshot?.trim() || null;
+        const key = set.gymEquipmentId
+          ? `eq:${set.gymEquipmentId}`
+          : `unknown:${set.exerciseId}:${snapshot ?? ''}`;
+        let group = byGroup.get(key);
+        if (!group) {
+          group = {
+            key,
+            label: snapshot || getExerciseDisplayName(set.exercise.name, locale),
+            unknown: !set.gymEquipmentId,
+            sets: [],
+          };
+          byGroup.set(key, group);
+          machineGroups.push(group);
+        }
+        group.sets.push({
+          id: set.id,
+          setNumber: set.setNumber,
+          weightKg: set.weight,
+          enteredWeight: set.enteredWeight ?? null,
+          enteredUnit:
+            set.enteredUnit === 'lb' || set.enteredUnit === 'kg' ? set.enteredUnit : null,
+          reps: set.reps,
+          rir: set.rir,
+          isWarmup: set.isWarmup,
+          isDropSet: set.isDropSet,
+          notes: set.notes,
+        });
       }
-      group.sets.push({
-        id: set.id,
-        setNumber: set.setNumber,
-        weightKg: set.weight,
-        enteredWeight: set.enteredWeight ?? null,
-        enteredUnit: set.enteredUnit === 'lb' || set.enteredUnit === 'kg' ? set.enteredUnit : null,
-        reps: set.reps,
-        rir: set.rir,
-        isWarmup: set.isWarmup,
-        isDropSet: set.isDropSet,
-        notes: set.notes,
-      });
     }
   }
 

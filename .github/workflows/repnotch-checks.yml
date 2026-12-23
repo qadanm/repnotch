@@ -26,6 +26,7 @@ jobs:
       - run: node --test repnotch/engineering/read-model.test.mjs
       - run: node --test repnotch/engineering/day-projection.test.mjs
       - run: node --test repnotch/engineering/watch-mirror.test.mjs
+      - run: node --test repnotch/engineering/phase6-contracts.test.mjs
       - run: node --test native/contract.test.mjs
       - run: node repnotch/showcase/build.mjs
       - run: npx playwright install --with-deps chromium

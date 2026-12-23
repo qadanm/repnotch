@@ -256,16 +256,21 @@ test('privacy: offline logout fails closed in every tab and the next online requ
   });
   expect(walkRes.ok()).toBeTruthy();
   await page.reload();
-  await expect(
-    page.getByText('Partial workout recorded').or(page.getByText('0.50 / 1 mi today')).first(),
-  ).toBeVisible({
+  const cardio = page.getByRole('region', { name: 'Optional cardio' });
+  await expect(cardio.getByRole('listitem').filter({ hasText: '10:00' }).first()).toBeVisible({
     timeout: 15_000,
   });
 
   const second = await context.newPage();
   await second.goto('/');
   await expect(second.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  await expect(second.getByText('0.50 / 1 mi today').first()).toBeVisible();
+  await expect(
+    second
+      .getByRole('region', { name: 'Optional cardio' })
+      .getByRole('listitem')
+      .filter({ hasText: '10:00' })
+      .first(),
+  ).toBeVisible();
 
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Log out' }).click();

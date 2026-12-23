@@ -72,7 +72,7 @@ export function cardioProjection(
   >;
 };
 export function canonical(value: unknown): string;
-export function equipmentCandidates<T extends Record<string, any>>(
+export function equipmentCandidates<T extends object>(
   rows: readonly T[],
   scope: { owner: string; gymId: string; station: string; variant: string },
 ): T[];
@@ -86,12 +86,12 @@ export interface EquipmentChoice {
   recent: boolean;
   current: boolean;
 }
-export function equipmentChoices<T extends Record<string, any>>(
+export function equipmentChoices<T extends object>(
   rows: readonly T[],
   scope: { station: string; variant: string },
 ): EquipmentChoice[];
-export function comparable(a: any, b: any): boolean;
-export function latestExact<T extends Record<string, any>>(
+export function comparable(a: unknown, b: unknown): boolean;
+export function latestExact<T extends object>(
   rows: readonly T[],
   scope: { owner: string; gymId: string; equipmentId: string | null | undefined },
 ): { latest: T | null; prior: T | null; chart: boolean };

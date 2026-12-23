@@ -79,6 +79,9 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const locale = useLocale();
   const router = useRouter();
   const [nowMs, setNowMs] = useState(snapshot.now);
+  // Time-zone dependent text renders only after mount so SSR in a UTC
+  // container and a browser in another zone never mismatch on hydration.
+  const [mounted, setMounted] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const flushingRef = useRef(false);
 
   useEffect(() => {
+    setMounted(true);
     const sync = () => setNowMs(Date.now());
     sync();
     const timer = window.setInterval(sync, 60_000);
@@ -175,7 +179,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     } finally {
       flushingRef.current = false;
     }
-  }, [userId, router, t, cardioT, statusT, setupT]);
+  }, [userId, router, cardioT, statusT, setupT]);
 
   useEffect(() => {
     setAccountOk(isSignedInAccount(userId));
@@ -577,7 +581,9 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <p className="rn-label">{dateLabel}</p>
+          <p className="rn-label" suppressHydrationWarning>
+            {dateLabel}
+          </p>
           <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
             {headerT('todayLabel')}
           </h1>
@@ -733,7 +739,9 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                             {distanceLabel ? ` · ${distanceLabel}` : ''}
                           </span>
                         </span>
-                        <span className="text-xs text-muted-foreground">{dateLabel}</span>
+                        <span className="text-xs text-muted-foreground" suppressHydrationWarning>
+                          {dateLabel}
+                        </span>
                       </li>
                     );
                   })}
@@ -756,7 +764,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                 {dayLabel(now.getDay())}
               </span>
             </div>
-            <TodayWeek summary={summary} now={now} trainingDays={trainingDays} />
+            {mounted ? <TodayWeek summary={summary} now={now} trainingDays={trainingDays} /> : null}
           </section>
         </aside>
       </div>

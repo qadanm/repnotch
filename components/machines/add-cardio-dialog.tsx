@@ -185,9 +185,7 @@ export function AddCardioDialog({
     !distanceUnitError &&
     !startTimeError &&
     detailsReady &&
-    distance.trim() === ''
-      ? parsedDistance == null
-      : parsedDistance != null;
+    (distance.trim() === '' ? parsedDistance == null : parsedDistance != null);
 
   function resetDraft() {
     setStep('choose');

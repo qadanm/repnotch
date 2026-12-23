@@ -344,7 +344,6 @@ export function setupRecordFromEquipment(row: {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_QUERY_DAYS = 9;
 const MAX_MACHINE_SESSIONS = 120;
-const MAX_OTHER_WALK_SESSIONS = 200;
 
 interface RawSetRow {
   weight: number;
@@ -793,11 +792,11 @@ export async function loadMachineSnapshot(
       const durationSec = typeof set.durationSec === 'number' ? set.durationSec : null;
       if (!durationSec || durationSec <= 0) continue;
       const activity =
-        (set as { cardioActivity?: string | null }).cardioActivity === 'walk' ||
-        (set as { cardioActivity?: string | null }).cardioActivity === 'treadmill' ||
-        (set as { cardioActivity?: string | null }).cardioActivity === 'bike' ||
-        (set as { cardioActivity?: string | null }).cardioActivity === 'elliptical'
-          ? (set as { cardioActivity: CardioRecentEntry['activity'] }).cardioActivity
+        set.cardioActivity === 'walk' ||
+        set.cardioActivity === 'treadmill' ||
+        set.cardioActivity === 'bike' ||
+        set.cardioActivity === 'elliptical'
+          ? set.cardioActivity
           : null;
       recentCardio.push({
         sessionId: session.id,
@@ -810,11 +809,11 @@ export async function loadMachineSnapshot(
         exerciseName: set.exercise.name,
         durationSec,
         distanceM: typeof set.distanceM === 'number' && set.distanceM > 0 ? set.distanceM : null,
-        enteredDistance:
-          typeof (set as { enteredDistance?: string | null }).enteredDistance === 'string'
-            ? (set as { enteredDistance: string }).enteredDistance
+        enteredDistance: set.enteredDistance ?? null,
+        enteredDistanceUnit:
+          set.enteredDistanceUnit === 'mi' || set.enteredDistanceUnit === 'km'
+            ? set.enteredDistanceUnit
             : null,
-        enteredDistanceUnit: null,
         source: 'manual',
       });
     }

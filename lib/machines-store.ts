@@ -579,7 +579,7 @@ export async function markOutboxReviewRequired(
   opId: string,
   reviewId: string,
   message: string,
-  now: number,
+  _now: number,
 ): Promise<boolean> {
   const db = getDB();
   return db.transaction('rw', db.machineOutbox, async () => {

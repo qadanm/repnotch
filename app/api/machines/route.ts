@@ -44,7 +44,6 @@ import { findCardioOverlap, findWalkOverlap } from '@/lib/walk-overlap-server';
 import { CARDIO_TYPES, normalizeCardio, type NormalizedCardio } from '@/lib/phase6-contracts.mjs';
 import { fingerprint as canonicalFingerprint } from '@/lib/phase6-server.mjs';
 import { getServerInstanceId } from '@/lib/native/pairing';
-import { reviewJson } from '@/lib/native/reviews';
 import { reviewRequiredResponse, reviewResolvedResponse } from '@/lib/machines-receipt';
 
 const MAX_BODY_BYTES = 64 * 1024;

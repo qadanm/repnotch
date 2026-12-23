@@ -1112,7 +1112,7 @@ export default function Tracker({
     }
   }
 
-  async function useUnknownMachine() {
+  async function chooseUnknownMachine() {
     if (!record || currentStationSets > 0) return;
     if (!ensureCanWrite()) return;
     try {
@@ -2016,7 +2016,7 @@ export default function Tracker({
                   equipmentLabel={currentEquipmentLabel}
                   equipmentId={currentEquipmentId}
                   unknown={currentIdentityUnknown}
-                  onUseUnknown={() => void useUnknownMachine()}
+                  onUseUnknown={() => void chooseUnknownMachine()}
                   headingRef={headingRef}
                   onEntryChange={onEntryChange}
                   onLog={(typed) => void logSet(typed)}
@@ -2195,7 +2195,7 @@ export default function Tracker({
               if (result === 'ok') setDetailsOpen(false);
               return result;
             }}
-            onUseUnknown={() => void useUnknownMachine()}
+            onUseUnknown={() => void chooseUnknownMachine()}
             photoUrl={currentPhotoUrl}
             hasSets={currentStationSets > 0}
             weightUnit={activeWeightUnit}

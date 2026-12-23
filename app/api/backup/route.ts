@@ -1747,7 +1747,7 @@ export async function POST(req: Request) {
             // Reconstruct review payload reference fields solely from
             // validated portable indexes into the newly created rows. Raw
             // server IDs from v21 payloads are dropped, never persisted.
-            let restoredPayload: Record<string, unknown> | null = r.payload
+            const restoredPayload: Record<string, unknown> | null = r.payload
               ? Object.fromEntries(
                   Object.entries(r.payload).filter(([key]) => !rawRefKeys.has(key)),
                 )

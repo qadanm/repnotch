@@ -149,6 +149,18 @@ describe('Phase 6 optional cardio dialog', () => {
     expect(body.details).toEqual({ speedKmh: expect.closeTo(9.656, 2), inclinePct: 2.5 });
   });
 
+  it('disables Save for a future date even when duration and distance are valid', () => {
+    const dialog = open();
+    choose(dialog, 'Walk');
+    fireEvent.change(dialog.querySelector('input[name="minutes"]')!, { target: { value: '10' } });
+    fireEvent.change(dialog.querySelector('input[name="distance"]')!, { target: { value: '1' } });
+    const future = new Date(Date.now() + 2 * 86_400_000);
+    const dateKey = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+    fireEvent.change(dialog.querySelector('input[name="date"]')!, { target: { value: dateKey } });
+    expect(within(dialog).getByRole('alert').textContent).toContain('today or an earlier date');
+    expect(within(dialog).getByRole('button', { name: 'Save cardio' })).toBeDisabled();
+  });
+
   it('blocks invalid duration/distance and discard clears a draft', () => {
     const dialog = open();
     choose(dialog, 'Elliptical');

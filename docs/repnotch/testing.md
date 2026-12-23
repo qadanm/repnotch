@@ -607,3 +607,32 @@ from Phase 5 source. Field project `repnotch-p5-field` ran
   containers/network/volumes and temp env/log files removed; no Next dev/start
   server left on ports 3031/3033. Historical worktrees and unrelated processes
   were left untouched.
+
+
+## Phase 6 — machine-first optional cardio and integrity (v0.5.0-beta.1)
+
+### Automated evidence (22 Dec 2026, local macOS arm64, Node 24.22.3)
+
+- `npm run typecheck` / `npm run lint`: exit 0.
+- `npm test`: **243 files / 5633 tests passed** (43 Phase 6 contract tests, add-cardio dialog 5, machine-details chooser 3, specialized machine/cardio history 4, updated read-model/day-projection).
+- `npm run test:integration` against disposable real PostgreSQL with all 52 migrations: **81 files / 1025 tests passed**, including `tests/integration/phase6-integrity.test.ts` and `tests/integration/phase6-typed-history.test.ts`.
+- `npm run checks:repnotch`: exit 0 including `repnotch/engineering/phase6-contracts.test.mjs`.
+- `npm run build`: exit 0.
+- Playwright production build against disposable PostgreSQL: Repnotch Chromium+WebKit **47 passed, 1 skipped**; Machines Chromium+WebKit **39 passed, 1 skipped**; upstream suite `TZ=UTC` **89 passed**, `TZ=America/Los_Angeles` **89 passed**.
+- Locale catalogs: `lib/i18n.test.ts` **2074 tests passed**; new copy translated in all 11 locales with ICU parity.
+
+### Native companion (optional, experimental, source-only)
+
+- Xcode 27.1 / iOS 27.0 simulator (disposable iPhone 17, deleted after test): `xcodebuild ... test` → **TEST SUCCEEDED**, `Executed 10 tests, with 1 test skipped and 0 failures` (skipped: live-server test).
+- `RepnotchWatch` watchOS Simulator SDK build → **BUILD SUCCEEDED**. No watchOS runtime, paired Watch, physical iPhone, camera QR, real HealthKit authorization/samples or signed build was used.
+
+### Local Docker field rehearsal (arm64 Colima)
+
+- Built `repnotch:local`; Compose project `repnotch-p6-field` (loopback 3040, synthetic env) showed **52 migrations found**, both Phase 6 migrations applied, `/api/health` 200.
+- Real Playwright browser flow: signup → optional cardio Walk 0.5 mi / 10 min typed v3 → leg press set 50 lb → finish → dedicated Machine workout history with typed 50 lb and no generic volume/1RM → two gyms with same alias `Near window` and distinct equipment IDs → v22 backup export (no secrets; SHA-256 recorded) → restore into isolated second Compose project/DB (port 3041) with typed cardio/history intact and old account absent → field app restart, health 200, sessions unchanged.
+- Rehearsal found a UTC-server vs local-browser hydration text mismatch on Today; timezone-dependent Today labels now defer to client mount / suppress hydration mismatch. Final Docker re-run after the fix was blocked by the local resource gate (disk 3.8 GB free); Colima was stopped and both synthetic projects/volumes removed. CI's Docker migration/restore smoke covers container integrity.
+
+### Known limits at this prerelease
+
+- Physical iPhone Safari/PWA, VoiceOver/TalkBack, real HealthKit/Apple Health files, camera QR, signed builds, paired Watch runtime/hardware and three real gym visits remain unverified; native/Watch stay experimental source-only.
+- Phase 6 production screenshot recapture (`p6-*`), updated static demo copy and a new Phase 6 walkthrough video were not produced before this release cutoff; historical Phase 4/5 captures and the Phase 5 walkthrough remain labelled as such.

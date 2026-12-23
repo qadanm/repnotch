@@ -17,7 +17,7 @@ export function receiptDecision(
   currentGeneration: number,
 ): { state: string; sessionId?: string; reviewId?: string };
 export function resolutionDecision(
-  req: { owner: string; reviewId: string; key: string; body: Record<string, any> },
+  req: { owner: string; reviewId: string; key: string; body: Record<string, unknown> },
   review:
     | {
         owner: string;
