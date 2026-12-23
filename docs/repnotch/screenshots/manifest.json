@@ -1,230 +1,479 @@
 {
-  "phase": 5,
-  "version": "0.4.0-beta.1",
-  "buildSha": "7c4c3d933830598a41dcc6fa0f39ad5dd0411122",
-  "capturedAt": "2026-12-22T23:11:14.572Z",
+  "phase": 7,
+  "version": "0.6.0-beta.1",
+  "buildSha": "b9817b53283e7293b85ee2644adbf2239c751795",
+  "capturedAt": "2026-12-23T08:32:42.708Z",
   "engine": "Chromium 148.0.7778.96",
-  "viewportPolicy": "390x844@2x phone; 1440x900@1x desktop; 320x568@2x zoom 200%",
-  "fixtureNote": "All accounts, gyms, equipment, sessions, walks, native events and reviews are synthetic; no real health or personal data.",
-  "command": "APP_URL=http://localhost:3033 BUILD_SHA=<web-code-sha> node repnotch/checks/capture-phase5.mjs",
+  "viewportPolicy": "390x844@2x phone; 1440x900@1x desktop; 320x568@2x phone narrow; 195x422@2x equivalent to 200% browser zoom on 390×844 (same physical pixels, reflowed layout)",
+  "fixtureNote": "All accounts, gyms, equipment, sessions, cardio entries, native pairing/events, reviews and photos are synthetic and disposable. No real health or personal data, credentials, tokens or reusable QR artifacts are shown. Equipment/cardio portraits are original generic illustrations, not photos of the user’s machine.",
+  "command": "APP_URL=http://localhost:3033 BUILD_SHA=<production-code-sha> node repnotch/checks/capture-phase7.mjs",
+  "productionCodeCommit": "b9817b53283e7293b85ee2644adbf2239c751795",
+  "docsOnlyLaterCommitsNote": "This manifest, README/CHANGELOG/docs and the static landing gallery are docs/evidence and may commit after the production-code commit named above.",
+  "historicalManifests": [
+    "manifest-phase4.json",
+    "manifest-phase5.json"
+  ],
   "galleryFiles": [
-    "p5-today-two-gyms-390.png",
-    "p5-unknown-blank-390.png",
-    "p5-known-alias-prefill-390.png",
-    "p5-rest-390.png",
-    "p5-walk-dialog-blank-390.png",
-    "p5-walk-pending-390.png",
-    "p5-recovery-390.png",
-    "p5-progress-two-gyms-390.png",
-    "p5-progress-unknown-390.png",
-    "p5-offline-shell-390.png",
-    "p5-native-review-390.png",
-    "p5-native-pairing-390.png",
-    "p5-zoom-200-320.png"
+    "p7-today-known-390.png",
+    "p7-active-known-390.png",
+    "p7-chooser-390.png",
+    "p7-rest-390.png",
+    "p7-cardio-chooser-390.png",
+    "p7-cardio-bike-390.png",
+    "p7-cardio-treadmill-390.png",
+    "p7-machine-history-detail-390.png",
+    "p7-history-date-only-390.png",
+    "p7-progress-exact-390.png",
+    "p7-progress-cardio-390.png",
+    "p7-sync-pending-390.png",
+    "p7-settings-strong-390.png",
+    "p7-today-1440.png"
   ],
   "notCaptured": [
-    "Watch stale/confirmed runtime (no watchOS runtime or paired Watch hardware)"
+    "Physical iPhone Safari/PWA, VoiceOver/TalkBack and real software keyboard (no physical device available)",
+    "Real HealthKit authorization/Apple Health export, camera QR scanning, signed native builds and paired watchOS runtime/hardware",
+    "Real gym field visits (synthetic fixtures only)"
   ],
   "shots": [
     {
-      "file": "p5-today-two-gyms-390.png",
+      "file": "p7-signup-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "0c4afbb726920c333731a6af222d9f29e270d9d2656421a02c5d4ce9d962387d",
-      "state": "Today with two gyms (My gym, Riverside), one Log walk entry, synthetic new account",
-      "fixture": "synthetic two-gym account"
+      "sha256": "a63893390f350903a8c4de502283de6c25999da111c2335f6480dfa8b5e3bada",
+      "state": "Signup form, blank, with wordmark and editorial context on desktop; no credentials entered",
+      "fixture": "synthetic capture account, no credentials shown"
     },
     {
-      "file": "p5-unknown-blank-390.png",
+      "file": "p7-today-first-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "6a8a493323b4d4228c85fc8734be360aa336bfaea93b1193a0bfcca33dbaaf74",
-      "state": "Riverside station first visit: unidentified machine, blank load, explicit Choose machine / Use without identifying",
-      "fixture": "synthetic account, no setup yet"
+      "sha256": "e5fe3f1cabb0a7242483e4f6535b5a4b6c3694be5c3ebb1a2ab718815569c6e0",
+      "state": "First visit Monday Today: machine start primary, editorial illustration panel, equal optional cardio section, quiet week strip",
+      "fixture": "new synthetic account, no history, no walk goal"
     },
     {
-      "file": "p5-rest-390.png",
+      "file": "p7-setup-pins-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "144bd09612571be30eb3a52822f5f6bd430a277ad8a98d2b355e6da0c08a59de",
-      "state": "Focused rest with absolute timer, Up next Leg press set 2 of 2 and Seat 4",
-      "fixture": "synthetic Riverside leg press 50 lb × 12 easy"
+      "sha256": "09f0f71771eef858a4443f2be061597c4761afb488d365ebefce6e8568bcb96c",
+      "state": "Machine details: optional setup notes, real entered pin weights and illustrative pin-stack art with authority caveat",
+      "fixture": "synthetic Riverside leg press, alias Near window, seat 4, pins 50/55/60"
     },
     {
-      "file": "p5-known-alias-prefill-390.png",
+      "file": "p7-private-photo-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "2f2b71d2d040bda1115025e23d0b275ad62a4d89611fbab39bd1d3b7f8c0cf76",
-      "state": "Returning Riverside machine with alias Near window, seat 4, exact previous session and prefilled 55 lb next pin",
-      "fixture": "synthetic returning session, same equipment ID"
+      "sha256": "bf30f20da565040a56e1e50dc92d4ddefcd1662d56badc1c842db9249b918757",
+      "state": "Active known machine showing a synthetic device-local private photo; photo is never uploaded or backed up",
+      "fixture": "synthetic solid PNG saved only in IndexedDB for the exact equipment"
     },
     {
-      "file": "p5-plan-390.png",
+      "file": "p7-rest-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "f64608ea14ef9d70d402e8dfc3374e7e4aa44324bcbdeb55f6b0ef7df30f13c4",
-      "state": "Plan sheet listing remaining stations",
+      "sha256": "541e0b30b31afdfdeecde72904900b638b8326d0546b8ef70902c7c758c0a50b",
+      "state": "Focused rest: absolute deadline timer, +30s and Ready early, Up next with Leg press portrait and Seat 4 setup",
+      "fixture": "synthetic Leg press 50 lb × 12 easy; never auto-logs"
+    },
+    {
+      "file": "p7-ready-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "79618a94acc385798cbcd65ce58197dfeb8fc1025d7ce27c476c343fb22b8682",
+      "state": "Rest reached zero: readiness announced once with explicit Return to set; no keyboard or automatic set",
+      "fixture": "synthetic 90 s rest deadline after one set"
+    },
+    {
+      "file": "p7-finish-confirm-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "d1f174b1f280eab5af0038a92cba765d2ba9a23bdd5af8ffdd69c601b52f3ba6",
+      "state": "Finish partial confirmation dialog: explicit confirmation before saving two recorded sets",
+      "fixture": "synthetic Leg press 50 lb × 12 × 2 sets"
+    },
+    {
+      "file": "p7-today-confirmed-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "cfd073c6b95869caf029126f012b4a1c5d9ea5cf9349f2a16cfa27b669a9b70c",
+      "state": "Today after confirmed partial finish: success state, View session primary, Start another in Train secondary, no giant image",
+      "fixture": "synthetic confirmed partial machine session"
+    },
+    {
+      "file": "p7-machine-history-detail-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "0f2b3b42f5721f88cbd08fb5702de062c8dd5513d48435bae96c8d9d7f01624c",
+      "state": "Dedicated machine history detail: exact equipment group, typed 50 lb × 12 primary in lb display, display-only unit toggle, no generic volume or 1RM",
+      "fixture": "synthetic finished partial machine session"
+    },
+    {
+      "file": "p7-machine-history-kg-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "4a08bcb7e76f57b2e4c611ca24d5e7e867127276056f73d970fb75b1095e3d73",
+      "state": "Same machine history with display unit kg: typed 50 lb remains primary and conversion is marked ≈ 22.68 kg; stored data is unchanged",
+      "fixture": "synthetic finished partial machine session, display toggle only"
+    },
+    {
+      "file": "p7-today-known-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "20c26d364ff8b991eca265446967bb47fb93e2eb558250c73f54ec2d985b49ed",
+      "state": "Returning account on an off-plan day: Start machine workout primary, optional cardio separate, machine-only week summary, no walk goal",
+      "fixture": "synthetic returning account with one previous machine session"
+    },
+    {
+      "file": "p7-active-known-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "9bb9bd3ce42b4cbee2c01b3d9ce363c9d1059575c72e3c39a8c8a1105686979b",
+      "state": "Active known Leg press at Riverside: Near window, Seat 4, previous 50 lb × 12 sets and prefilled 55 lb next real pin with explicit reason",
+      "fixture": "synthetic returning machine with real entered stack pins"
+    },
+    {
+      "file": "p7-chooser-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "6672195b41ebc4b211f9604109cc47d89b71070509061aeaf3328221af0db915",
+      "state": "Exact equipment chooser listing two same-variant units with the same alias disambiguated by known seat/detail, plus Use without identifying",
+      "fixture": "synthetic Riverside gym with two physical leg press units sharing alias Near window"
+    },
+    {
+      "file": "p7-defer-undo-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "76824ce1b5264071f1ecaeb73a745fd00b451f8f215dbc0dbe70817d1c43c119",
+      "state": "Do later moved the occupied station behind remaining work with an inline one-tap Undo; no sets lost",
+      "fixture": "synthetic active draft at Chest press after deferring Leg press"
+    },
+    {
+      "file": "p7-plan-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "f5127f6a42c56fd01e6f3e0a02d3730b5b9c9c45d9eee2dfc4d64b0036c716dc",
+      "state": "Plan sheet: frozen station order with generic variant portraits, completed/current/pending status and session actions",
       "fixture": "synthetic active draft"
     },
     {
-      "file": "p5-recorded-sets-390.png",
+      "file": "p7-recorded-correction-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "2f7951ac3df9c139a834cfe04fc0036d8c6375f61910e90b1793409d616ff207",
-      "state": "Recorded sets sheet with one unsubmitted 55 lb × 11 set",
-      "fixture": "synthetic draft"
+      "sha256": "427225f692b5f4cb974958b693a3987a1a6e3459e41e6f026e94b1ee5910cf12",
+      "state": "Recorded set correction by stable local ID: load, reps and effort only; current input and rest deadline stay intact",
+      "fixture": "synthetic unsubmitted 55 lb × 12 set"
     },
     {
-      "file": "p5-recorded-edit-390.png",
+      "file": "p7-cardio-chooser-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "4cecb77c241b398e80a476bfb0cc0978405fa96df141206dad740535990a424b",
-      "state": "Unsubmitted set correction sheet with load/reps/effort and Cancel/Save set",
-      "fixture": "synthetic draft set"
+      "sha256": "53b7fd0ea6a8abb070546c9e621f51f2170d3d5df8d8672de3c756bc5f2f7e9e",
+      "state": "Optional cardio chooser: accessible 2×2 image tiles for Walk, Treadmill, Stationary bike and Elliptical with equal priority and no default",
+      "fixture": "synthetic account; original generic cardio portraits"
     },
     {
-      "file": "p5-history-session-390.png",
+      "file": "p7-cardio-walk-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "043194841e2e2db12afa2d716020959648a29bd181dc677601093fcf6a6c422e",
-      "state": "Saved session detail with machine sets and saved-to-history state",
-      "fixture": "synthetic partial sessions"
+      "sha256": "f8b637b02289f0e0fc9bf4f2d6fb6d316245302066f7403a67a4413104229a81",
+      "state": "Walk form: blank actual duration and distance, today date, collapsed optional details, Save disabled until actual duration",
+      "fixture": "synthetic optional cardio form"
     },
     {
-      "file": "p5-progress-390.png",
+      "file": "p7-cardio-treadmill-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "d8b650fd23d296a91cd94573814dde25c4d212c76dc00cd786cf101cfdeb0c3a",
-      "state": "Progress by exact machine at My gym: Near window · My gym, recorded sets table and compact chart area",
-      "fixture": "synthetic My gym session; Riverside same-alias excluded"
+      "sha256": "c37f47100c091d3a08364a8456799deae8e2afd8081eb83462f67e7c80d459d1",
+      "state": "Treadmill form: measured 15 minutes and 0.6 mi, optional speed 3.2 mph and 2% incline, start time left blank (no invented clock)",
+      "fixture": "synthetic actual measured treadmill entry"
     },
     {
-      "file": "p5-progress-two-gyms-390.png",
+      "file": "p7-cardio-bike-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "50392aa2879713c19508282796170315ccf8922c8d0f4f740711851fa451081e",
-      "state": "Progress at Riverside: matching-gym exact gear Near window plus separate unknown identity bucket; other gym excluded",
-      "fixture": "synthetic multi-gym sessions"
+      "sha256": "c21dedcbd22a4fc075f121e639e3c41c7385947abaa4e2d3850d794efeb6251a",
+      "state": "Stationary bike form: 12 actual minutes and distance left unmeasured/blank; optional resistance collapsed",
+      "fixture": "synthetic 12-minute bike with no invented distance"
     },
     {
-      "file": "p5-progress-unknown-390.png",
+      "file": "p7-cardio-elliptical-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "73e4637e3d19c81964f0adc0920b0a6a6dad4359579cc8ec15733859f68b6a84",
-      "state": "Progress unknown identity bucket: Unrecognized equipment · Leg press, never fed into exact prefill",
-      "fixture": "synthetic explicit unknown session"
+      "sha256": "42ea42fc9af120be40aac91568f7e49bfb9da203d361dd972c313e50e3b98080",
+      "state": "Elliptical form: 20 actual minutes, optional 6 resistance level, blank distance and no invented clock",
+      "fixture": "synthetic elliptical cardio form"
     },
     {
-      "file": "p5-walk-dialog-blank-390.png",
+      "file": "p7-cardio-review-today-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "55e20aaf210972d774065b72e7e8cd98113b305ec4c81d02c22b21fdc0ca1f83",
-      "state": "Log walk dialog with blank actual miles/minutes and explicit 1 mi preset",
-      "fixture": "synthetic walk entry"
+      "sha256": "f89087b8d5fbc27b707507b716172ea04a0ab445fc92489a1ce2d2a602212902",
+      "state": "Today optional cardio shows recent confirmed activities and a distinct overlap review alert with Review cardio link",
+      "fixture": "synthetic manual walk + imported native walk on the same local date; nothing merged"
     },
     {
-      "file": "p5-walk-dialog-preset-390.png",
+      "file": "p7-history-date-only-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "1f845a596f020856a8960d581aecf91ec10dc53f15db1ee360bd4994a43ed2a5",
-      "state": "Log walk dialog after explicit 1 mi preset (editable 1 mi / 20 min)",
-      "fixture": "synthetic walk preset"
+      "sha256": "88165142a9fa7828fcf2b04edce12fa7af8f4b6ba4a2e52cddbd78d903048961",
+      "state": "History index: machine workout shows machine-specific title and typed summary; date-only cardio shows Time not recorded, never a fabricated clock",
+      "fixture": "synthetic history with machine session and multiple date-only manual cardio entries"
     },
     {
-      "file": "p5-walk-pending-390.png",
+      "file": "p7-cardio-detail-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "c8379fec608e5bb24fde050e841cc457bf59d571015a78ab88bd05927537ff62",
-      "state": "Today with 0.50 mi walk waiting to sync and separate confirmed total",
-      "fixture": "synthetic 503 walk flush; never counted as confirmed"
+      "sha256": "8b738cd3abcceee9ee9f6edddd3a167d90d6f7e4e44a6cdbe0eec961a86abd23",
+      "state": "Cardio history detail: actual modality Walk, date-only badge, duration 10:00, typed 0.5 mi primary with display toggle, Manual source, no strength metrics",
+      "fixture": "synthetic manual date-only walk"
     },
     {
-      "file": "p5-recovery-390.png",
+      "file": "p7-cardio-review-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "c7157cbedc76ad562b709570f48a0689c374409ad7cd3c611316b080e991dd21",
-      "state": "Sync and recovery sheet for queued walk with operation ID, receipt check and recovery controls",
-      "fixture": "synthetic queued walk"
+      "sha256": "656abff6518847fb1dfae3e74dfaa0ae7436f737d340bcc4c9e46058eb6e6c86",
+      "state": "Settings Imports to review: synthetic manual/imported walking-family overlap comparison with explicit owner decisions",
+      "fixture": "synthetic paired native walk + manual date-only walk; no automatic merge"
     },
     {
-      "file": "p5-native-review-390.png",
+      "file": "p7-progress-exact-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "3de374519164f959f97db407e5e0deb1f92d927d9e74fe16335d9777602db2b4",
-      "state": "Settings → Imports to review with synthetic native/manual overlap review; source comparison and actions",
-      "fixture": "synthetic paired native walk + manual date-only walk"
+      "sha256": "85458c6090a5040923649c6bd5330b9d86ca50f6d600c7c12cadf95760c70963",
+      "state": "Progress by exact machine: one physical unit at Riverside, actual reps and typed loads, display conversion marked, accessible table",
+      "fixture": "synthetic three-date leg press history including API-seeded fixture sets"
     },
     {
-      "file": "p5-native-pairing-390.png",
+      "file": "p7-progress-unknown-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "d2c4823dd89bb82aeaa8bc5318bac32883a2fb03b3738699f245b4751a7d37f8",
-      "state": "Settings → Apple Health companion pairing code/QR (synthetic account, localhost development host)",
-      "fixture": "synthetic disposable account, localhost host"
+      "sha256": "4c58bd19803f83d59fabc105f4dffbac3fa7d53dd81bc20f39bf552920fe9d52",
+      "state": "Progress unknown bucket: explicit Unrecognized equipment table with no trend line, never compared across machines",
+      "fixture": "synthetic explicit unknown leg press sets"
     },
     {
-      "file": "p5-offline-shell-390.png",
+      "file": "p7-progress-cardio-390.png",
       "viewport": "390x844",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "b774d367a6e46f9f1cf214c46517b39b1e3ab02050282116143364a931e9a033",
-      "state": "Generic public offline shell opened for deep /history URL offline; no private identity/body/history shown",
-      "fixture": "synthetic signed-in account; no cached private HTML"
+      "sha256": "2e5808b5a3942eb03b401cd610a616cfa68b90b3b95949a681b87fd89da09fe0",
+      "state": "Optional cardio progress by activity and local date: duration totals, measured distance only where present, no goal or planned walk days",
+      "fixture": "synthetic Walk/Treadmill/Stationary bike/Elliptical entries, distance unmeasured where blank"
     },
     {
-      "file": "p5-today-1440.png",
+      "file": "p7-sync-pending-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "c3356594844508a4df52670a3756b9f003eb922ba7bb1a06fe3616c980a9feef",
+      "state": "Pending finish Today: saved on this device only, waiting to sync, never counted as confirmed server history",
+      "fixture": "synthetic 503 finish response; immutable outbox row remains queued"
+    },
+    {
+      "file": "p7-recovery-pending-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "53a9c485ff242c9da93fe404ecd98e35494552cca001421bdd0884fbba4e4689",
+      "state": "Sync and recovery sheet: queued workout, error message, Retry save, Check save status and Download recovery copy; operation UUID hidden under Technical details",
+      "fixture": "synthetic queued finish after 503; no duplicate operation ID"
+    },
+    {
+      "file": "p7-sync-confirmed-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "190d987debcf142f3a61ebc94dbfc24248f24b594af167e8c3e8ecdf199758c3",
+      "state": "Today after manual retry confirmed the exact single session: saved state, no pending bar, View session available",
+      "fixture": "synthetic retry of the same immutable operation after 503; exactly one saved session"
+    },
+    {
+      "file": "p7-same-alias-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "26769de6f9a43e090eb29b5feb91c860c76dd68a71822953bdb96087e449e662",
+      "state": "Same alias Near window at My gym is a separate physical identity: own seat 1 and pins 30/40/50, no Riverside setup or prefill leaks in",
+      "fixture": "synthetic two-gym account with same alias in each gym"
+    },
+    {
+      "file": "p7-more-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "fd8d9eb2563abb09c100b614bdc3700321bb64fe4302a8b5ee54566f77fc91ab",
+      "state": "More: coherent grouped destinations, advanced routes discoverable, account theme/language/logout and privacy note",
+      "fixture": "synthetic signed-in account"
+    },
+    {
+      "file": "p7-settings-strong-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "f18e647e50ea2ce43217cd4823d887726416697a7043bbae6edc4f681b3bbfa5",
+      "state": "Settings at 390: Strong CSV import card and action wrap without horizontal overflow (previously 504 px scroll width)",
+      "fixture": "synthetic signed-in account"
+    },
+    {
+      "file": "p7-preferences-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "e82d5e043c2c9abb5dd7f21a23da82f4daf27b57e2620299842e52b4afeb93b6",
+      "state": "Training preferences: compact days, legacy optional walk goal, units and starting order with sticky status/Apply footer",
+      "fixture": "synthetic signed-in account"
+    },
+    {
+      "file": "p7-today-dark-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "dark",
+      "sha256": "3d576e66569c7413172a5e8808071f3ceb9da691e334636e5c69316605f2830b",
+      "state": "Today in actual dark theme after real UI toggle: warm dark paper, surface, text, muted and light-green primary verified in computed CSS",
+      "fixture": "synthetic returning account, dark theme toggled through the app"
+    },
+    {
+      "file": "p7-today-320.png",
+      "viewport": "320x568",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "dark",
+      "sha256": "1bc6e9563778ee1ccead048e57230ef7556f0510801be0055599f118c581e104",
+      "state": "Today at a real 320 CSS px viewport: header, gym selector and primary machine action wrap with no horizontal scrolling",
+      "fixture": "synthetic returning account, 320×568 viewport"
+    },
+    {
+      "file": "p7-today-1440.png",
       "viewport": "1440x900",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "31d9176dd135b49e43783bef40bcf6c0ea3760cf9de33b9ee6530291f141166b",
-      "state": "Desktop 1440 Today with gym selector, single Log walk, pending/confirmed state and week panel",
-      "fixture": "synthetic account"
+      "sha256": "4aa8e44dc1c2014e0cdaf7baf48d90ea68cd9412cf7b433f7e11f4946fe84667",
+      "state": "Desktop 1440 Today: fixed named rail, fluid central machine-first column and meaningful week column; advanced routes one tap away under More",
+      "fixture": "synthetic returning account, desktop viewport"
     },
     {
-      "file": "p5-zoom-200-320.png",
-      "viewport": "320x568",
+      "file": "p7-zoom-200-390.png",
+      "viewport": "195x422",
       "capture": "viewport",
       "engine": "Chromium 148.0.7778.96",
       "theme": "light",
-      "sha256": "7847e35533291d6b06c8e45ab1f1c5acdfd128ab0d5f8d4eb8b22f889955c72a",
-      "state": "Station identity row and explicit controls at 320×568 with 200% root text (no horizontal overflow)",
-      "fixture": "synthetic draft, zoomed text"
+      "sha256": "f482b2d331245d7effa1fe538c85039d5bde5f4b6d3c75ac45f6a7b60911349e",
+      "state": "200% browser-zoom equivalent (195×422 CSS layout at deviceScaleFactor 2, same physical 390×844 pixels): Today reflows with primary action visible and no horizontal scroll",
+      "fixture": "synthetic returning account, zoomed layout"
+    },
+    {
+      "file": "p7-offline-shell-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "adb205bd69dfc19ee8154820505989ebd3fd4150813f8f4d570d5ba998887fe2",
+      "state": "Cold offline generic public shell for a deep /history URL: no private identity, body or history cached or shown",
+      "fixture": "synthetic signed-in account; authenticated pages never in CacheStorage"
+    },
+    {
+      "file": "p7-today-offplan-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "84d9b498777d05ce6c32faedd3ecece7aeadc0a731cbcea89a9c81328b118aee",
+      "state": "New account on an off-plan day: Start machine workout primary with editorial illustration, optional cardio separate, no walk goal",
+      "fixture": "fresh synthetic account, Tuesday off plan"
+    },
+    {
+      "file": "p7-active-unknown-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "7bf99d422c997c708fb03169735b76cb068d850b549ba546b8a9221cd055cfe1",
+      "state": "Active unidentified machine: No machine identified, blank load, no generic portrait, no stale setup or pin suggestion, one clear chooser and plain why",
+      "fixture": "synthetic first visit, explicit Use without identifying"
+    },
+    {
+      "file": "p7-alternative-variant-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "09946eb77a868646de59f7ff7c5c71ced349162efd52f06968cc5194a7c2a44d",
+      "state": "Alternative variant selected before the first set: Horizontal leg press with its own portrait, blank load and separate identity/setup",
+      "fixture": "synthetic fresh account choosing the alternative leg press variant"
+    },
+    {
+      "file": "p7-active-known-kg-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "88c0ebe5a83c91562e36f73a6e86a1fa73573d068f0d49b8bb4970e936bb2829",
+      "state": "Returning known machine with kg display preference: prefilled next pin shown as 24.95 kg from the same canonical 55 lb stack pin; typed/lb history stays exact",
+      "fixture": "synthetic weightUnit KG account with two prior 50 lb × 12 sets"
     }
   ]
 }

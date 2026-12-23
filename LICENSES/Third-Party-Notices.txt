@@ -7,6 +7,8 @@ It is built on GymCoach, distributed under the MIT License (LICENSE and LICENSES
 The bundled Space Grotesk Bold font is under the SIL Open Font License 1.1 (LICENSES/SpaceGrotesk-OFL.txt).
 The 16 original generic equipment SVG diagrams under public/repnotch/machines/ are dedicated to the public domain under CC0-1.0; see public/repnotch/machines/manifest.json.
 The landing editorial image (repnotch/site/assets/brand/gym-editorial.jpg) is an original generated synthetic scene for Repnotch, not a photo of a real gym or person.
+The 22 Phase 7 machine, cardio and editorial WebP illustrations under public/repnotch/machines/phase7/ are original AI-generated artwork commissioned for Repnotch Phase 7.
+They are generic visual recognition illustrations, not photographs, manufacturer assets, setup instructions or CC0; provenance and per-file SHA-256 digests are in public/repnotch/machines/phase7/manifest.json and docs/repnotch/provenance.md.
 
 Lockfile packages: 1299 (954 runtime/optional, 345 dev-only).
 License counts across the lockfile:

@@ -8,9 +8,7 @@ test.use({ extraHTTPHeaders: { 'x-forwarded-for': '10.111.1.2' } });
 // page, see it listed as the current value, then delete it. The card renders
 // even with no training data, so a fresh user is enough.
 
-test('a lifter can log and delete a bodyweight entry on the progress page', async ({
-  page,
-}) => {
+test('a lifter can log and delete a bodyweight entry on the progress page', async ({ page }) => {
   // Sign up (fresh user each run).
   await page.goto('/signup');
   await page.getByLabel('Name').fill('Bodyweight E2E');
@@ -23,7 +21,7 @@ test('a lifter can log and delete a bodyweight entry on the progress page', asyn
   // Scope to the Bodyweight card (the page also has a Measurements card whose
   // own "Log" button would otherwise be ambiguous).
   const card = page
-    .locator('div.rounded-xl', { has: page.getByRole('heading', { name: 'Bodyweight' }) })
+    .locator('div.rounded-2xl', { has: page.getByRole('heading', { name: 'Bodyweight' }) })
     .first();
   await expect(card.getByRole('heading', { name: 'Bodyweight' })).toBeVisible();
   await expect(card.getByText(/no bodyweight logged yet/i)).toBeVisible();

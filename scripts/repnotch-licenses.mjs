@@ -76,6 +76,12 @@ lines.push(
 lines.push(
   'The landing editorial image (repnotch/site/assets/brand/gym-editorial.jpg) is an original generated synthetic scene for Repnotch, not a photo of a real gym or person.',
 );
+lines.push(
+  'The 22 Phase 7 machine, cardio and editorial WebP illustrations under public/repnotch/machines/phase7/ are original AI-generated artwork commissioned for Repnotch Phase 7.',
+);
+lines.push(
+  'They are generic visual recognition illustrations, not photographs, manufacturer assets, setup instructions or CC0; provenance and per-file SHA-256 digests are in public/repnotch/machines/phase7/manifest.json and docs/repnotch/provenance.md.',
+);
 lines.push('');
 lines.push(
   `Lockfile packages: ${entries.length} (${prodEntries.length} runtime/optional, ${entries.length - prodEntries.length} dev-only).`,
@@ -128,6 +134,35 @@ lines.push('');
 fs.mkdirSync(path.join(root, 'LICENSES'), { recursive: true });
 fs.writeFileSync(path.join(root, 'LICENSES', 'Third-Party-Notices.txt'), lines.join('\n'));
 
+// Original Phase 7 art assets (not npm packages): include their identity and
+// SHA-256 in the SBOM, with an explicit custom license reference rather than
+// implying a package or third-party license.
+const phase7ManifestPath = path.join(
+  root,
+  'public',
+  'repnotch',
+  'machines',
+  'phase7',
+  'manifest.json',
+);
+const phase7Assets = fs.existsSync(phase7ManifestPath)
+  ? JSON.parse(fs.readFileSync(phase7ManifestPath, 'utf8'))
+  : [];
+const assetComponents = phase7Assets.map((asset) => ({
+  type: 'file',
+  'bom-ref': `asset:repnotch-phase7:${asset.id}`,
+  name: `public/repnotch/machines/phase7/${asset.file}`,
+  version: pkg.version,
+  hashes: [{ alg: 'SHA-256', content: asset.sha256 }],
+  licenses: [{ expression: 'LicenseRef-Repnotch-Original-AI-Generated-Artwork' }],
+  properties: [
+    { name: 'repnotch:scope', value: 'asset' },
+    { name: 'repnotch:artScope', value: asset.scope },
+    { name: 'repnotch:source', value: asset.source },
+    { name: 'repnotch:fallback', value: asset.fallback },
+  ],
+}));
+
 // CycloneDX 1.5 SBOM
 const bom = {
   bomFormat: 'CycloneDX',
@@ -143,34 +178,37 @@ const bom = {
       licenses: [{ license: { id: 'MIT' } }],
     },
   },
-  components: entries
-    .map((entry) => ({
-      type: 'library',
-      'bom-ref': `${entry.name}@${entry.version}`,
-      name: entry.name,
-      version: entry.version,
-      purl: `pkg:npm/${entry.name.startsWith('@') ? encodeURIComponent(entry.name) : entry.name}@${entry.version}`,
-      licenses: /^[A-Za-z0-9.+-]+$/.test(entry.license)
-        ? [{ license: { id: entry.license } }]
-        : [
-            {
-              expression:
-                entry.license === 'UNKNOWN'
-                  ? 'NOASSERTION'
-                  : entry.license.replace(/ and /gi, ' AND ').replace(/ or /gi, ' OR '),
-            },
-          ],
-      properties: [
-        { name: 'repnotch:scope', value: entry.scope },
-        { name: 'repnotch:lockPath', value: entry.key },
-      ],
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)),
+  components: [
+    ...entries
+      .map((entry) => ({
+        type: 'library',
+        'bom-ref': `${entry.name}@${entry.version}`,
+        name: entry.name,
+        version: entry.version,
+        purl: `pkg:npm/${entry.name.startsWith('@') ? encodeURIComponent(entry.name) : entry.name}@${entry.version}`,
+        licenses: /^[A-Za-z0-9.+-]+$/.test(entry.license)
+          ? [{ license: { id: entry.license } }]
+          : [
+              {
+                expression:
+                  entry.license === 'UNKNOWN'
+                    ? 'NOASSERTION'
+                    : entry.license.replace(/ and /gi, ' AND ').replace(/ or /gi, ' OR '),
+              },
+            ],
+        properties: [
+          { name: 'repnotch:scope', value: entry.scope },
+          { name: 'repnotch:lockPath', value: entry.key },
+        ],
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)),
+    ...assetComponents,
+  ],
 };
 fs.writeFileSync(
   path.join(root, 'LICENSES', 'Repnotch-SBOM.cdx.json'),
   JSON.stringify(bom, null, 2) + '\n',
 );
 console.log(
-  `notices: ${lines.length} lines, components: ${bom.components.length}, review: ${review.length}`,
+  `notices: ${lines.length} lines, components: ${bom.components.length} (${entries.length} packages + ${assetComponents.length} Phase 7 assets), review: ${review.length}`,
 );

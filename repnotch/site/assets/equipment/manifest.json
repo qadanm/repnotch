@@ -1,0 +1,450 @@
+[
+  {
+    "id": "leg-press-standard",
+    "label": "Leg press",
+    "file": "leg-press-standard.webp",
+    "width": 440,
+    "height": 440,
+    "bytes": 14288,
+    "sha256": "d2885b4745e2a0607eee721f60a458609cd96033ad64d2e6e82e5e19d081373d",
+    "sheet": "grid-1.png",
+    "crop": [
+      2,
+      2,
+      442,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "leg-press",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/leg-press-standard.svg"
+  },
+  {
+    "id": "leg-press-alternative",
+    "label": "Horizontal leg press",
+    "file": "leg-press-alternative.webp",
+    "width": 439,
+    "height": 440,
+    "bytes": 9788,
+    "sha256": "f1ea452e7501085e0f4df690e2af15fb11c1deff6483946206a559045ff55660",
+    "sheet": "grid-1.png",
+    "crop": [
+      446,
+      2,
+      885,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "leg-press",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/leg-press-alternative.svg"
+  },
+  {
+    "id": "chest-press-standard",
+    "label": "Chest press",
+    "file": "chest-press-standard.webp",
+    "width": 439,
+    "height": 440,
+    "bytes": 11298,
+    "sha256": "cb66307ccce269e79b5cde7f8409b2f56d1250dd6052377e2668491126e62a0c",
+    "sheet": "grid-1.png",
+    "crop": [
+      889,
+      2,
+      1328,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "chest-press",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/chest-press-standard.svg"
+  },
+  {
+    "id": "chest-press-alternative",
+    "label": "Converging chest press",
+    "file": "chest-press-alternative.webp",
+    "width": 440,
+    "height": 440,
+    "bytes": 12182,
+    "sha256": "4852f63ea6b0e5fe2f5ad3990ba3d5a1c49fd58ab05ceff207ca1a9c69121637",
+    "sheet": "grid-1.png",
+    "crop": [
+      1332,
+      2,
+      1772,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "chest-press",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/chest-press-alternative.svg"
+  },
+  {
+    "id": "lat-pulldown-standard",
+    "label": "Lat pulldown",
+    "file": "lat-pulldown-standard.webp",
+    "width": 440,
+    "height": 439,
+    "bytes": 8106,
+    "sha256": "48ee75eb6498e34ac2bc0cd73c3213d4d642b0ec6c6f632510f71e03cb4d7d0e",
+    "sheet": "grid-1.png",
+    "crop": [
+      2,
+      446,
+      442,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "lat-pulldown",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/lat-pulldown-standard.svg"
+  },
+  {
+    "id": "lat-pulldown-alternative",
+    "label": "Neutral-grip pulldown",
+    "file": "lat-pulldown-alternative.webp",
+    "width": 439,
+    "height": 439,
+    "bytes": 8366,
+    "sha256": "28b0ef1c4304d1030ad3950673a5f42bace476267c86bae9c25882be4777c14f",
+    "sheet": "grid-1.png",
+    "crop": [
+      446,
+      446,
+      885,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "lat-pulldown",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/lat-pulldown-alternative.svg"
+  },
+  {
+    "id": "seated-row-standard",
+    "label": "Seated row",
+    "file": "seated-row-standard.webp",
+    "width": 439,
+    "height": 439,
+    "bytes": 8328,
+    "sha256": "4552d8e304211b72f80e54a8798ecb7808746ee713d255a8c873f1f925fac383",
+    "sheet": "grid-1.png",
+    "crop": [
+      889,
+      446,
+      1328,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "seated-row",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/seated-row-standard.svg"
+  },
+  {
+    "id": "seated-row-alternative",
+    "label": "Chest-supported row",
+    "file": "seated-row-alternative.webp",
+    "width": 440,
+    "height": 439,
+    "bytes": 11066,
+    "sha256": "34bb3fe379e2debbbfc0b55adb47dfe62c679c6794263defa58c4169164da06c",
+    "sheet": "grid-1.png",
+    "crop": [
+      1332,
+      446,
+      1772,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "seated-row",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/seated-row-alternative.svg"
+  },
+  {
+    "id": "seated-leg-curl-standard",
+    "label": "Seated leg curl",
+    "file": "seated-leg-curl-standard.webp",
+    "width": 440,
+    "height": 440,
+    "bytes": 10914,
+    "sha256": "056e66089e669bd7a9c165f58ace64d7848d072d27b2995ccd6b2e09ccd9702c",
+    "sheet": "grid-2.png",
+    "crop": [
+      2,
+      2,
+      442,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "seated-leg-curl",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/seated-leg-curl-standard.svg"
+  },
+  {
+    "id": "seated-leg-curl-alternative",
+    "label": "Lying leg curl",
+    "file": "seated-leg-curl-alternative.webp",
+    "width": 439,
+    "height": 440,
+    "bytes": 9800,
+    "sha256": "b214d86df6b46dcfbdc680f9c933a19de8a84901806b554bc08cbaad938cf341",
+    "sheet": "grid-2.png",
+    "crop": [
+      446,
+      2,
+      885,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "seated-leg-curl",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/seated-leg-curl-alternative.svg"
+  },
+  {
+    "id": "shoulder-press-standard",
+    "label": "Shoulder press",
+    "file": "shoulder-press-standard.webp",
+    "width": 439,
+    "height": 440,
+    "bytes": 11376,
+    "sha256": "9357c2c2b85e1b91eb0a9a1941d6e0f7d89ab6173fe38372ac25a9d944cc40f1",
+    "sheet": "grid-2.png",
+    "crop": [
+      889,
+      2,
+      1328,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "shoulder-press",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/shoulder-press-standard.svg"
+  },
+  {
+    "id": "shoulder-press-alternative",
+    "label": "Neutral-grip shoulder press",
+    "file": "shoulder-press-alternative.webp",
+    "width": 440,
+    "height": 440,
+    "bytes": 11706,
+    "sha256": "845e658629e82ddc4c8b57e595508586b83a6ebf8c178e24a6eed97d1cfa67cb",
+    "sheet": "grid-2.png",
+    "crop": [
+      1332,
+      2,
+      1772,
+      442
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "shoulder-press",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/shoulder-press-alternative.svg"
+  },
+  {
+    "id": "biceps-curl-standard",
+    "label": "Biceps curl",
+    "file": "biceps-curl-standard.webp",
+    "width": 440,
+    "height": 439,
+    "bytes": 10368,
+    "sha256": "18545309937c457388058241a786fa2875c3672dae96ed13521c0ed8fdc01e62",
+    "sheet": "grid-2.png",
+    "crop": [
+      2,
+      446,
+      442,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "biceps-curl",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/biceps-curl-standard.svg"
+  },
+  {
+    "id": "biceps-curl-alternative",
+    "label": "Cable curl",
+    "file": "biceps-curl-alternative.webp",
+    "width": 439,
+    "height": 439,
+    "bytes": 6806,
+    "sha256": "ed150813b3a9e469cc414731ccd2f2ccd46e20f07028eecdc64e9aa739ed705a",
+    "sheet": "grid-2.png",
+    "crop": [
+      446,
+      446,
+      885,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "biceps-curl",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/biceps-curl-alternative.svg"
+  },
+  {
+    "id": "triceps-extension-standard",
+    "label": "Triceps extension",
+    "file": "triceps-extension-standard.webp",
+    "width": 439,
+    "height": 439,
+    "bytes": 10212,
+    "sha256": "73e76ea440e62235601ee501f5ffde8137101c0ba284d79623745136db0e4c12",
+    "sheet": "grid-2.png",
+    "crop": [
+      889,
+      446,
+      1328,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "triceps-extension",
+    "variant": "standard",
+    "fallback": "/repnotch/machines/triceps-extension-standard.svg"
+  },
+  {
+    "id": "triceps-extension-alternative",
+    "label": "Cable pushdown",
+    "file": "triceps-extension-alternative.webp",
+    "width": 440,
+    "height": 439,
+    "bytes": 6822,
+    "sha256": "38c39a41d2934094fd9cf39aa48949e6a67eb47098391862041357e23e7bde97",
+    "sheet": "grid-2.png",
+    "crop": [
+      1332,
+      446,
+      1772,
+      885
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "station": "triceps-extension",
+    "variant": "alternative",
+    "fallback": "/repnotch/machines/triceps-extension-alternative.svg"
+  },
+  {
+    "id": "cardio-walk",
+    "label": "Walk",
+    "file": "cardio-walk.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 25930,
+    "sha256": "da801dddf4ed29f28084bdee57d3520afc38c6c72e1ec0610cec63fec981251c",
+    "sheet": "grid-3.png",
+    "crop": [
+      2,
+      2,
+      510,
+      510
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "activity": "walk"
+  },
+  {
+    "id": "cardio-treadmill",
+    "label": "Treadmill",
+    "file": "cardio-treadmill.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 15956,
+    "sha256": "7e108c7e19e6900fc36bfdb3c84098839fafe2f00f2063d84fe2aa6c55eaf275",
+    "sheet": "grid-3.png",
+    "crop": [
+      514,
+      2,
+      1022,
+      510
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "activity": "treadmill"
+  },
+  {
+    "id": "cardio-bike",
+    "label": "Stationary bike",
+    "file": "cardio-bike.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 13364,
+    "sha256": "638015657fd39786203c019c2811e40448fb451caf2ac0a863796dc150c0339f",
+    "sheet": "grid-3.png",
+    "crop": [
+      1026,
+      2,
+      1534,
+      510
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "activity": "bike"
+  },
+  {
+    "id": "cardio-elliptical",
+    "label": "Elliptical",
+    "file": "cardio-elliptical.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 19982,
+    "sha256": "062ea27840c98b47f405d5215654d3540e80c40baf7eb45581c7b7e5d5d3a7f7",
+    "sheet": "grid-3.png",
+    "crop": [
+      2,
+      514,
+      510,
+      1022
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7",
+    "activity": "elliptical"
+  },
+  {
+    "id": "detail-pin-stack",
+    "label": "Selectorized weight stack",
+    "file": "detail-pin-stack.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 39794,
+    "sha256": "391e6fdd99c664cfb4156e71e8636c1724fb68137b909ea06dbf5dc23bc8f288",
+    "sheet": "grid-3.png",
+    "crop": [
+      514,
+      514,
+      1022,
+      1022
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+  },
+  {
+    "id": "editorial-gym",
+    "label": "Machine gym",
+    "file": "editorial-gym.webp",
+    "width": 508,
+    "height": 508,
+    "bytes": 46180,
+    "sha256": "c7ecbef183ca82e710e25de4c424fbf12d5a8cfbb6ee10d3211c7f541a2470af",
+    "sheet": "grid-3.png",
+    "crop": [
+      1026,
+      514,
+      1534,
+      1022
+    ],
+    "scope": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo.",
+    "source": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+  }
+]

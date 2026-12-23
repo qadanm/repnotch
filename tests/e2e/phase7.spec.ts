@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({ extraHTTPHeaders: { 'x-forwarded-for': '10.111.7.77' } });
+// A fresh client IP per test keeps synthetic signups out of the shared per-IP
+// registration rate-limit bucket across repeated runs and engines.
+test.beforeEach(async ({ context }) => {
+  const ip = `10.${111 + Math.floor(Math.random() * 90)}.${1 + Math.floor(Math.random() * 200)}.${1 + Math.floor(Math.random() * 200)}`;
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
+});
 
 function uniqueEmail(prefix = 'phase7') {
   return `e2e-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
@@ -56,7 +61,7 @@ test.describe('Phase 7 history, timezone and responsive integrity', () => {
     const recent = page.getByRole('region', { name: 'Optional cardio' });
     await expect(recent.getByRole('listitem')).toHaveCount(1, { timeout: 15_000 });
     await expect(recent.getByRole('listitem').first()).toContainText('12:00');
-    await expect(recent.getByRole('listitem').first()).toContainText('Distance not recorded');
+    await expect(recent.getByRole('listitem').first()).toContainText('No distance recorded');
 
     // One machine set recorded at 10:00 local (18:00 server UTC).
     await page.getByRole('button', { name: 'Start machine workout', exact: true }).click();
@@ -138,14 +143,16 @@ test.describe('Phase 7 history, timezone and responsive integrity', () => {
     // boundary where server UTC and browser local dates diverge.
     await page.clock.install({ time: new Date('2026-12-23T03:30:00.000Z') });
     const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    let currentRoute = 'signup';
+    page.on('pageerror', (error) => errors.push(`pageerror @ ${currentRoute}: ${error.message}`));
     page.on('console', (message) => {
       if (message.type() === 'error' && /hydrat|418|did not match/i.test(message.text())) {
-        errors.push(message.text());
+        errors.push(`console @ ${currentRoute}: ${message.text()}`);
       }
     });
     await signup(page);
     for (const route of ['/progress', '/more', '/history', '/settings', '/']) {
+      currentRoute = route;
       await page.goto(route);
       await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {});
       await page.waitForTimeout(250);

@@ -3,7 +3,7 @@
   "specVersion": "1.5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T05:58:48.739Z",
+    "timestamp": "2026-12-23T08:48:15.318Z",
     "tools": [
       {
         "vendor": "Repnotch",
@@ -13,7 +13,7 @@
     "component": {
       "type": "application",
       "name": "repnotch",
-      "version": "0.5.0-beta.1",
+      "version": "0.6.0-beta.1",
       "licenses": [
         {
           "license": {
@@ -31159,6 +31159,770 @@
         {
           "name": "repnotch:lockPath",
           "value": "node_modules/zwitch"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:leg-press-standard",
+      "name": "public/repnotch/machines/phase7/leg-press-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d2885b4745e2a0607eee721f60a458609cd96033ad64d2e6e82e5e19d081373d"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/leg-press-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:leg-press-alternative",
+      "name": "public/repnotch/machines/phase7/leg-press-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f1ea452e7501085e0f4df690e2af15fb11c1deff6483946206a559045ff55660"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/leg-press-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:chest-press-standard",
+      "name": "public/repnotch/machines/phase7/chest-press-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cb66307ccce269e79b5cde7f8409b2f56d1250dd6052377e2668491126e62a0c"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/chest-press-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:chest-press-alternative",
+      "name": "public/repnotch/machines/phase7/chest-press-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4852f63ea6b0e5fe2f5ad3990ba3d5a1c49fd58ab05ceff207ca1a9c69121637"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/chest-press-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:lat-pulldown-standard",
+      "name": "public/repnotch/machines/phase7/lat-pulldown-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "48ee75eb6498e34ac2bc0cd73c3213d4d642b0ec6c6f632510f71e03cb4d7d0e"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/lat-pulldown-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:lat-pulldown-alternative",
+      "name": "public/repnotch/machines/phase7/lat-pulldown-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "28b0ef1c4304d1030ad3950673a5f42bace476267c86bae9c25882be4777c14f"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/lat-pulldown-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:seated-row-standard",
+      "name": "public/repnotch/machines/phase7/seated-row-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4552d8e304211b72f80e54a8798ecb7808746ee713d255a8c873f1f925fac383"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/seated-row-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:seated-row-alternative",
+      "name": "public/repnotch/machines/phase7/seated-row-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34bb3fe379e2debbbfc0b55adb47dfe62c679c6794263defa58c4169164da06c"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/seated-row-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:seated-leg-curl-standard",
+      "name": "public/repnotch/machines/phase7/seated-leg-curl-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "056e66089e669bd7a9c165f58ace64d7848d072d27b2995ccd6b2e09ccd9702c"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/seated-leg-curl-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:seated-leg-curl-alternative",
+      "name": "public/repnotch/machines/phase7/seated-leg-curl-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b214d86df6b46dcfbdc680f9c933a19de8a84901806b554bc08cbaad938cf341"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/seated-leg-curl-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:shoulder-press-standard",
+      "name": "public/repnotch/machines/phase7/shoulder-press-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9357c2c2b85e1b91eb0a9a1941d6e0f7d89ab6173fe38372ac25a9d944cc40f1"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/shoulder-press-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:shoulder-press-alternative",
+      "name": "public/repnotch/machines/phase7/shoulder-press-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "845e658629e82ddc4c8b57e595508586b83a6ebf8c178e24a6eed97d1cfa67cb"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/shoulder-press-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:biceps-curl-standard",
+      "name": "public/repnotch/machines/phase7/biceps-curl-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18545309937c457388058241a786fa2875c3672dae96ed13521c0ed8fdc01e62"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/biceps-curl-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:biceps-curl-alternative",
+      "name": "public/repnotch/machines/phase7/biceps-curl-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ed150813b3a9e469cc414731ccd2f2ccd46e20f07028eecdc64e9aa739ed705a"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/biceps-curl-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:triceps-extension-standard",
+      "name": "public/repnotch/machines/phase7/triceps-extension-standard.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "73e76ea440e62235601ee501f5ffde8137101c0ba284d79623745136db0e4c12"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/triceps-extension-standard.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:triceps-extension-alternative",
+      "name": "public/repnotch/machines/phase7/triceps-extension-alternative.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38c39a41d2934094fd9cf39aa48949e6a67eb47098391862041357e23e7bde97"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback",
+          "value": "/repnotch/machines/triceps-extension-alternative.svg"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:cardio-walk",
+      "name": "public/repnotch/machines/phase7/cardio-walk.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da801dddf4ed29f28084bdee57d3520afc38c6c72e1ec0610cec63fec981251c"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:cardio-treadmill",
+      "name": "public/repnotch/machines/phase7/cardio-treadmill.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e108c7e19e6900fc36bfdb3c84098839fafe2f00f2063d84fe2aa6c55eaf275"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:cardio-bike",
+      "name": "public/repnotch/machines/phase7/cardio-bike.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "638015657fd39786203c019c2811e40448fb451caf2ac0a863796dc150c0339f"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:cardio-elliptical",
+      "name": "public/repnotch/machines/phase7/cardio-elliptical.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "062ea27840c98b47f405d5215654d3540e80c40baf7eb45581c7b7e5d5d3a7f7"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:detail-pin-stack",
+      "name": "public/repnotch/machines/phase7/detail-pin-stack.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "391e6fdd99c664cfb4156e71e8636c1724fb68137b909ea06dbf5dc23bc8f288"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "asset:repnotch-phase7:editorial-gym",
+      "name": "public/repnotch/machines/phase7/editorial-gym.webp",
+      "version": "0.6.0-beta.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c7ecbef183ca82e710e25de4c424fbf12d5a8cfbb6ee10d3211c7f541a2470af"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LicenseRef-Repnotch-Original-AI-Generated-Artwork"
+        }
+      ],
+      "properties": [
+        {
+          "name": "repnotch:scope",
+          "value": "asset"
+        },
+        {
+          "name": "repnotch:artScope",
+          "value": "Generic illustrative recognition; not an exact machine, setup instruction, safety guidance, or personal photo."
+        },
+        {
+          "name": "repnotch:source",
+          "value": "Original AI-generated artwork commissioned for Repnotch Phase 7"
+        },
+        {
+          "name": "repnotch:fallback"
         }
       ]
     }
