@@ -80,9 +80,11 @@ environment; these steps are untested on hardware):
 1. Open the HTTPS URL in Safari, sign in, open `/machines`.
 2. Share → Add to Home Screen, launch from the icon, log a set, rotate to
    landscape and back.
-3. Enable Airplane Mode, reopen the installed app while the page is cached,
-   log a set, finish a partial workout; disable Airplane Mode and confirm it
-   syncs once to History.
+3. With the app already open, enable Airplane Mode, log a set and finish a
+   partial workout; the loaded local shell shows queued status. A cold reload
+   while offline must show only the generic “You’re offline” shell (no cached
+   private history) and preserve the draft/outbox for the same verified account.
+   Disable Airplane Mode, reopen `/`, and confirm it syncs once to History.
 4. Settings → Accessibility → Larger Text (and 200% zoom): confirm no
    horizontal scrolling, controls stay reachable and the Log set button is
    visible above the keyboard.
@@ -143,14 +145,23 @@ they are not visible in the UI.
 
 **In-app JSON backup (recommended for moving accounts):** Settings → Export
 data downloads a JSON file; Import validates and restores it transactionally.
-Backup version 20 includes Repnotch physical-machine fields (`machineKey`,
-`seatPosition`, `setupNotes`, `stepKg`, `weightOptions`), exercise variant keys
-and account plan/display preferences (`machinePreferences`: weekday plan, walk
-goal, display unit, preferred variants/machines, starting order). Older
-backups (v1–v19) still import and receive default preferences; newer versions
-are refused. The JSON backup does **not** contain device-local drafts, outbox
-rows, IndexedDB photos, pairing tokens or credentials. See
-[privacy.md](privacy.md) for the device/server split.
+**Backup version 21 (Phase 5)** includes physical identity (`gymId` +
+`GymEquipment.id` via gym-scoped equipment names/keys, optional `alias` and
+`archivedAt`), exact typed-load metadata (`enteredWeight`/`enteredUnit`),
+session/walk calendar metadata (`localDate`, `timeZone`, `datePrecision`),
+account plan/display preferences, and a portable `native` section (device
+binding refs, receipts, samples, open/resolved reviews and payload references).
+It does **not** contain bearer tokens, token hashes, pairing codes/challenges/
+hashes, auth secrets, cookies, raw HealthKit UUIDs, ephemeral Watch mirror
+leases or device-local IndexedDB drafts/outbox/photos. Restore validates the
+whole payload (including duplicate IDs, business keys, corrupt links and
+forbidden keys on the raw JSON tree) before an owner-locked transaction replaces
+data; native rows are relinked to new session/bodyweight IDs, restored devices
+are revoked placeholders, cross-binding receipts become `review-required`, and
+the owner generation is incremented so stale queued offline writes are fenced.
+Older backups (**v1–v20**) still import with defaults; **v22+ is refused** before
+replacement. See [privacy.md](privacy.md) for the device/server split and
+[architecture.md](architecture.md) for the restore invariant.
 
 **Database dump (complete server backup):**
 
@@ -186,8 +197,15 @@ the container.
 2. `git fetch` and check out the desired reviewed commit/tag.
 3. `docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml -p repnotch up -d --build`.
 4. The image entrypoint runs `prisma migrate deploy` before starting the app.
-   The Machine Day migration (`20261220120000_add_machine_day`) is additive
-   nullable columns on existing tables; existing data is kept.
+   Phase 5 adds two additive migrations: `20261222120000_phase5_identity_integrity`
+   (nullable identity/calendar/typed-load/provenance columns plus mirror fence
+   columns) and `20261222130000_phase5_watch_mirror_fence` (defaulted
+   `User.watchMirrorGeneration` and `NativeWatchMirror.ownerGeneration`). Existing
+   rows are untouched. A restore increments `User.ownerGeneration`; clients
+   carrying older v2 generation payloads receive 409 and must review/refresh.
+   Legacy v1 lift/setup queued ops on multi-gym or restored accounts also return
+   409 for recovery instead of guessing a gym; exact already-committed receipts
+   still replay.
 5. Verify `/api/health`, sign in, open `/machines`, confirm History and
    Settings load, and check that any pending offline items on a device sync.
 
@@ -200,10 +218,13 @@ the container.
   database/project, verify it, and only then switch the app to it. Never run
   `prisma migrate reset` against real data.
 - Device-local IndexedDB data is versioned separately. Repnotch did not rename
-  the database or bump the Dexie schema from Phase 1; the stored native IDB
-  version is 20 (Dexie schema 2). If you roll back to a build with the same
-  database name/version, drafts/outbox/photos remain readable. Clearing site
-  data is irreversible for unsynced items.
+  the database or bump the Dexie schema in Phase 5; drafts/outbox v2 records are
+  additive over the existing Dexie schema 2, and v1 drafts/outbox remain
+  readable. On rollback to a Phase 4 build, v2 gym/equipment fields are ignored
+  by older readers as far as the schema allows, but finish/sync pending work on
+  the Phase 5 build first to avoid legacy v1 ambiguity; keep SQL columns in
+  place because they are additive. Clearing site data is irreversible for
+  unsynced items.
 
 **Changing hostname/origin:** IndexedDB and service-worker caches are scoped to
 the origin. Before moving from `http://host-a:3000` to `https://host-b`, open
@@ -269,6 +290,35 @@ the app's `/machines` HTML or API responses in a shared CDN.
   from the reviewed commit and probes it. A fresh local arm64 rebuild was
   blocked by low free disk inside the Docker VM and is not claimed; exact
   commands and limits are recorded in [testing.md](testing.md).
+
+## 9b. Phase 5 offline, privacy and restore policy
+
+- **No private HTML cache:** the Phase 5 service worker never caches authenticated
+  pages, RSC/JSON, photos, backups, pairing or `/api/*`. It precaches public
+  build assets and `/offline.html`; runtime caching is limited to public static
+  assets. A cold offline navigation returns the generic public shell with no
+  private identity, body or history. Work already open in a verified tab keeps
+  its IndexedDB draft/outbox and can finish offline; offline finish stays on the
+  loaded queued shell.
+- **Logout/account switch:** logout purges per-user caches, broadcasts the
+  account change across tabs, wipes private DOM synchronously to the generic
+  shell, and sets a non-secret `repnotch-logout-pending=1` cookie before the
+  logout request. Offline, the marker remains; the next online request is
+  treated as signed out, redirected to `/login` and both cookies are cleared.
+  Successful login/registration replaces the session and clears the marker in
+  the same response. Do not put a shared CDN in front of authenticated pages
+  or APIs.
+- **Backup/restore:** use v21 exports. Same-binding restore relinks native
+  provenance and revokes devices; cross-binding restore downgrades imported
+  receipts to review and marks imported provenance. Restore preserves/increases
+  the Watch generation high-water and increments owner generation. Test a
+  restore into a **separate isolated project/account** before touching real
+  data; never restore into a live personal account without an owner backup and
+  explicit confirmation.
+- **Private HTTPS unchanged:** keep the app on loopback/LAN or an existing
+  private VPN/overlay; no public port-forwarding, `-k`, ATS bypass or insecure
+  HTTP for remote Health/auth. Verify the current iOS Safari Add-to-Home-Screen
+  steps from Apple support on the physical device.
 
 ## 10. Phase 4 field deployment, backup and restore verification
 

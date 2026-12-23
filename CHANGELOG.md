@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.4.0-beta.1 — Phase 5 field-ready prerelease
+
+### Added
+
+- **Physical identity v2:** `gymId` + `GymEquipment.id` is the durable machine identity; aliases are optional repeatable labels (1–60 chars), renames/seats/units preserve the ID, archived gear rejects new setup edits while frozen pending lift writes may commit, and explicit unknown gear is a discriminated state with blank load, no pin suggestion and a separate progress bucket. Snapshot history and prefill use only the selected/frozen gym and exact equipment row; default gym is created for brand-new accounts. Progress groups by `equipment:<gymId>:<equipmentId>` with alias/gym labels and newest-first table.
+- **Draft/outbox v2 and gym freeze:** new drafts capture owner context, generation, selected gym and per-set equipment/typed-load metadata at Start. Changing gym while a draft is active asks “Use this gym for your next workout?” and only affects the next session; resuming a frozen draft fetches its original gym snapshot from the private `GET /api/machines/snapshot?gymId=` route. Legacy v1 lift/setup writes reject 409 on multi-gym/restored accounts; exact committed receipts still replay idempotently.
+- **Walk calendar integrity and symmetric overlap review:** explicit local date, IANA zone and precision on walks; completion-day projection; blank walk fields with explicit 1 mi preset; local IndexedDB commit closes the dialog before asynchronous flush. Manual date-only walks use their captured zone as fallback when compared with measured native/imported walks; manual-after-native and native-after-manual both create durable reviews (`manual:<opId>` idempotent), while multiple explicit manual walks in one day remain allowed. Resolving a manual overlap review as a separate walk keeps manual provenance.
+- **Exact typed load:** input strings with `lb`/`kg` and at most two decimals are retained beside canonical rational kilograms (no display round-trip drift); UI only sends typed metadata after an edit/step, writes remain bounded and validated server-side.
+- **Backup v21:** portable native provenance (binding refs, receipts, samples, open/resolved reviews with typed payload session/bodyweight references), raw recursive forbidden-secret scan before schema stripping, duplicate/business-key/corrupt-link validation before any purge, transactional relink to new session/bodyweight IDs, revoked placeholder devices (`epoch+1`, `tokenLast4 ----`, random unused hash), cross-binding downgrade to `review-required` + imported provenance, Watch generation high-water preservation, and `ownerGeneration`/`restoredAt` increment to fence stale offline work. Older v1–v20 backups still import; v22+ refused.
+- **Fail-closed offline privacy:** service worker caches only public versioned static assets and `/offline.html`; authenticated HTML/RSC/JSON and APIs are never cached. Pages and APIs send `Cache-Control: private, no-store`; custom worker handles offline navigation with the generic public shell and purges obsolete caches. Logout/account switch broadcasts across tabs, clears private DOM synchronously and navigates fully; offline logout marks `repnotch-logout-pending`, shows the generic shell and the next online request completes sign-out/clears cookies.
+- **Server-fenced read-only Watch mirror:** start allocates monotonic owner-wide generation + random `mirrorId`; publish requires exact active lease/session/epoch/owner generation with strictly increasing `seq` (exact retry idempotent, conflicting duplicate 409); stop persists exact-generation tombstones; stale stop cannot touch a newer lease; rotation/revocation/restore fence instead of deleting the row; projection rechecks token/scope/epoch/owner generation/lease in one transaction. PWA stores leases in `sessionStorage`, reuses only valid unexpired leases, gates responses by generation and stops exact leases. Swift receiver persists ordered state incl. clear tombstones across restarts, rejects stale clears/snapshots, shows `Last updated …` and honest expired copy, adds bounded user-initiated Refresh and never gets token/writer authority.
+- **Native pairing/queue UX:** deep links open a candidate-host/account confirmation sheet instead of auto-exchanging; default device label is generic; Disconnect revokes the token and keeps the inactive queue/preview/anchors in its original verified partition, with separate counted/confirmed Clear, raw export and count preview; watch bridge reset on credential change and generation-gated polling.
+- **Session-scoped Today flow:** finishing online returns to Today with a one-time session handoff notice (no stale saved toast on hard reload); offline finish keeps the local queued shell visible instead of attempting cached navigation; Today has one walk entry and a compact gym selector.
+
+### Changed
+
+- Backup v21 / `ownerGeneration` fencing; `/api/machines` v2 bodies; `/api/machines/setup` v2 bodies and gym-specific response; `/api/machines/snapshot` private route added.
+- Device rows/mirrors on revoke/rotation are retained as tombstones; tests updated from row deletion to `stoppedAt` fence assertions.
+- Existing Phase 4 demo and historical evidence remain in the repository; Phase 5 adds new captures/docs and keeps the prerelease label.
+
+### Fixed
+
+- New accounts could start a v2 draft with no gym and then fail every lift with a `gymId null` validation error; snapshots now create/return the default gym before the first write.
+- Finishing an offline workout attempted a client navigation to uncached Today; it now stays in the loaded local shell with queued status, while cold offline reload always shows the generic public shell.
+- Client-minted equipment names used raw station keys (`chest-press`) instead of human variant labels; now uses variant names.
+- Manual-after-native/native-after-manual date-only overlap misses (captured manual zone was dropped and date-only rows were outside timestamp windows) fixed in the shared overlap helper.
+- Progress no longer relabels another gym’s sets as unknown; gym-less legacy rows remain unknown, selected-gym rows stay exact by equipment ID.
+- Raw secret keys in backup JSON could be stripped before validation; now scanned on the raw tree first.
+- WebKit refusing offline navigation after logout/account switch could leave prior DOM visible; fail-closed shell replacement now wipes private DOM synchronously before navigation.
+
+### Verification and limits
+
+- See [docs/repnotch/testing.md](docs/repnotch/testing.md) Phase 5 section for exact command results, counts, failures and environment. Physical iPhone Safari/PWA install, real on-screen keyboard, VoiceOver/TalkBack, real HealthKit authorization/samples, real Apple Health export, paired Watch runtime, signed native builds and three real field visits remain unverified; native/Watch remain experimental source-only and this is a prerelease, not a stable/production claim.
+
 ## v0.3.0-beta.1 — Phase 4 field-ready prerelease
 
 ### Added

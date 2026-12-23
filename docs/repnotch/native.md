@@ -16,7 +16,7 @@ workout writer.
 
 #### Additive schema and instance binding
 
-Phase 4 adds two additive Prisma migrations on top of the Phase 3 companion:
+Phase 4 added two additive Prisma migrations on top of the Phase 3 companion:
 
 - `20261222000000_phase4_native_integrity`:
   - `ServerInstance` — one persistent random opaque `instanceId`
@@ -40,10 +40,23 @@ Phase 4 adds two additive Prisma migrations on top of the Phase 3 companion:
     progress counts, station label, optional absolute rest deadline, `sentAt`
     and `expiresAt`. No weights, reps, notes, photos, health samples or tokens.
 
-All existing v1 rows remain valid. A database restored from a Phase 3 backup
-simply has no `ServerInstance` row until the first native use, which creates a
-new random instance; clients with old credentials then see a binding mismatch
-and must re-pair.
+Phase 5 adds two more additive migrations on top of those:
+
+- `20261222120000_phase5_identity_integrity`: adds the Watch mirror lease fence
+  columns (`NativeWatchMirror.mirrorId`, `generation`, `ownerGeneration`,
+  `payloadHash`, `stoppedAt`), plus `NativeHealthSample.provenance`,
+  `NativeHealthReview.provenance/sourceOperationId`, and the gym/draft/calendar/
+  typed-load/owner-generation columns documented in [architecture.md](architecture.md).
+- `20261222130000_phase5_watch_mirror_fence`: adds the owner-wide
+  `User.watchMirrorGeneration` high-water and per-row
+  `NativeWatchMirror.ownerGeneration` captured at lease start.
+
+All existing v1 and Phase 4 rows remain valid. A database restored from an older
+backup simply has no `ServerInstance` row until the first native use, which
+creates a new random instance; clients with old credentials then see a binding
+mismatch and must re-pair. The Phase 5 server lease protocol is described in
+the read-only Watch mirror section below; the Phase 4 evidence table is kept as
+historical record only.
 
 #### Middleware boundary
 
@@ -177,21 +190,32 @@ and `sampleKey` values.
 
 Protocol v2, SwiftUI, three tabs: **Connection**, **Health import**, **More**.
 
-- **Connection**: pairing form with in-app QR scanner (camera permission only
-  when opened), pasted `repnotch://pair` link, manual HTTPS host + 8-character
-  code, device name, explicit optional body-mass switch; verification state
-  shows host, account label, instance prefix, device epoch, device name, token
-  suffix, scopes, body-mass opt-in, local storage status, local queue count,
-  "Verify connection & instance", "Prepare raw local export", "Share private
-  export", "Sync queue now", "Clear local queue" and "Disconnect, revoke &
-  clear this queue" with confirmation. Disconnect asks the host to revoke,
-  deletes the Keychain credential, clears the active partition's queue, preview
-  and anchors; server history stays; other partitions are preserved but not
-  attached to a new pairing automatically.
-- **Pairing links**: `repnotch://pair?host=<url>&challenge=<one-time>` opens the
-  same verified pairing path via `.onOpenURL`. DEBUG builds additionally accept
-  the `REPNOTCH_DEBUG_PAIR_LINK` environment variable for repository
-  live-simulator automation; it uses the same `pair()` code path.
+- **Connection (Phase 5):** pairing form with in-app QR scanner (camera
+  permission only when opened), pasted `repnotch://pair` link, manual HTTPS host
+  - 8-character code, generic default device label (`iPhone companion`),
+    explicit optional body-mass switch. Externally opened `repnotch://pair` links
+    and scanned QR content **never auto-exchange**: they open a candidate-host /
+    account confirmation sheet (`PairingLinkConfirmationView`) showing the
+    normalized host, warning when a credential will be replaced, and a generic
+    default device label. Only **Verify host & pair** exchanges the one-time
+    challenge; Health permission is requested separately on the Health import tab.
+    Connection shows host, account label, instance prefix, device epoch, device
+    name, token suffix, scopes, body-mass opt-in, local storage status, queue
+    count, verify action, raw export, **Sync queue now**, **Clear local queue**
+    (count/confirmation) and **Disconnect & revoke token** (confirmation).
+    Disconnect asks the host to revoke, deletes the Keychain credential, and
+    **retains** the verified partition's queue, preview and anchors as inactive;
+    it is never attached to another pairing. Inactive local data is shown with
+    origin/account summary and separate raw export plus **Clear inactive local
+    data…** with queued/preview counts and confirmation (corrupt files are never
+    overwritten). Other verified partitions stay preserved on disk.
+- **Pairing links (Phase 5):** `repnotch://pair?host=<url>&challenge=<one-time>`
+  is parsed by `.onOpenURL` and stored as `model.pendingPairingLink`, which
+  presents the confirmation sheet — no exchange, token storage or Health
+  request happens automatically. DEBUG builds still accept the
+  `REPNOTCH_DEBUG_PAIR_LINK` environment variable for repository live-simulator
+  automation; that hook calls the same explicit pair exchange code path and is
+  absent from release builds.
 - **Host security** (`Pairing.swift`): verified HTTPS, no embedded
   credentials/query/fragment; plain HTTP only for loopback hosts in DEBUG;
   ephemeral URLSession with no cookies/cache, TLS 1.2 minimum, certificate
@@ -251,50 +275,89 @@ Protocol v2, SwiftUI, three tabs: **Connection**, **Health import**, **More**.
   quarantine, Watch bridge status, privacy/data explanation. No analytics, ads,
   tracking, certificates or store submission.
 
-### Read-only Watch mirror (experimental)
+### Read-only Watch mirror (experimental, Phase 5 lease fence)
 
 The Watch is a **display-only** mirror of the active web session; it has no
-logging button, no bearer token and no way to mutate or enqueue workouts.
+logging button, no bearer token and no way to mutate or enqueue workouts. No
+Watch writer/action endpoint exists.
 
-- **Server**:
-  - `POST /api/native/watch/mirror` (browser session + `x-account`):
-    owner-scoped, same User + Device locks, rate-limited. A snapshot is sparse
-    (`v`, `sessionId`, `epoch`, `seq`, `mode` station/rest/review/ended,
-    `done`, `total` ≤ 16, station label ≤ 120 chars, optional absolute
-    `restEndsAt`), expires after 60 seconds, and is validated by the shared
-    pure contract. Within the same session, `epoch`/`seq` must strictly advance;
-    older updates return 409 with the latest snapshot. `disabled: true` clears
-    it immediately.
-  - `DELETE /api/native/watch/mirror?deviceId=` (owner browser) clears it.
-  - `GET /api/native/watch/projection` (bearer `health:receipt:read`) returns
-    only this device's snapshot or `null`. `DELETE` lets the phone stop
-    mirroring.
-  - Revoking a device, revoking all devices, self-revoking or rotating a token
-    in pairing clears its projection in the same transaction.
-- **PWA** (`components/machines/use-watch-mirror.ts`): controls appear in the
-  active session's Plan sheet only when the owner has a paired device with
-  read scope. Default off. While opted in and the session is active, it sends
-  on meaningful changes (station, variant, machine, progress, rest deadline,
-  mode) plus a 20-second foreground heartbeat, and clears on disable, leaving
-  the session, unmount or `pagehide`. It never sends weights, reps, notes,
-  photos, health values or tokens. The watch value is never trusted for
-  workout state; the local draft remains authoritative.
-- **Phone bridge** (`WatchMirrorBridge.swift`): foreground-only polling (every
-  10 s) of the sparse projection; forwards via `WCSession` application context
-  plus a reachable message when available. No background Health reads.
-  A pending "Stop mirroring" message clears the server projection and Watch
-  context.
-- **Watch app** (`WatchSources/`, shared `../Shared/WatchMirrorContract.swift`):
-  `RepnotchWatchApp` + receiver + view showing Not mirroring, station/set
-  progress, absolute rest countdown, review prompt, or "Snapshot expired — open
-  Repnotch on iPhone to refresh." It accepts only valid unexpired snapshots and
-  strictly newer sequence within the same session/epoch; foreign sessions,
-  older sequences and expired snapshots never overwrite current state. The
-  shared Swift contract matches `lib/machines-watch-mirror.mjs` and both are
-  unit tested.
-- The watchOS target compiles against the watchOS 27.0 Simulator SDK. **No
-  watchOS simulator runtime or paired Watch hardware was available**, so it was
-  not run and no Watch runtime screenshots exist.
+- **Wire contract** (`lib/machines-watch-mirror.mjs` + shared Swift
+  `WatchMirrorContract.swift`): sparse snapshot `{v:1, generation, mirrorId,
+sessionId, epoch, seq, mode, done, total, station, restEndsAt, sentAt,
+expiresAt}`, validated for generation ≥1, random `mirrorId`, seq ≥1,
+  counts ≤16, TTL ≤120s and bounded fields. Projection responses also carry a
+  durable fence `{generation, mirrorId, sessionId, epoch, ownerGeneration,
+active, stoppedAt, expiresAt, reason}` and `serverNow`; DELETE responses
+  carry the same fence. Receiver state `{generation, mirrorId, seq, clear,
+snapshot}` is ordered by generation then strictly increasing seq; same-
+  generation clear tombstones are idempotent and cannot be revived by later
+  same-generation snapshots; lower generations/old clears are rejected; a
+  higher generation resets seq/tombstone.
+- **Server lease protocol** (`POST /api/native/watch/mirror`, owner browser
+  session + `x-account`, User + Device locks, rate-limited):
+  - `{action:'start', deviceId, sessionId, total?}` requires an active-owned
+    paired device with `health:receipt:read`, an unfinished Machine Day draft
+    UUID (a session with matching `machines:<sessionId>` importKey is refused 409) and allocates a monotonic **owner-wide** generation
+    (`max(User.watchMirrorGeneration, row.generation)+1`, high-water updated)
+    plus random `wm_…` mirrorId, device epoch, owner generation and 60s expiry.
+    Previous leases are fenced by the generation bump; there is no implicit
+    lease allocation for legacy bodies.
+  - `{action:'publish', deviceId, mirrorId, generation, sessionId, epoch, seq,
+mode, done, total, station, restEndsAt}` requires exact active lease
+    fields, current device epoch/owner generation, unexpired server-clock TTL,
+    strict `seq` increase and field bounds (`rest` needs an absolute deadline
+    within -5/+30 min of server now; non-rest must have null deadline). Exact
+    retry of the same seq+payload is idempotent and does not extend TTL;
+    conflicting duplicate or older seq returns 409 (`staleSequence`); wrong
+    generation/mirrorId/session/epoch/stopped/expired returns 409
+    (`staleLease`). There is no upsert from publish; old publish never revives.
+  - `{action:'stop', deviceId, mirrorId, generation, sessionId?, epoch?}`
+    stops only the exact matching generation idempotently and persists
+    `stoppedAt`; a delayed old stop returns 409 without touching a newer lease.
+  - Legacy Phase 4 bodies (`disabled`, raw session/seq payloads) return 409
+    `upgradeRequired` with a safe message.
+  - `DELETE /api/native/watch/mirror?deviceId=` is the owner current-lease stop
+    (retains tombstone). `GET|DELETE /api/native/watch/projection` use a paired
+    bearer and re-check token hash, scope, device epoch, owner generation and
+    active lease inside one transaction; both return `Cache-Control: private,
+no-store` with fence data. DELETE persists the current tombstone. Pairing
+    rotation, single/all revoke, self-revoke and backup restore fence via
+    `stoppedAt`/generation high-water instead of deleting history; backup
+    restore preserves `User.watchMirrorGeneration` and recreates devices revoked.
+- **PWA** (`components/machines/use-watch-mirror.ts`): Plan-sheet controls
+  appear only for a paired read-scope device, default off. A lease is kept in
+  `sessionStorage` per user+device and reused across hook remount only if
+  unexpired and still for the same draft; a stopped/expired lease is never
+  revived automatically. Start/publish/stop require exact lease fields;
+  attempted seq is persisted before awaiting the network so a lost response
+  retries at a higher seq; responses are ignored after generation/intent/
+  device/draft changes. Visible-foreground only: meaningful draft changes plus
+  a 20s heartbeat, no `pagehide` clear assumption (the 60s TTL and Watch stale
+  state cover background/kill), explicit disable/finish/unmount sends exact
+  stop. It never sends weights, reps, notes, photos, health values or tokens.
+- **Phone bridge** (`WatchMirrorBridge.swift`): foreground-only 10s polling of
+  the projection envelope; ignores delayed responses from older generations or
+  after credential/bridge epoch changes; forwards ordered snapshots or a
+  generation-fenced clear via `WCSession.updateApplicationContext` plus a
+  reachable message. A restart or credential change resets in-flight gates and
+  forwards a clear for the last known generation. Bounded Watch-initiated
+  `refresh` only replies `ok:true` after a fresh authorized projection was
+  retrieved; `stopMirroring` calls projection DELETE and forwards the returned
+  tombstone, falling back to the last known snapshot/fence offline.
+- **Watch receiver/view** (`WatchMirrorReceiver.swift`, `WatchMirrorView.swift`):
+  loads/persists `WatchMirrorReceiverState` JSON in `UserDefaults`; applies
+  only accepted ordered messages and persists tombstones across restarts.
+  Displays station/set progress, absolute rest timer, review prompt, or honest
+  stale “Snapshot expired — Open Repnotch on your phone” plus `Last updated …`;
+  shows Last updated on active states. Refresh is single-shot bounded (no
+  automatic retries) and Stop persists a local clear tombstone before asking a
+  reachable phone to stop the server lease. No logging UI exists.
+- **Build status:** both iOS companion target and watchOS target compile on
+  this machine with Xcode 27.1 / iOS 27.1 SDK + watchOS 27.0 Simulator SDK
+  (Phase 5 builds succeeded). Swift simulator test execution and any real
+  Watch runtime remain separate status; no paired Watch hardware has been used.
+  The Phase 4 evidence table below is historical; Phase 5 evidence is recorded
+  in the Phase 5 section of `testing.md` (and is not expanded beyond what ran).
 
 ## Verification actually performed
 
