@@ -113,8 +113,14 @@ export interface MachineDraftRecord {
   updatedAt: number;
 }
 
-export type MachineOutboxKind = 'lift' | 'walk' | 'setup';
-export type MachineOutboxStatus = 'queued' | 'syncing' | 'saved' | 'action-required';
+export type MachineOutboxKind = 'lift' | 'walk' | 'cardio' | 'setup';
+export type MachineOutboxStatus =
+  | 'queued'
+  | 'syncing'
+  | 'saved'
+  | 'action-required'
+  | 'review-required'
+  | 'resolved';
 
 export interface MachineOutboxRecord {
   // Primary key: `${userId}|${opId}` (account + operation UUID).
@@ -134,6 +140,10 @@ export interface MachineOutboxRecord {
   claimedAt: number | null;
   nextAttemptAt: number | null;
   savedAt: number | null;
+  // Phase 6: review-backed operations carry the review ID and terminal
+  // resolution separately from sync failures; the original body is immutable.
+  reviewId?: string | null;
+  resolution?: string | null;
 }
 
 export interface MachinePhotoRecord {

@@ -591,6 +591,14 @@ model Set {
   // are untouched and lifting flows never write these.
   durationSec                    Int?
   distanceM                      Float?
+  // Phase 6 optional cardio modality explicitly selected by the user:
+  // walk | treadmill | bike | elliptical. Null on strength sets and inherited
+  // imported/historical cardio (never retroactively retagged).
+  cardioActivity                 String?
+  // Phase 6 typed measured distance metadata (input string + unit); distanceM
+  // above remains the single canonical metre value used by all readers.
+  enteredDistance                String?
+  enteredDistanceUnit            String?
   // Average heart rate in bpm (issue #152, additive): the extra signal a TCX
   // file import carries over manual logging. 40..250 when present (enforced
   // by every writer), NULL on strength sets and on cardio logged without it.
@@ -818,7 +826,9 @@ model MachinePreference {
   schemaVersion     Int      @default(1)
   // Local weekdays: 0 Sunday ... 6 Saturday. Default Mon/Wed/Fri.
   trainingDays      Int[]    @default([1, 3, 5])
-  walkGoalEnabled   Boolean  @default(true)
+  // Phase 6: optional cardio settings; default false for new accounts.
+  // Additive migration changes only the default; explicit saved true stays true.
+  walkGoalEnabled   Boolean  @default(false)
   walkGoalMeters    Float    @default(1609.344)
   weightUnit        String   @default("LB")
   preferredVariants Json     @default("{}")
@@ -951,6 +961,10 @@ model NativeHealthReview {
   resolution               String?
   resolutionNote           String?
   resolutionIdempotencyKey String?
+  // Phase 6: canonical SHA-256 fingerprint of the full decision body stored
+  // under resolutionIdempotencyKey so a changed retry conflicts instead of
+  // replaying/reapplying. Null on legacy resolved rows (read-only status).
+  resolutionFingerprint    String?
   linkedSessionId          String?
   linkedBodyweightEntryId  String?
   provenance               String?

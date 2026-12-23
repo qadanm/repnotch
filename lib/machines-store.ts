@@ -175,6 +175,8 @@ function newOutboxRecord(
     claimedAt: null,
     nextAttemptAt: null,
     savedAt: null,
+    reviewId: null,
+    resolution: null,
   };
 }
 
@@ -208,8 +210,7 @@ export async function startOrResumeDraft(
     if (
       ops.some(
         (op) =>
-          op.userId !== userId ||
-          (op.kind === 'lift' && (op.status !== 'saved' || !op.serverId)),
+          op.userId !== userId || (op.kind === 'lift' && (op.status !== 'saved' || !op.serverId)),
       )
     ) {
       throw new MachineStorageError(
@@ -335,7 +336,7 @@ export async function finishDraft(
 export async function enqueueOperation(
   userId: string,
   opId: string,
-  kind: 'walk' | 'setup',
+  kind: 'walk' | 'cardio' | 'setup',
   body: string,
   now: number,
 ): Promise<MachineOutboxRecord> {
@@ -370,7 +371,14 @@ export async function claimOutboxOp(
     const key = outboxKey(userId, opId);
     const row = await db.machineOutbox.get(key);
     if (!row || row.userId !== userId) return null;
-    if (row.status === 'saved' || row.status === 'action-required') return null;
+    if (
+      row.status === 'saved' ||
+      row.status === 'action-required' ||
+      row.status === 'review-required' ||
+      row.status === 'resolved'
+    ) {
+      return null;
+    }
     if (row.status === 'syncing') {
       if (row.claimedBy === tabId) return null;
       // Claim ids are `${tabId}~${pageInstance}`. A new page instance in the
@@ -403,6 +411,8 @@ export interface OutboxSettlement {
   lastError: string | null;
   serverId?: string | null;
   nextAttemptAt?: number | null;
+  reviewId?: string | null;
+  resolution?: string | null;
 }
 
 export async function settleOutboxOp(
@@ -419,7 +429,8 @@ export async function settleOutboxOp(
     if (!row) return false;
     // A newer claim took over after this tab's claim expired; never overwrite.
     if (row.status === 'syncing' && row.claimedBy !== tabId) return false;
-    if (row.status === 'saved') return true;
+    if (row.status === 'saved' || row.status === 'resolved') return true;
+    const terminal = settlement.status === 'saved' || settlement.status === 'resolved';
     const next: MachineOutboxRecord = {
       ...row,
       status: settlement.status,
@@ -429,7 +440,10 @@ export async function settleOutboxOp(
       nextAttemptAt: settlement.nextAttemptAt ?? null,
       claimedBy: null,
       claimedAt: null,
-      savedAt: settlement.status === 'saved' ? now : row.savedAt,
+      savedAt: terminal ? now : row.savedAt,
+      reviewId: settlement.reviewId !== undefined ? settlement.reviewId : (row.reviewId ?? null),
+      resolution:
+        settlement.resolution !== undefined ? settlement.resolution : (row.resolution ?? null),
     };
     await db.machineOutbox.put(next);
     return true;
@@ -441,7 +455,7 @@ export async function retryOutboxOp(userId: string, opId: string, _now: number):
   await db.transaction('rw', db.machineOutbox, async () => {
     const key = outboxKey(userId, opId);
     const row = await db.machineOutbox.get(key);
-    if (!row || row.status === 'saved') return;
+    if (!row || row.status === 'saved' || row.status === 'resolved') return;
     await db.machineOutbox.put({
       ...row,
       status: 'queued',
@@ -461,7 +475,7 @@ export async function discardOutboxOp(userId: string, opId: string): Promise<voi
   await db.transaction('rw', db.machineOutbox, async () => {
     const key = outboxKey(userId, opId);
     const row = await db.machineOutbox.get(key);
-    if (!row || row.status === 'saved') return;
+    if (!row || row.status === 'saved' || row.status === 'resolved') return;
     await db.machineOutbox.delete(key);
   });
 }
@@ -471,7 +485,9 @@ export async function pruneMachineOutbox(userId: string, now: number): Promise<n
   return db.transaction('rw', db.machineOutbox, async () => {
     const rows = await db.machineOutbox.where('userId').equals(userId).toArray();
     const stale = rows.filter(
-      (row) => row.status === 'saved' && (row.savedAt ?? 0) < now - SAVED_RETENTION_MS,
+      (row) =>
+        (row.status === 'saved' || row.status === 'resolved') &&
+        (row.savedAt ?? 0) < now - SAVED_RETENTION_MS,
     );
     await db.machineOutbox.bulkDelete(stale.map((row) => row.key));
     return stale.length;
@@ -555,6 +571,75 @@ export async function listMachinePhotos(userId: string): Promise<MachinePhotoRec
   return getDB().machinePhotos.where('userId').equals(userId).toArray();
 }
 
+// Moves an operation into the review-required state after the server opened a
+// durable review. It remains active (not counted as confirmed) and never blocks
+// unrelated strength work.
+export async function markOutboxReviewRequired(
+  userId: string,
+  opId: string,
+  reviewId: string,
+  message: string,
+  now: number,
+): Promise<boolean> {
+  const db = getDB();
+  return db.transaction('rw', db.machineOutbox, async () => {
+    const key = outboxKey(userId, opId);
+    const row = await db.machineOutbox.get(key);
+    if (!row || row.status === 'saved' || row.status === 'resolved') return Boolean(row);
+    await db.machineOutbox.put({
+      ...row,
+      status: 'review-required',
+      reviewId,
+      lastError: message.slice(0, 300),
+      nextAttemptAt: null,
+      claimedBy: null,
+      claimedAt: null,
+    });
+    return true;
+  });
+}
+
+// Applies a terminal receipt projection for review-backed operations. Kept
+// existing/imported link to a session; dismissed resolves without a session.
+export async function resolveOutboxReview(
+  userId: string,
+  opId: string,
+  outcome: {
+    state: 'review_imported' | 'review_kept_existing' | 'review_dismissed';
+    sessionId?: string | null;
+    resolution?: string | null;
+    reviewId?: string | null;
+  },
+  now: number,
+): Promise<boolean> {
+  const db = getDB();
+  return db.transaction('rw', db.machineOutbox, async () => {
+    const key = outboxKey(userId, opId);
+    const row = await db.machineOutbox.get(key);
+    if (!row) return false;
+    const dismissed = outcome.state === 'review_dismissed';
+    await db.machineOutbox.put({
+      ...row,
+      status: dismissed ? 'resolved' : 'saved',
+      serverId: dismissed ? null : (outcome.sessionId ?? row.serverId ?? null),
+      reviewId: outcome.reviewId ?? row.reviewId ?? null,
+      resolution:
+        outcome.resolution ??
+        (outcome.state === 'review_imported'
+          ? 'imported'
+          : outcome.state === 'review_kept_existing'
+            ? 'kept_existing'
+            : 'dismissed'),
+      lastError: null,
+      nextAttemptAt: null,
+      claimedBy: null,
+      claimedAt: null,
+      savedAt: now,
+    });
+    return true;
+  });
+}
+
 // Confirms a receipt that was found on the server for an operation whose
 // response may have been lost. It never edits the immutable body; it only
 // moves the local row to saved with the server session id.
@@ -568,7 +653,7 @@ export async function confirmOutboxOp(
   return db.transaction('rw', db.machineOutbox, async () => {
     const key = outboxKey(userId, opId);
     const row = await db.machineOutbox.get(key);
-    if (!row || row.status === 'saved') return Boolean(row);
+    if (!row || row.status === 'saved' || row.status === 'resolved') return Boolean(row);
     await db.machineOutbox.put({
       ...row,
       status: 'saved',
@@ -602,9 +687,7 @@ export async function loadLocalDaySnapshot(userId: string): Promise<LocalDaySnap
       draft: record
         ? { userId: record.userId, id: record.draft.id, sets: record.draft.sets.length }
         : null,
-      ops: rows.sort(
-        (a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key),
-      ),
+      ops: rows.sort((a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key)),
     };
   });
 }

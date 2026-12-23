@@ -636,6 +636,7 @@ export default function Tracker({
         equipmentId: overlay.equipmentId ?? existing?.equipmentId ?? null,
         alias: overlay.alias ?? existing?.alias ?? null,
         name: existing?.name ?? overlay.name,
+        lastUsedAt: overlay.lastUsedAt ?? existing?.lastUsedAt ?? null,
       });
     }
     return [...byKey.values()];
@@ -1106,6 +1107,31 @@ export default function Tracker({
           heading.scrollIntoView({ block: 'nearest' });
         }
       }, 50);
+    } catch (err) {
+      handleStoreError(err);
+    }
+  }
+
+  async function useUnknownMachine() {
+    if (!record || currentStationSets > 0) return;
+    if (!ensureCanWrite()) return;
+    try {
+      const nextRecord = await mutateDraft(
+        userId,
+        getTabId(),
+        record.revision,
+        (d) =>
+          machineReducer(d, {
+            type: 'SET_UNKNOWN',
+            station: currentStation,
+            unknown: true,
+            entry: { lb: '', reps: '10', easy: false, effort: null },
+          }),
+        Date.now(),
+      );
+      setRecord(nextRecord);
+      setEntry(nextRecord.draft.entry);
+      setDetailsOpen(false);
     } catch (err) {
       handleStoreError(err);
     }
@@ -1990,28 +2016,7 @@ export default function Tracker({
                   equipmentLabel={currentEquipmentLabel}
                   equipmentId={currentEquipmentId}
                   unknown={currentIdentityUnknown}
-                  onUseUnknown={() => {
-                    if (!record || currentStationSets > 0) return;
-                    void mutateDraft(
-                      userId,
-                      getTabId(),
-                      record.revision,
-                      (d) =>
-                        machineReducer(d, {
-                          type: 'SET_UNKNOWN',
-                          station: currentStation,
-                          unknown: true,
-                          entry: { lb: '', reps: '10', easy: false, effort: null },
-                        }),
-                      Date.now(),
-                    )
-                      .then((next) => {
-                        if (!mountedRef.current) return;
-                        setRecord(next);
-                        setEntry(next.draft.entry);
-                      })
-                      .catch(handleStoreError);
-                  }}
+                  onUseUnknown={() => void useUnknownMachine()}
                   headingRef={headingRef}
                   onEntryChange={onEntryChange}
                   onLog={(typed) => void logSet(typed)}
@@ -2183,6 +2188,14 @@ export default function Tracker({
                 normalizeMachineNumber(number),
               )
             }
+            setupList={effectiveSetups}
+            onSelectEquipment={async (target) => {
+              if (target.machineNumber === currentMachineNumber) return 'ok';
+              const result = await switchMachine(target.machineNumber);
+              if (result === 'ok') setDetailsOpen(false);
+              return result;
+            }}
+            onUseUnknown={() => void useUnknownMachine()}
             photoUrl={currentPhotoUrl}
             hasSets={currentStationSets > 0}
             weightUnit={activeWeightUnit}

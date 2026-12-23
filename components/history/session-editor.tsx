@@ -41,6 +41,10 @@ export interface EditorSet {
   gymEquipmentId: string | null;
   setNumber: number;
   weight: number;
+  // Phase 6 exact typed load captured at entry (canonical weight above stays
+  // the single kg value). Null on legacy/untyped rows.
+  enteredWeight?: string | null;
+  enteredUnit?: string | null;
   reps: number;
   rir: number | null;
   durationSec: number | null;
@@ -311,7 +315,20 @@ export function SessionEditor({
     // PATCH with 409 when another tab changed the row in the meantime.
     const expected = existing
       ? 'weight' in values
-        ? { weight: existing.weight, reps: existing.reps, rir: existing.rir }
+        ? {
+            weight: existing.weight,
+            reps: existing.reps,
+            rir: existing.rir,
+            ...(existing.enteredWeight != null || existing.enteredUnit != null
+              ? {
+                  enteredWeight: existing.enteredWeight ?? null,
+                  enteredUnit:
+                    existing.enteredUnit === 'lb' || existing.enteredUnit === 'kg'
+                      ? existing.enteredUnit
+                      : null,
+                }
+              : {}),
+          }
         : {
             durationSec: existing.durationSec,
             distanceM: existing.distanceM,
@@ -499,7 +516,22 @@ export function SessionEditor({
                       }}
                       onUpdateSet={async (set, values) => {
                         // A rejected edit throws, so the table drops its draft.
-                        if (!(await updateSet(set.localId, { ...values }))) {
+                        const existing = sets.find((item) => item.id === set.localId);
+                        const weightChanged =
+                          existing != null && Math.abs(values.weight - existing.weight) > 1e-9;
+                        const payload: Record<string, unknown> = { ...values };
+                        if (weightChanged) {
+                          // Send the exact displayed value + unit the user
+                          // chose; the server derives canonical kg from it and
+                          // updates typed metadata consistently.
+                          const displayUnit = unit === 'LB' ? 'lb' : 'kg';
+                          const displayKg =
+                            unit === 'LB' ? values.weight * 2.2046226218487757 : values.weight;
+                          const rounded = Math.round(displayKg * 100) / 100;
+                          const text = rounded.toFixed(2).replace(/\.?0+$/, '');
+                          payload.enteredLoad = { value: text, unit: displayUnit };
+                        }
+                        if (!(await updateSet(set.localId, payload))) {
                           throw new Error('set update rejected');
                         }
                       }}

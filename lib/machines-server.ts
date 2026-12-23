@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from '@/lib/api';
+import { cardioDistanceUnit } from '@/lib/cardio';
 import { db } from '@/lib/db';
 import type { Prisma } from '@/prisma/generated/client';
 import {
@@ -32,6 +33,7 @@ import {
   type StationId,
   type Variant,
   type WeekSessionData,
+  type CardioRecentEntry,
 } from '@/lib/machines';
 
 type Tx = Prisma.TransactionClient;
@@ -409,7 +411,12 @@ export async function loadMachineSnapshot(
 
   const user = await reader.user.findUnique({
     where: { id: userId },
-    select: { activeGymId: true, ownerGeneration: true },
+    select: {
+      activeGymId: true,
+      ownerGeneration: true,
+      unit: true,
+      distanceUnit: true,
+    },
   });
   let gyms = await reader.gym.findMany({
     where: { userId },
@@ -454,114 +461,164 @@ export async function loadMachineSnapshot(
     gyms[0] ??
     null;
 
-  const [machineSessions, otherWalkSessions, setupRows, weights, waists] = await Promise.all([
-    reader.session.findMany({
-      where: { userId, finishedAt: { not: null }, importKey: { startsWith: 'machines:' } },
-      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-      take: MAX_MACHINE_SESSIONS,
-      select: {
-        id: true,
-        startedAt: true,
-        finishedAt: true,
-        gymId: true,
-        localDate: true,
-        timeZone: true,
-        datePrecision: true,
-        importKey: true,
-        notes: true,
-        sets: {
-          orderBy: [{ completedAt: 'asc' }, { setNumber: 'asc' }],
-          select: {
-            weight: true,
-            reps: true,
-            rir: true,
-            notes: true,
-            completedAt: true,
-            distanceM: true,
-            durationSec: true,
-            gymEquipmentId: true,
-            exercise: { select: { id: true, name: true, category: true, machineKey: true } },
-            gymEquipment: {
-              select: {
-                id: true,
-                machineKey: true,
-                machineStation: true,
-                machineVariant: true,
-                machineNumber: true,
+  const reviewCounter = reader as unknown as {
+    nativeHealthReview?: {
+      count?: (args: { where: Record<string, unknown> }) => Promise<number>;
+    };
+  };
+  const [machineSessions, cardioSessions, setupRows, weights, waists, openCardioReviewCount] =
+    await Promise.all([
+      reader.session.findMany({
+        where: { userId, finishedAt: { not: null }, importKey: { startsWith: 'machines:' } },
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        take: MAX_MACHINE_SESSIONS,
+        select: {
+          id: true,
+          startedAt: true,
+          finishedAt: true,
+          gymId: true,
+          localDate: true,
+          timeZone: true,
+          datePrecision: true,
+          importKey: true,
+          notes: true,
+          sets: {
+            orderBy: [{ completedAt: 'asc' }, { setNumber: 'asc' }],
+            select: {
+              id: true,
+              weight: true,
+              reps: true,
+              rir: true,
+              notes: true,
+              completedAt: true,
+              distanceM: true,
+              durationSec: true,
+              cardioActivity: true,
+              enteredDistance: true,
+              enteredDistanceUnit: true,
+              gymEquipmentId: true,
+              exercise: { select: { id: true, name: true, category: true, machineKey: true } },
+              gymEquipment: {
+                select: {
+                  id: true,
+                  machineKey: true,
+                  machineStation: true,
+                  machineVariant: true,
+                  machineNumber: true,
+                },
               },
             },
           },
         },
-      },
-    }),
-    reader.session.findMany({
-      where: {
-        userId,
-        finishedAt: { not: null },
-        OR: [
-          { startedAt: { gte: cutoff } },
-          { finishedAt: { gte: cutoff } },
-          { localDate: { gte: cutoff.toISOString().slice(0, 10) } },
-        ],
-        AND: [{ OR: [{ importKey: null }, { importKey: { not: { startsWith: 'machines:' } } }] }],
-        sets: { some: { exercise: { name: 'Walking', category: 'CARDIO' } } },
-      },
-      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-      take: MAX_OTHER_WALK_SESSIONS,
-      select: {
-        id: true,
-        startedAt: true,
-        finishedAt: true,
-        localDate: true,
-        timeZone: true,
-        datePrecision: true,
-        importKey: true,
-        sets: {
-          where: { exercise: { name: 'Walking', category: 'CARDIO' } },
-          select: { distanceM: true, durationSec: true, completedAt: true },
+      }),
+      reader.session.findMany({
+        where: {
+          userId,
+          finishedAt: { not: null },
+          OR: [
+            { startedAt: { gte: cutoff } },
+            { finishedAt: { gte: cutoff } },
+            { localDate: { gte: cutoff.toISOString().slice(0, 10) } },
+          ],
+          AND: [{ OR: [{ importKey: null }, { importKey: { not: { startsWith: 'machines:' } } }] }],
+          sets: { some: { exercise: { category: 'CARDIO' } } },
         },
-      },
-    }),
-    gym
-      ? reader.gymEquipment.findMany({
-          where: { gymId: gym.id, machineKey: { not: null }, archivedAt: null },
-          orderBy: { name: 'asc' },
-          take: 200,
-          select: {
-            id: true,
-            machineKey: true,
-            machineStation: true,
-            machineVariant: true,
-            machineNumber: true,
-            name: true,
-            seatPosition: true,
-            setupNotes: true,
-            stepKg: true,
-            weightOptions: true,
-            alias: true,
-            archivedAt: true,
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        take: 100,
+        select: {
+          id: true,
+          startedAt: true,
+          finishedAt: true,
+          localDate: true,
+          timeZone: true,
+          datePrecision: true,
+          importKey: true,
+          notes: true,
+          sets: {
+            where: { exercise: { category: 'CARDIO' } },
+            orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              distanceM: true,
+              durationSec: true,
+              completedAt: true,
+              cardioActivity: true,
+              enteredDistance: true,
+              enteredDistanceUnit: true,
+              exercise: { select: { name: true } },
+            },
           },
-        })
-      : Promise.resolve([]),
-    reader.bodyweightEntry.findMany({
-      where: { userId },
-      orderBy: { measuredAt: 'desc' },
-      take: 30,
-      select: { weightKg: true, measuredAt: true, note: true },
-    }),
-    reader.bodyMeasurement.findMany({
-      where: { userId, site: 'WAIST' },
-      orderBy: { measuredAt: 'desc' },
-      take: 30,
-      select: { valueCm: true, measuredAt: true },
-    }),
-  ]);
+        },
+      }),
+      gym
+        ? reader.gymEquipment.findMany({
+            where: { gymId: gym.id, machineKey: { not: null }, archivedAt: null },
+            orderBy: { name: 'asc' },
+            take: 200,
+            select: {
+              id: true,
+              machineKey: true,
+              machineStation: true,
+              machineVariant: true,
+              machineNumber: true,
+              name: true,
+              seatPosition: true,
+              setupNotes: true,
+              stepKg: true,
+              weightOptions: true,
+              alias: true,
+              archivedAt: true,
+            },
+          })
+        : Promise.resolve([]),
+      reader.bodyweightEntry.findMany({
+        where: { userId },
+        orderBy: { measuredAt: 'desc' },
+        take: 30,
+        select: { weightKg: true, measuredAt: true, note: true },
+      }),
+      reader.bodyMeasurement.findMany({
+        where: { userId, site: 'WAIST' },
+        orderBy: { measuredAt: 'desc' },
+        take: 30,
+        select: { valueCm: true, measuredAt: true },
+      }),
+      reviewCounter.nativeHealthReview?.count
+        ? reviewCounter.nativeHealthReview.count({
+            where: {
+              userId,
+              state: 'open',
+              kind: { not: 'body-mass' },
+            },
+          })
+        : Promise.resolve(0),
+    ]);
 
+  const lastUsedByEquipment = new Map<string, number>();
+  for (const session of machineSessions) {
+    for (const set of session.sets) {
+      const equipmentId = (set as { gymEquipmentId?: string | null }).gymEquipmentId;
+      if (!equipmentId) continue;
+      const at = set.completedAt.getTime();
+      lastUsedByEquipment.set(equipmentId, Math.max(lastUsedByEquipment.get(equipmentId) ?? 0, at));
+    }
+  }
   const setups: MachineSetupRecord[] = [];
   for (const row of setupRows) {
     const record = setupRecordFromEquipment(row);
-    if (record) setups.push(record);
+    if (record) {
+      setups.push({
+        ...record,
+        lastUsedAt: lastUsedByEquipment.get(row.id) ?? null,
+      });
+    }
   }
+  setups.sort(
+    (a, b) =>
+      (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) ||
+      String(a.alias ?? a.name).localeCompare(String(b.alias ?? b.name), 'en') ||
+      String(a.equipmentId ?? '').localeCompare(String(b.equipmentId ?? '')),
+  );
 
   const activeEquipment = new Map(setups.map((setup) => [setup.equipmentId, setup.key]));
   const previousByKey = new Map<string, PreviousResult>();
@@ -662,15 +719,56 @@ export async function loadMachineSnapshot(
     }
   }
 
-  for (const session of otherWalkSessions) {
+  const recentCardio: CardioRecentEntry[] = [];
+  for (const session of cardioSessions) {
     let walkMeters = 0;
     let walkCount = 0;
     let missingWalkDistance = 0;
+    const source = session.importKey ?? '';
+    const imported =
+      source.startsWith('native') ||
+      source.startsWith('apple-health') ||
+      source.startsWith('fit') ||
+      source.startsWith('tcx') ||
+      Boolean(session.notes?.includes('Apple Health'));
     for (const set of session.sets) {
-      walkCount += 1;
-      if (typeof set.distanceM === 'number' && set.distanceM > 0) walkMeters += set.distanceM;
-      else missingWalkDistance += 1;
+      const activity =
+        set.cardioActivity === 'walk' ||
+        set.cardioActivity === 'treadmill' ||
+        set.cardioActivity === 'bike' ||
+        set.cardioActivity === 'elliptical'
+          ? set.cardioActivity
+          : null;
+      if (set.exercise.name === 'Walking' || activity === 'walk') {
+        walkCount += 1;
+        if (typeof set.distanceM === 'number' && set.distanceM > 0) {
+          walkMeters += set.distanceM;
+        } else {
+          missingWalkDistance += 1;
+        }
+      }
+      if (typeof set.durationSec === 'number' && set.durationSec > 0) {
+        recentCardio.push({
+          sessionId: session.id,
+          setId: set.id,
+          at: set.completedAt.getTime(),
+          localDate: session.localDate ?? null,
+          timeZone: session.timeZone ?? null,
+          datePrecision: session.datePrecision ?? null,
+          activity,
+          exerciseName: set.exercise.name,
+          durationSec: set.durationSec,
+          distanceM: typeof set.distanceM === 'number' && set.distanceM > 0 ? set.distanceM : null,
+          enteredDistance: typeof set.enteredDistance === 'string' ? set.enteredDistance : null,
+          enteredDistanceUnit:
+            set.enteredDistanceUnit === 'mi' || set.enteredDistanceUnit === 'km'
+              ? set.enteredDistanceUnit
+              : null,
+          source: imported ? 'imported' : 'manual',
+        });
+      }
     }
+    if (walkCount === 0) continue;
     const at = session.finishedAt?.getTime() ?? session.startedAt.getTime();
     const inWindow =
       at >= cutoff.getTime() || (session.localDate ?? '') >= cutoff.toISOString().slice(0, 10);
@@ -687,6 +785,41 @@ export async function loadMachineSnapshot(
       });
     }
   }
+  recentCardio.sort((a, b) => b.at - a.at || a.setId.localeCompare(b.setId));
+  // include machine-path manual walks/cardio (importKey machines:*) in recent
+  for (const session of machineSessions) {
+    for (const set of session.sets) {
+      if (set.exercise.category !== 'CARDIO') continue;
+      const durationSec = typeof set.durationSec === 'number' ? set.durationSec : null;
+      if (!durationSec || durationSec <= 0) continue;
+      const activity =
+        (set as { cardioActivity?: string | null }).cardioActivity === 'walk' ||
+        (set as { cardioActivity?: string | null }).cardioActivity === 'treadmill' ||
+        (set as { cardioActivity?: string | null }).cardioActivity === 'bike' ||
+        (set as { cardioActivity?: string | null }).cardioActivity === 'elliptical'
+          ? (set as { cardioActivity: CardioRecentEntry['activity'] }).cardioActivity
+          : null;
+      recentCardio.push({
+        sessionId: session.id,
+        setId: set.id,
+        at: set.completedAt.getTime(),
+        localDate: session.localDate ?? null,
+        timeZone: session.timeZone ?? null,
+        datePrecision: session.datePrecision ?? null,
+        activity,
+        exerciseName: set.exercise.name,
+        durationSec,
+        distanceM: typeof set.distanceM === 'number' && set.distanceM > 0 ? set.distanceM : null,
+        enteredDistance:
+          typeof (set as { enteredDistance?: string | null }).enteredDistance === 'string'
+            ? (set as { enteredDistance: string }).enteredDistance
+            : null,
+        enteredDistanceUnit: null,
+        source: 'manual',
+      });
+    }
+  }
+  recentCardio.sort((a, b) => b.at - a.at || a.setId.localeCompare(b.setId));
   weekSessions.sort((a, b) => b.at - a.at);
 
   return {
@@ -697,6 +830,12 @@ export async function loadMachineSnapshot(
     setups,
     previous: [...previousByKey.values()],
     weekSessions,
+    recentCardio: recentCardio.slice(0, 60),
+    openCardioReviewCount,
+    distanceUnit: cardioDistanceUnit({
+      distanceUnit: user?.distanceUnit ?? null,
+      unit: user?.unit ?? null,
+    }),
     weights: weights.map((w) => ({
       at: w.measuredAt.getTime(),
       kg: w.weightKg,

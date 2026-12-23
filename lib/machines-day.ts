@@ -9,12 +9,15 @@ export interface ProjectedOperation {
   key: string;
   opId: string;
   userId: string;
-  kind: 'lift' | 'walk' | 'setup';
+  kind: 'lift' | 'walk' | 'cardio' | 'setup';
   status: string;
   serverId: string | null;
   day: string | null;
   eventAt: number;
   walkMeters?: number;
+  cardioActivity?: string | null;
+  cardioDurationSec?: number;
+  cardioDistanceM?: number | null;
   complete?: boolean;
   setCount?: number;
 }
@@ -83,6 +86,34 @@ export function projectOutboxRow(row: MachineOutboxRecord): ProjectedOperation {
       day: explicit ?? localDay(new Date(at)),
       eventAt: at,
       walkMeters: Number.isFinite(miles) && miles >= 0 ? miles * MILE_M : NaN,
+    };
+  }
+  if (row.kind === 'cardio') {
+    const explicit =
+      typeof payload.localDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.localDate)
+        ? payload.localDate
+        : null;
+    const distance =
+      payload.distance && typeof payload.distance === 'object' && !Array.isArray(payload.distance)
+        ? (payload.distance as { value?: unknown; unit?: unknown })
+        : null;
+    const distanceM =
+      distance &&
+      typeof distance.value === 'number' &&
+      Number.isFinite(distance.value) &&
+      (distance.unit === 'mi' || distance.unit === 'km')
+        ? distance.value * (distance.unit === 'mi' ? MILE_M : 1000)
+        : null;
+    return {
+      ...base,
+      day: explicit ?? localDay(new Date(row.createdAt)),
+      eventAt: row.createdAt,
+      cardioActivity: typeof payload.activity === 'string' ? payload.activity : null,
+      cardioDurationSec:
+        typeof payload.durationSec === 'number' && Number.isFinite(payload.durationSec)
+          ? payload.durationSec
+          : 0,
+      cardioDistanceM: distanceM,
     };
   }
   return base;

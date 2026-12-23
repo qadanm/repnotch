@@ -5,21 +5,24 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, Footprints, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import {
   confirmOutboxOp,
   discardOutboxOp,
   loadLocalDaySnapshot,
+  markOutboxReviewRequired,
+  resolveOutboxReview,
   retryOutboxOp,
   type LocalDaySnapshot,
 } from '@/lib/machines-store';
 import { startOrResumeMachineWorkout } from '@/lib/machines-start';
-import { localDay, metersToMiles, weeklySummary, type MachineSnapshot } from '@/lib/machines';
-import { isTrainingDay, projectDay, walkTotals } from '@/lib/machines-read-model.mjs';
+import { localDay, weeklySummary, type MachineSnapshot } from '@/lib/machines';
+import { isTrainingDay, projectDay } from '@/lib/machines-read-model.mjs';
+import { formatDistance, formatDuration } from '@/lib/cardio';
 import { projectOutbox, projectWeekSession } from '@/lib/machines-day';
 import { TodayWeek } from '@/components/shared/today-week';
 import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
-import { LogWalkDialog } from '@/components/machines/log-walk-dialog';
+import { AddCardioDialog } from '@/components/machines/add-cardio-dialog';
 import { consumeMachineJustSaved, JUST_SAVED_EVENT } from '@/lib/machines-notice';
 import {
   SyncSheet,
@@ -66,12 +69,10 @@ type LocalQuery = ({ state: 'ready' } & LocalDaySnapshot) | { state: 'error' };
 export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const prefs = preferences ?? defaultMachinePreferences();
   const trainingDays = prefs.trainingDays;
-  const walkEnabled = prefs.walkGoalEnabled;
-  const walkGoalMeters = prefs.walkGoalMeters;
   const t = useTranslations('machines.today');
   const headerT = useTranslations('machines.header');
   const draftT = useTranslations('machines.draft');
-  const walkT = useTranslations('machines.walk');
+  const cardioT = useTranslations('machines.cardio');
   const statusT = useTranslations('machines.status');
   const setupT = useTranslations('machines.setup');
   const common = useTranslations('common');
@@ -121,7 +122,11 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     const show = (kind: string | null | undefined) => {
       if (!kind) return;
       setNotice(
-        kind === 'walk' ? walkT('saved') : kind === 'setup' ? setupT('saved') : statusT('saved'),
+        kind === 'walk' || kind === 'cardio'
+          ? cardioT('saved')
+          : kind === 'setup'
+            ? setupT('saved')
+            : statusT('saved'),
       );
     };
     show(consumeMachineJustSaved());
@@ -136,7 +141,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     };
     window.addEventListener(JUST_SAVED_EVENT, onSaved);
     return () => window.removeEventListener(JUST_SAVED_EVENT, onSaved);
-  }, [walkT, statusT, setupT]);
+  }, [cardioT, statusT, setupT]);
 
   const flushNow = useCallback(async () => {
     if (flushingRef.current) return;
@@ -156,9 +161,13 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
         return;
       }
       if (result.savedOps.length > 0) {
-        const savedWalk = result.savedOps.some((saved) => saved.op.kind === 'walk');
+        const savedCardio = result.savedOps.some(
+          (saved) => saved.op.kind === 'walk' || saved.op.kind === 'cardio',
+        );
         const savedLift = result.savedOps.some((saved) => saved.op.kind === 'lift');
-        setNotice(savedWalk ? walkT('saved') : savedLift ? statusT('saved') : setupT('saved'));
+        setNotice(savedCardio ? cardioT('saved') : savedLift ? statusT('saved') : setupT('saved'));
+        router.refresh();
+      } else if (result.reviewRequired > 0 || result.resolved > 0) {
         router.refresh();
       }
     } catch {
@@ -166,7 +175,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     } finally {
       flushingRef.current = false;
     }
-  }, [userId, router, t, walkT, statusT, setupT]);
+  }, [userId, router, t, cardioT, statusT, setupT]);
 
   useEffect(() => {
     setAccountOk(isSignedInAccount(userId));
@@ -229,17 +238,11 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     [local],
   );
   const projectedOps = useMemo(() => projectOutbox(rawOps), [rawOps]);
-  const totals = walkTotals({
-    today: todayKey,
-    sessions: confirmedSessions,
-    operations: projectedOps,
-  });
   const storage: 'loading' | 'ready' | 'failed' = !local
     ? 'loading'
     : local.state === 'error'
       ? 'failed'
       : 'ready';
-  const walkRemainingM = walkEnabled ? Math.max(0, walkGoalMeters - totals.confirmed) : 0;
   const day = projectDay({
     ownerId: userId,
     verifiedOwnerId: accountOk ? userId : null,
@@ -249,19 +252,20 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     confirmedSessions,
     today: todayKey,
     plannedLift: isTrainingDay(now, trainingDays),
-    walkEnabled,
-    walkRemainingM,
   });
   const primary = day.primary;
+  const cardioOps = rawOps.filter((op) => op.kind === 'walk' || op.kind === 'cardio');
+  const localCardioPending = cardioOps.filter((op) =>
+    ['queued', 'syncing', 'action-required'].includes(op.status),
+  ).length;
+  const localCardioReview = cardioOps.filter((op) => op.status === 'review-required').length;
+  const cardioReviewCount = Math.max(snapshot.openCardioReviewCount ?? 0, localCardioReview);
+  const recentCardio = snapshot.recentCardio ?? [];
 
   const summary = useMemo(
     () => weeklySummary(snapshot.weekSessions, now),
     [snapshot.weekSessions, now],
   );
-  const goalMiles = metersToMiles(walkGoalMeters);
-  const goalText = goalMiles.toFixed(goalMiles % 1 === 0 ? 0 : 2);
-  const todayMiles = metersToMiles(totals.confirmed);
-  const pendingMiles = metersToMiles(totals.pending);
   const dateLabel = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     month: 'long',
@@ -299,21 +303,68 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     if (!accountOk) return;
     setReceipts((prev) => ({ ...prev, [op.key]: { status: 'checking' } }));
     try {
-      const res = await fetch(`/api/machines/receipt?opId=${encodeURIComponent(op.opId)}`, {
-        headers: { 'x-account': userId },
-      });
+      const generation = snapshot.ownerGeneration ?? 1;
+      const res = await fetch(
+        `/api/machines/receipt?opId=${encodeURIComponent(op.opId)}&generation=${generation}`,
+        { headers: { 'x-account': userId }, cache: 'no-store' },
+      );
       const json = (await res.json().catch(() => null)) as {
         status?: string;
+        state?: string;
         sessionId?: string;
+        reviewId?: string;
+        resolution?: string;
       } | null;
       if (!res.ok) throw new Error('receipt failed');
-      if (json?.status === 'confirmed' && typeof json.sessionId === 'string') {
+      if (
+        (json?.status === 'confirmed' || json?.state === 'committed') &&
+        typeof json.sessionId === 'string'
+      ) {
         setReceipts((prev) => ({
           ...prev,
           [op.key]: { status: 'confirmed', sessionId: json.sessionId },
         }));
         await confirmOutboxOp(userId, op.opId, json.sessionId, Date.now());
         setNotice(t('savedToAccount'));
+        router.refresh();
+      } else if (json?.state === 'review_open' && typeof json.reviewId === 'string') {
+        await markOutboxReviewRequired(
+          userId,
+          op.opId,
+          json.reviewId,
+          'This activity may overlap an existing record. Review it in Settings → Imports to review.',
+          Date.now(),
+        );
+        setReceipts((prev) => ({
+          ...prev,
+          [op.key]: { status: 'review', reviewId: json.reviewId },
+        }));
+        router.refresh();
+      } else if (
+        (json?.state === 'review_imported' ||
+          json?.state === 'review_kept_existing' ||
+          json?.state === 'review_dismissed') &&
+        typeof json.state === 'string'
+      ) {
+        await resolveOutboxReview(
+          userId,
+          op.opId,
+          {
+            state: json.state as 'review_imported' | 'review_kept_existing' | 'review_dismissed',
+            sessionId: typeof json.sessionId === 'string' ? json.sessionId : null,
+            resolution: typeof json.resolution === 'string' ? json.resolution : null,
+            reviewId: typeof json.reviewId === 'string' ? json.reviewId : null,
+          },
+          Date.now(),
+        );
+        if (typeof json.sessionId === 'string') {
+          setReceipts((prev) => ({
+            ...prev,
+            [op.key]: { status: 'confirmed', sessionId: json.sessionId },
+          }));
+        } else {
+          setReceipts((prev) => ({ ...prev, [op.key]: { status: 'resolved' } }));
+        }
         router.refresh();
       } else {
         setReceipts((prev) => ({ ...prev, [op.key]: { status: 'not-found' } }));
@@ -382,7 +433,8 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     'inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-60';
   const secondaryButton =
     'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-50';
-  const startingLabel = starting ? t('starting') : t('start');
+  const startLabel = primary === 'start-optional' ? t('startMachine') : t('start');
+  const startingLabel = starting ? t('starting') : startLabel;
 
   const startButton = (
     <button
@@ -507,59 +559,17 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
         );
       }
       break;
-    case 'walk':
-      eyebrow = t('walkTitle');
-      cardTitle = t('walkTitle');
-      cardBody = (
-        <p className="text-[15px] text-muted-foreground">
-          {walkEnabled
-            ? t('walkSummary', { miles: todayMiles.toFixed(2), goal: goalText })
-            : t('walkGoalOff')}
-        </p>
-      );
-      primaryAction = (
-        <LogWalkDialog
-          userId={userId}
-          label={t('logWalk')}
-          variant="primary"
-          ownerGeneration={snapshot.ownerGeneration ?? 1}
-        />
-      );
-      secondaryAction = (
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={() => void onStart()}
-          disabled={starting}
-        >
-          {starting ? t('starting') : t('startOptional')}
-        </button>
-      );
-      break;
     case 'start-optional':
-      cardTitle = t('planTitle');
-      cardBody = <p className="text-[15px] text-muted-foreground">{t('planMeta')}</p>;
+      eyebrow = t('eyebrow');
+      cardTitle = t('offPlanTitle');
+      cardBody = <p className="text-[15px] text-muted-foreground">{t('offPlanBody')}</p>;
       primaryAction = startButton;
-      rail = (
-        <div className="flex gap-1" aria-hidden="true">
-          {Array.from({ length: 16 }, (_, index) => (
-            <span key={index} className="h-1.5 flex-1 rounded-sm bg-border" />
-          ))}
-        </div>
-      );
       break;
     case 'start':
     default:
       cardTitle = t('planTitle');
       cardBody = <p className="text-[15px] text-muted-foreground">{t('planMeta')}</p>;
       primaryAction = startButton;
-      rail = (
-        <div className="flex gap-1" aria-hidden="true">
-          {Array.from({ length: 16 }, (_, index) => (
-            <span key={index} className="h-1.5 flex-1 rounded-sm bg-border" />
-          ))}
-        </div>
-      );
       break;
   }
 
@@ -636,54 +646,100 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
           />
 
           <section
-            aria-labelledby="today-walk-heading"
+            aria-labelledby="today-cardio-heading"
             className="rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="grid gap-1">
                 <h2
-                  id="today-walk-heading"
+                  id="today-cardio-heading"
                   className="font-display text-lg font-bold tracking-tight"
                 >
-                  {t('walkCardTitle')}
+                  {t('optionalCardio')}
                 </h2>
-                <p className="text-sm text-muted-foreground">
-                  {walkEnabled
-                    ? t('walkSummary', { miles: todayMiles.toFixed(2), goal: goalText })
-                    : t('walkGoalOff')}
-                </p>
+                <p className="text-sm text-muted-foreground">{t('optionalCardioBody')}</p>
               </div>
-              {primary !== 'walk' ? (
-                <LogWalkDialog
-                  userId={userId}
-                  label={t('logWalk')}
-                  variant="secondary"
-                  ownerGeneration={snapshot.ownerGeneration ?? 1}
-                />
-              ) : null}
-            </div>
-            {walkEnabled && (
-              <progress
-                className="mt-3 h-2 w-full overflow-hidden rounded-full accent-[hsl(var(--foreground))]"
-                max={Math.max(0.01, goalMiles)}
-                value={Math.min(Math.max(0.01, goalMiles), todayMiles)}
-                aria-label={t('walkSummary', { miles: todayMiles.toFixed(2), goal: goalText })}
+              <AddCardioDialog
+                userId={userId}
+                label={t('addCardio')}
+                variant="secondary"
+                ownerGeneration={snapshot.ownerGeneration ?? 1}
+                gyms={snapshot.gyms}
+                defaultDistanceUnit={snapshot.distanceUnit ?? 'km'}
+                onQueued={() => {
+                  setRetryKey((key) => key + 1);
+                }}
               />
-            )}
-            {totals.pending > 0 && (
-              <p role="status" className="mt-2 text-sm font-medium text-[hsl(var(--accent-text))]">
-                {t('walkPending', { miles: pendingMiles.toFixed(2) })}
+            </div>
+            {localCardioPending > 0 && (
+              <p role="status" className="mt-3 text-sm font-medium text-[hsl(var(--accent-text))]">
+                {t('cardioPending', { count: localCardioPending })}
               </p>
             )}
-            {totals.attention > 0 && (
-              <p
-                role="alert"
-                className="mt-2 flex items-center gap-2 text-sm font-semibold text-[hsl(var(--accent-text))]"
-              >
-                <Footprints className="size-4 shrink-0" aria-hidden="true" />
-                {t('walkAttention')}
-              </p>
+            {cardioReviewCount > 0 && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-semibold text-[hsl(var(--accent-text))]">
+                  {t('cardioReview', { count: cardioReviewCount })}
+                </span>
+                <Link
+                  href="/settings#health-reviews"
+                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                >
+                  {t('reviewCardio')}
+                </Link>
+              </div>
             )}
+            <div className="mt-4 border-t border-border pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">{t('recentActivity')}</h3>
+                <Link
+                  href="/history"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                >
+                  {t('historyLink')}
+                </Link>
+              </div>
+              {recentCardio.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('noCardioYet')}</p>
+              ) : (
+                <ul className="grid gap-1.5">
+                  {recentCardio.slice(0, 3).map((entry) => {
+                    const label =
+                      entry.activity &&
+                      ['walk', 'treadmill', 'bike', 'elliptical'].includes(entry.activity)
+                        ? cardioT(entry.activity)
+                        : entry.exerciseName;
+                    const dateLabel =
+                      entry.localDate ??
+                      new Intl.DateTimeFormat(locale, {
+                        month: 'short',
+                        day: 'numeric',
+                      }).format(new Date(entry.at));
+                    const distanceLabel =
+                      entry.enteredDistance && entry.enteredDistanceUnit
+                        ? `${entry.enteredDistance} ${entry.enteredDistanceUnit}`
+                        : entry.distanceM != null
+                          ? formatDistance(entry.distanceM, snapshot.distanceUnit ?? 'km')
+                          : null;
+                    return (
+                      <li
+                        key={`${entry.sessionId}:${entry.setId}`}
+                        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm"
+                      >
+                        <span className="font-semibold">
+                          {label}{' '}
+                          <span className="font-normal text-muted-foreground">
+                            · {formatDuration(entry.durationSec)}
+                            {distanceLabel ? ` · ${distanceLabel}` : ''}
+                          </span>
+                        </span>
+                        <span className="text-xs text-muted-foreground">{dateLabel}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </section>
         </div>
 
@@ -700,13 +756,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                 {dayLabel(now.getDay())}
               </span>
             </div>
-            <TodayWeek
-              summary={summary}
-              now={now}
-              trainingDays={trainingDays}
-              walkEnabled={walkEnabled}
-              walkGoalMeters={walkGoalMeters}
-            />
+            <TodayWeek summary={summary} now={now} trainingDays={trainingDays} />
           </section>
         </aside>
       </div>

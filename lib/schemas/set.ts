@@ -118,7 +118,21 @@ export const strengthExpectedSchema = z.object({
   weight: z.number().min(0).max(500),
   reps: z.number().int().min(0).max(100),
   rir: z.number().int().min(0).max(5).nullable(),
+  // Phase 6 typed load snapshot: absent keeps legacy stale checks working;
+  // when provided, a changed typed load also causes 409.
+  enteredWeight: z.string().max(10).nullable().optional(),
+  enteredUnit: z.enum(['lb', 'kg']).nullable().optional(),
 });
+
+// Phase 6 typed load entered by the user: strict decimal text with at most
+// two decimals plus the explicit unit. The server derives the canonical kg
+// weight from this pair so the two can never drift apart.
+export const enteredLoadSchema = z
+  .object({
+    value: z.string().trim().min(1).max(10),
+    unit: z.enum(['lb', 'kg']),
+  })
+  .strict();
 
 export const cardioExpectedSchema = z.object({
   durationSec: z.number().int().min(1).max(MAX_DURATION_SEC),
@@ -141,6 +155,7 @@ export const cardioExpectedSchema = z.object({
 export const strengthSetPatchSchema = setUpdateSchema.extend({
   isWarmup: z.boolean().optional(),
   isDropSet: z.boolean().optional(),
+  enteredLoad: enteredLoadSchema.optional(),
   amend: amendFlag,
   expected: strengthExpectedSchema.optional(),
 });

@@ -37,6 +37,12 @@ import {
   RemoveWatchFileButton,
 } from '@/components/history/attach-watch-file-button';
 import { ActivityTrackChart } from '@/components/history/activity-track-chart';
+import {
+  CardioSessionDetail,
+  MachineSessionDetail,
+  type CardioDetailSetData,
+  type MachineDetailGroupData,
+} from '@/components/history/specialized-session-detail';
 import { TrackDecoupling } from '@/components/history/track-decoupling';
 import { sessionHrTrackSchema } from '@/lib/schemas/watch-file';
 import { getExerciseDisplayName } from '@/i18n/exercise-names';
@@ -83,6 +89,7 @@ export default async function HistorySessionPage(props: Params) {
       include: {
         workout: { select: { name: true } },
         program: { select: { name: true, kind: true } },
+        gym: { select: { name: true } },
         // Freestyle sessions keep their own exercise list order (Machine Day
         // stores stations 1..8 there); the detail page follows it below.
         exercises: { orderBy: { order: 'asc' }, select: { exerciseId: true } },
@@ -111,6 +118,17 @@ export default async function HistorySessionPage(props: Params) {
   if (!session || session.userId !== auth.userId) {
     notFound();
   }
+  // Phase 6 classification uses stored provenance, never the session title.
+  // A cardio-only session uses the cardio detail renderer; a Machine Day
+  // strength session uses the exact-equipment machine renderer. Everything
+  // else keeps the generic history layout untouched.
+  const allCardio =
+    session.sets.length > 0 && session.sets.every((s) => s.exercise.category === 'CARDIO');
+  const isMachineImport = Boolean(session.importKey?.startsWith('machines:'));
+  const isMachineStrength =
+    isMachineImport && !allCardio && session.sets.some((s) => s.exercise.category !== 'CARDIO');
+  const isCardioSession = allCardio;
+  const isSpecializedSession = isMachineStrength || isCardioSession;
   const bodyweight = user?.bodyweight ?? null;
   const unit = user?.unit ?? 'KG';
   // Cardio distance, pace and speed read in the user's distance unit (#582).
@@ -158,6 +176,103 @@ export default async function HistorySessionPage(props: Params) {
     }
     entry.sets.push(s);
   }
+
+  // Dedicated machine groups: grouped by frozen exact equipment identity,
+  // never by exercise name. Unknown rows stay explicitly unknown.
+  const machineGroups: MachineDetailGroupData[] = [];
+  if (isMachineStrength) {
+    const byGroup = new Map<string, MachineDetailGroupData>();
+    for (const set of session.sets) {
+      if (set.exercise.category === 'CARDIO') continue;
+      const snapshot = set.equipmentNameSnapshot?.trim() || null;
+      const key = set.gymEquipmentId
+        ? `eq:${set.gymEquipmentId}`
+        : `unknown:${set.exerciseId}:${snapshot ?? ''}`;
+      let group = byGroup.get(key);
+      if (!group) {
+        group = {
+          key,
+          label: snapshot || getExerciseDisplayName(set.exercise.name, locale),
+          unknown: !set.gymEquipmentId,
+          sets: [],
+        };
+        byGroup.set(key, group);
+        machineGroups.push(group);
+      }
+      group.sets.push({
+        id: set.id,
+        setNumber: set.setNumber,
+        weightKg: set.weight,
+        enteredWeight: set.enteredWeight ?? null,
+        enteredUnit: set.enteredUnit === 'lb' || set.enteredUnit === 'kg' ? set.enteredUnit : null,
+        reps: set.reps,
+        rir: set.rir,
+        isWarmup: set.isWarmup,
+        isDropSet: set.isDropSet,
+        notes: set.notes,
+      });
+    }
+  }
+
+  // Cardio detail rows: explicit selected modality when present; inherited
+  // imports keep their source exercise name instead of a guessed subtype.
+  const cardioSourceKey = session.importKey ?? '';
+  const cardioSource: 'manual' | 'imported' =
+    cardioSourceKey.startsWith('native') ||
+    cardioSourceKey.startsWith('apple-health') ||
+    cardioSourceKey.startsWith('fit') ||
+    cardioSourceKey.startsWith('tcx') ||
+    Boolean(session.notes?.includes('Apple Health'))
+      ? 'imported'
+      : 'manual';
+  let cardioReview: 'open' | 'resolved' | null = null;
+  if (isCardioSession) {
+    const samples = await db.nativeHealthSample.findMany({
+      where: { userId: auth.userId, sessionId: session.id },
+      select: { id: true },
+      take: 50,
+    });
+    const review = await db.nativeHealthReview.findFirst({
+      where: {
+        userId: auth.userId,
+        OR: [
+          { linkedSessionId: session.id },
+          ...(samples.length > 0 ? [{ sampleId: { in: samples.map((sample) => sample.id) } }] : []),
+        ],
+      },
+      orderBy: [{ updatedAt: 'desc' }],
+      select: { state: true },
+    });
+    if (review) cardioReview = review.state === 'open' ? 'open' : 'resolved';
+  }
+  const cardioSets: CardioDetailSetData[] = isCardioSession
+    ? session.sets.map((set) => ({
+        id: set.id,
+        setNumber: set.setNumber,
+        activity:
+          set.cardioActivity === 'walk' ||
+          set.cardioActivity === 'treadmill' ||
+          set.cardioActivity === 'bike' ||
+          set.cardioActivity === 'elliptical'
+            ? set.cardioActivity
+            : null,
+        exerciseName: getExerciseDisplayName(set.exercise.name, locale),
+        durationSec: set.durationSec ?? 0,
+        distanceM: set.distanceM,
+        enteredDistance: set.enteredDistance ?? null,
+        enteredDistanceUnit:
+          set.enteredDistanceUnit === 'mi' || set.enteredDistanceUnit === 'km'
+            ? set.enteredDistanceUnit
+            : null,
+        avgHr: set.avgHr,
+        maxHr: set.maxHr,
+        speedKmh: set.speedKmh,
+        inclinePct: set.inclinePct,
+        resistanceLevel: set.resistanceLevel,
+        notes: set.notes,
+      }))
+    : [];
+  const cardioDurationTotalSec = cardioSets.reduce((sum, set) => sum + set.durationSec, 0);
 
   // For tonnage, we enrich the sets with their usesBodyweight + the user's
   // bodyweight. Exercises that are not flagged stay unchanged.
@@ -362,9 +477,15 @@ export default async function HistorySessionPage(props: Params) {
 
         <Card>
           <CardHeader className="pb-3">
-            <h1 className="text-2xl font-bold tracking-tight">{sessionTitle}</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {isMachineStrength
+                ? detail('machineWorkoutTitle')
+                : isCardioSession
+                  ? detail('cardioTitle')
+                  : sessionTitle}
+            </h1>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              {session.program && (
+              {session.program && !isSpecializedSession && (
                 <Badge variant="secondary">
                   {programDisplayName(session.program, common('generatedSessionsProgram'), (name) =>
                     getTrainingDisplayName(name, locale),
@@ -373,16 +494,23 @@ export default async function HistorySessionPage(props: Params) {
               )}
               <Badge variant="outline" className="gap-1">
                 <Calendar className="size-3" />
-                {format.dateTime(session.startedAt, {
-                  day: '2-digit',
-                  month: 'long',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  timeZone,
-                })}
+                {session.datePrecision === 'date-only' && session.localDate
+                  ? session.localDate
+                  : format.dateTime(session.startedAt, {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone,
+                    })}
               </Badge>
-              {durationMin != null && (
+              {session.gym?.name && (
+                <Badge variant="outline" className="max-w-full break-words">
+                  {session.gym.name}
+                </Badge>
+              )}
+              {durationMin != null && !isSpecializedSession && (
                 <Badge variant="outline" className="gap-1">
                   <Clock className="size-3" />
                   {t('minutes', { count: durationMin })}
@@ -390,14 +518,26 @@ export default async function HistorySessionPage(props: Params) {
               )}
             </div>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 pt-0 text-sm sm:grid-cols-3">
-            <Stat label={detail('sets')} value={String(workingSetCount)} />
-            <Stat label={detail('exercises')} value={String(exerciseCount)} />
-            <Stat
-              label={detail('totalVolume')}
-              value={formatWeight(volume, unit, { decimals: 0, locale })}
-            />
-          </CardContent>
+          {isSpecializedSession ? (
+            <CardContent className="grid grid-cols-2 gap-3 pt-0 text-sm sm:grid-cols-3">
+              <Stat label={detail('sets')} value={String(workingSetCount)} />
+              {isMachineStrength ? (
+                <Stat label={detail('machines')} value={String(machineGroups.length)} />
+              ) : (
+                <Stat label={detail('duration')} value={formatDuration(cardioDurationTotalSec)} />
+              )}
+              {session.gym?.name && <Stat label={detail('gym')} value={session.gym.name} />}
+            </CardContent>
+          ) : (
+            <CardContent className="grid grid-cols-2 gap-3 pt-0 text-sm sm:grid-cols-3">
+              <Stat label={detail('sets')} value={String(workingSetCount)} />
+              <Stat label={detail('exercises')} value={String(exerciseCount)} />
+              <Stat
+                label={detail('totalVolume')}
+                value={formatWeight(volume, unit, { decimals: 0, locale })}
+              />
+            </CardContent>
+          )}
         </Card>
 
         {hasHeartRate && (
@@ -445,6 +585,25 @@ export default async function HistorySessionPage(props: Params) {
               {detail('noSets')}
             </CardContent>
           </Card>
+        ) : isMachineStrength ? (
+          <MachineSessionDetail
+            groups={machineGroups}
+            defaultUnit={unit}
+            locale={locale}
+            effortScale={effortScale}
+          />
+        ) : isCardioSession ? (
+          <CardioSessionDetail
+            sets={cardioSets}
+            localDate={session.localDate}
+            timeZone={session.timeZone}
+            datePrecision={session.datePrecision}
+            startedAtIso={session.startedAt.toISOString()}
+            source={cardioSource}
+            review={cardioReview}
+            defaultDistanceUnit={distanceUnit}
+            locale={locale}
+          />
         ) : (
           <ul className="flex flex-col gap-3">
             {exerciseOrder.map((exerciseId) => {
@@ -643,6 +802,22 @@ export default async function HistorySessionPage(props: Params) {
                                           })}{' '}
                                           {detail('external')})
                                         </span>
+                                      </span>
+                                    ) : s.enteredWeight &&
+                                      (s.enteredUnit === 'lb' || s.enteredUnit === 'kg') ? (
+                                      <span>
+                                        {s.enteredWeight} {s.enteredUnit}
+                                        {s.enteredUnit !== (unit === 'LB' ? 'lb' : 'kg') && (
+                                          <span className="ml-1 text-xs text-muted-foreground">
+                                            (≈{' '}
+                                            {formatWeight(effective, unit, {
+                                              decimals: 2,
+                                              group: false,
+                                              locale,
+                                            })}
+                                            )
+                                          </span>
+                                        )}
                                       </span>
                                     ) : effective === 0 ? (
                                       detail('bodyweight')

@@ -21,6 +21,10 @@ export interface MachineProgressPoint {
   lb: number;
   reps: number;
   effort: Effort;
+  // Phase 6 exact typed load as originally entered (canonical lb above is the
+  // converted display value; typed stays primary when present).
+  enteredWeight?: string | null;
+  enteredUnit?: 'lb' | 'kg' | null;
 }
 
 export interface MachineProgressGroup {
@@ -191,6 +195,8 @@ export async function loadMachineProgress(
       lb: roundTo(kgToLb(set.weight), 2),
       reps: set.reps,
       effort: effortFromStored({ rir: set.rir, notes: set.notes }),
+      enteredWeight: set.enteredWeight ?? null,
+      enteredUnit: set.enteredUnit === 'lb' || set.enteredUnit === 'kg' ? set.enteredUnit : null,
     });
   }
 

@@ -1,28 +1,23 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { localDay, metersToMiles, type WeekSummary } from '@/lib/machines';
+import { localDay, type WeekSummary } from '@/lib/machines';
 
 interface Props {
   summary: WeekSummary;
   now: Date;
   trainingDays: readonly number[];
-  walkEnabled: boolean;
-  walkGoalMeters: number;
 }
 
 // Compact seven-day strip for Today. The recorded state (✓), partial state
 // (!), planned lifting dot (•) and today ring are text/character marks with a
 // full accessible label, never colour alone.
-export function TodayWeek({ summary, now, trainingDays, walkEnabled, walkGoalMeters }: Props) {
+export function TodayWeek({ summary, now, trainingDays }: Props) {
   const t = useTranslations('machines.today');
   const headerT = useTranslations('machines.header');
   const locale = useLocale();
   const today = localDay(now);
   const planned = new Set(trainingDays);
-  const goalMiles = metersToMiles(walkGoalMeters);
-  const goalText = goalMiles.toFixed(goalMiles % 1 === 0 ? 0 : 2);
-  const goalReached = (meters: number) => meters + 1 >= walkGoalMeters;
   const weekdayNarrow = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
   const dateFormat = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
@@ -42,11 +37,6 @@ export function TodayWeek({ summary, now, trainingDays, walkEnabled, walkGoalMet
           if (d.full) parts.push(t('dayFull'));
           else if (d.partial) parts.push(t('dayPartial'));
           else if (isPlanned) parts.push(t('dayPlanned'));
-          if (walkEnabled) {
-            parts.push(
-              `${t('walkProgress', { miles: metersToMiles(d.walkMeters).toFixed(2), goal: goalText })}`,
-            );
-          }
           return (
             <li
               key={d.day}
@@ -69,9 +59,6 @@ export function TodayWeek({ summary, now, trainingDays, walkEnabled, walkGoalMet
                 ].join(' ')}
               >
                 {d.full ? '✓' : d.partial ? '!' : isPlanned ? '•' : ''}
-                {walkEnabled && goalReached(d.walkMeters) ? (
-                  <span className="absolute -bottom-1 size-1.5 rounded-full bg-[hsl(var(--signal))]" />
-                ) : null}
               </span>
             </li>
           );
@@ -93,15 +80,11 @@ export function TodayWeek({ summary, now, trainingDays, walkEnabled, walkGoalMet
         data-testid="today-week-summary"
       >
         {planned.size > 0
-          ? t('weekSummary', {
+          ? t('weekMachineSummary', {
               full: summary.fullDays,
               target: planned.size,
-              miles: metersToMiles(summary.walkMeters).toFixed(2),
             })
-          : t('weekSummaryNoTarget', {
-              full: summary.fullDays,
-              miles: metersToMiles(summary.walkMeters).toFixed(2),
-            })}
+          : t('weekMachineNoTarget', { full: summary.fullDays })}
       </p>
       {summary.partialSessions > 0 ? (
         <p className="text-xs leading-relaxed text-[hsl(var(--accent-text))]">
