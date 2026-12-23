@@ -136,20 +136,20 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <span class="tag">Free and open source · Self-hosted · 0.3.0-beta.1</span>
+        <span class="tag">Free and open source · Self-hosted · 0.4.0-beta.1</span>
         <h1 id="hero-title">A self-hosted tracker for machine workouts and walks.</h1>
         <p class="lede">Repnotch remembers the seat, pads and real pins for each physical machine. Log sets and walks from one calm screen, keep moving when equipment is busy, and recover offline work without duplicates — on a server you run.</p>
         <div class="actions">
           <a class="btn" href="../">Try the demo</a>
           <a class="btn secondary" href="https://github.com/qadanm/repnotch">View GitHub</a>
         </div>
-        <p class="hero-meta">No account is needed for the static synthetic demo. The signed-in app below is shown from production build <code>efcf77f1</code> with synthetic accounts and disposable data.</p>
+        <p class="hero-meta">No account is needed for the static synthetic demo. The signed-in app below is shown from Phase 5 production build <code>7c4c3d93</code> with synthetic accounts, two synthetic gyms and disposable data.</p>
       </div>
       <div class="hero-shot">
         <figure class="phone">
-          <img src="../assets/screenshots/today-390.png" alt="Repnotch Today screen: Full body machine day with Start workout and Log walk, Daily walk goal and This week strip" width="780" height="1688">
+          <img src="../assets/screenshots/p5-today-two-gyms-390.png" alt="Phase 5 Today screen with a Gym selector showing Riverside, one Log walk action and the compact week panel" width="780" height="1688">
         </figure>
-        <p class="shot-note">Today · production build, synthetic account, 390×844 viewport</p>
+        <p class="shot-note">Today with two gyms · Phase 5 production capture, synthetic account, 390×844 viewport</p>
       </div>
     </section>
 
@@ -161,20 +161,20 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
           <p class="lead">The web app is usable on its own. Optional native helpers are separate, experimental source projects — not a requirement for lifting, walking, history, backup or self-hosting.</p>
           <div class="features">
             <article>
-              <h3>Know the exact machine.</h3>
-              <p>Each variant and numbered unit keeps its own setup notes, real stack pins and history. Generic diagrams help you recognise equipment; they never pretend to know your model. After two 12+ rep sets with at least two reps left, Repnotch offers only the next real pin, and only when it is at most 10% heavier.</p>
+              <h3>Know the exact physical machine.</h3>
+              <p>Identity is your gym ID plus the physical equipment row — not a label or a station key. Two gyms can both have a “Near window” press without mixing setup, history or prefill. Start freezes the gym and gear; changing gym only affects the next workout. Unknown gear is explicit, with blank load and no pin guess. After two 12+ rep sets with at least two reps left, Repnotch offers only the next real pin when it is at most 10% heavier.</p>
             </article>
             <article>
               <h3>Keep moving when it is busy.</h3>
               <p>Defer occupied equipment with an inline Undo, swap variants before the first set, correct any unsubmitted set by its stable ID, and keep your place through focused rest with a real deadline. Reaching zero announces readiness once and never logs a set for you.</p>
             </article>
             <article>
-              <h3>Walks count on any day.</h3>
-              <p>Log a walk straight from Today, including a past date when you need to. Walk totals, lifting days and units are separate controls under Training preferences, and changing them never rewrites an unfinished session or past history.</p>
+              <h3>Walks keep their real day and source.</h3>
+              <p>Today has one walk entry with blank fields and an optional 1 mi preset. Walks capture explicit local day, IANA zone and precision, so midnight, travel and DST never move history. Multiple manual walks are allowed; an overlapping imported/native walk becomes a durable owner review in either order — never an automatic merge or deletion.</p>
             </article>
             <article>
-              <h3>Own your log, including the offline parts.</h3>
-              <p>Workouts, walks and setup changes are immutable local operations with one ID and payload. Pending is never shown as saved: the Sync and recovery sheet exposes the operation ID, retry, an owner-only receipt check, a recovery copy and guarded discard. Backups are portable JSON; no ads, tracking or required AI.</p>
+              <h3>Own your log, including offline and restore.</h3>
+              <p>Authenticated pages and APIs are never cached: a cold offline reload shows a generic public shell, while durable drafts and outbox stay account-scoped on-device and an already-open tab keeps working. Pending is never shown as saved. Backup v21 treats restore as a fenced owner-generation transaction with portable native provenance, relinked reviews, revoked placeholder devices and recursive secret rejection; older v1–v20 files still import. No ads, tracking or required AI.</p>
             </article>
           </div>
         </div>
@@ -192,80 +192,80 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
           <h2 id="screens-title">From first visit to a saved session.</h2>
           <p class="lead">Every image below is a full-page link to the original PNG. Captures come from the signed-in production web app with synthetic accounts, a disposable PostgreSQL database and invented native fixtures.</p>
         </div>
-        <p class="build-line">Production build <code>efcf77f1</code> · captured 22 Dec 2026 · <a href="https://github.com/qadanm/repnotch/commit/efcf77f183ed773bfb3bd97751efea1c59bfa76a">commit</a> · <a href="https://github.com/qadanm/repnotch/tree/main/docs/repnotch/screenshots">manifest and evidence</a></p>
+        <p class="build-line">Phase 5 production build <code>7c4c3d93</code> · captured 22 Dec 2026 · <a href="https://github.com/qadanm/repnotch/commit/7c4c3d933830598a41dcc6fa0f39ad5dd0411122">commit</a> · <a href="https://github.com/qadanm/repnotch/tree/main/docs/repnotch/screenshots">manifest and evidence</a></p>
       </div>
       <div class="gallery-grid">
         <figure>
-          <a class="shot-link" href="../assets/screenshots/today-390.png" aria-label="Open full-size screenshot: Today, machine day and walk goal">
-            <img src="../assets/screenshots/today-390.png" alt="Today screen with Full body machine day, Log walk, Daily walk goal and week strip" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-today-two-gyms-390.png" aria-label="Open full-size screenshot: Today: two gyms, one calm agenda.">
+            <img src="../assets/screenshots/p5-today-two-gyms-390.png" alt="Today with two synthetic gyms (My gym and Riverside) selected in the Gym control, one Log walk action, compact week panel" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Today: two goals, one calm screen.</strong> A planned machine day starts with Start workout; a walk is always one tap away on the same screen. <span class="shot-meta">390×844 · first use · synthetic account</span></figcaption>
+          <figcaption><strong>Today: two gyms, one calm agenda.</strong> The selected gym is visible beside Today; switching while a draft is active asks to use it only for the next workout. The walk card has no duplicate CTA. <span class="shot-meta">390×844 · synthetic two-gym account</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/station-first-visit-390.png" aria-label="Open full-size screenshot: first visit on a machine with blank load">
-            <img src="../assets/screenshots/station-first-visit-390.png" alt="Leg press station on a first visit: blank load placeholder, disabled steppers, generic equipment diagram and Log set wait for a load" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-unknown-blank-390.png" aria-label="Open full-size screenshot: Physical identity is explicit, even when unknown.">
+            <img src="../assets/screenshots/p5-unknown-blank-390.png" alt="Riverside station first visit: unidentified machine with blank load, Choose machine and Use without identifying actions" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>First visit: no invented load.</strong> The load stays blank until you enter what is on the machine; both steppers wait for a real stack or value. <span class="shot-meta">390×844 · blank load and disabled log</span></figcaption>
+          <figcaption><strong>Physical identity is explicit, even when unknown.</strong> A first visit starts with blank load and no invented pin suggestion. Choose machine opens alias/seat/stack setup; Use without identifying keeps it groupable without claiming exact history. <span class="shot-meta">390×844 · first visit · synthetic account</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/pin-suggestion-390.png" aria-label="Open full-size screenshot: returning to a known machine with next pin">
-            <img src="../assets/screenshots/pin-suggestion-390.png" alt="Returning Leg press screen showing last session 50 lb by 12, Try 55 lb reason, Seat 4 setup and a prefilled load of 55" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-known-alias-prefill-390.png" aria-label="Open full-size screenshot: Same alias elsewhere is not this machine.">
+            <img src="../assets/screenshots/p5-known-alias-prefill-390.png" alt="Returning Riverside leg press with alias Near window, seat 4, previous 50 lb and prefilled 55 lb next real pin" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Known machine: the next real pin.</strong> After two 12+ rep sets with reps left, only the next available pin within 10% is offered, with the reason and saved setup visible. <span class="shot-meta">390×844 · 55 lb next pin</span></figcaption>
+          <figcaption><strong>Same alias elsewhere is not this machine.</strong> The Riverside alias, gym label, seat and exact previous loads stay attached to the equipment row. A same-alias machine at My gym is a different physical identity. <span class="shot-meta">390×844 · returning known machine</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/station-alternative-390.png" aria-label="Open full-size screenshot: exact alternative machine number 2">
-            <img src="../assets/screenshots/station-alternative-390.png" alt="Horizontal leg press machine number 2 showing its own previous session, 44 lb next pin, seat 2 setup and its own diagram" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-rest-390.png" aria-label="Open full-size screenshot: Rest stays honest and never auto-logs.">
+            <img src="../assets/screenshots/p5-rest-390.png" alt="Focused rest with absolute timer, +30s, Ready early and Up next Leg press set 2 of 2 with seat 4" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Same model, second unit: its own log.</strong> Horizontal leg press #2 has separate setup, history and a 44 lb next pin; nothing is shared by display name. <span class="shot-meta">390×844 · exact machine variant + number</span></figcaption>
+          <figcaption><strong>Rest stays honest and never auto-logs.</strong> Reaching zero announces readiness once; it never raises a keyboard or logs a set. Up-next setup context comes from the frozen machine identity. <span class="shot-meta">390×844 · synthetic rest state</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/rest-390.png" aria-label="Open full-size screenshot: focused rest timer">
-            <img src="../assets/screenshots/rest-390.png" alt="Focused rest screen with 1:30 remaining, plus 30 seconds, Ready early, and Up next Chest press set 2 of 2" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-walk-dialog-blank-390.png" aria-label="Open full-size screenshot: Blank actual values, explicit preset only.">
+            <img src="../assets/screenshots/p5-walk-dialog-blank-390.png" alt="Log walk dialog with empty Miles and Minutes fields, today date and explicit Use 1 mi preset button" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Rest is optional and never auto-logs.</strong> An absolute deadline drives the timer; +30s and Ready early return to the exact next set, and nothing is recorded until you log it. <span class="shot-meta">390×844 · focused rest · a set corrected earlier</span></figcaption>
+          <figcaption><strong>Blank actual values, explicit preset only.</strong> The dialog commits to IndexedDB before closing and starts the network flush asynchronously; it never invents a default distance. <span class="shot-meta">390×844 · synthetic walk entry</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/walk-pending-390.png" aria-label="Open full-size screenshot: walking with one confirmed and one pending walk">
-            <img src="../assets/screenshots/walk-pending-390.png" alt="Today offline with 0.50 of 1 mile confirmed, a 0.25 mile walk waiting to sync, and a status bar reading Saved on this device, 1 waiting to sync, Offline" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-walk-pending-390.png" aria-label="Open full-size screenshot: Pending is not confirmed.">
+            <img src="../assets/screenshots/p5-walk-pending-390.png" alt="Today with 0.50 mi walk waiting to sync while the confirmed total remains 0.00 / 1 mi today" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Walking: pending is not counted as saved.</strong> A confirmed 0.50 mi walk stays separate from a queued 0.25 mi walk; totals update only when each operation is confirmed. <span class="shot-meta">390×844 · offline synthetic walk</span></figcaption>
+          <figcaption><strong>Pending is not confirmed.</strong> A refused or offline flush leaves the immutable walk operation queued; confirmed and pending totals stay separate. <span class="shot-meta">390×844 · synthetic 503 walk flush</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/recovery-390.png" aria-label="Open full-size screenshot: sync and recovery sheet with a refused walk">
-            <img src="../assets/screenshots/recovery-390.png" alt="Sync and recovery sheet showing a walk needing attention, operation ID, Synthetic refused payload, Retry save, Check save status, Download recovery copy and Discard unsaved copy" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-recovery-390.png" aria-label="Open full-size screenshot: Recovery is inspectable.">
+            <img src="../assets/screenshots/p5-recovery-390.png" alt="Sync and recovery sheet for a queued walk with operation ID, Check save status, retry and recovery controls" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Offline recovery you can inspect.</strong> A permanent refusal shows the operation ID, error, retry, receipt check and recovery copy before any guarded discard. <span class="shot-meta">390×844 · synthetic refused response</span></figcaption>
+          <figcaption><strong>Recovery is inspectable.</strong> The sheet exposes the stable operation ID, owner-only receipt check, retry, recovery JSON and guarded discard only for permanent refusals. <span class="shot-meta">390×844 · synthetic queued walk</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/progress-390.png" aria-label="Open full-size screenshot: progress by exact machine with chart and table">
-            <img src="../assets/screenshots/progress-390.png" alt="Progress by machine for Leg press: point chart with two recorded sets and a table listing both dates, loads and reps" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-progress-two-gyms-390.png" aria-label="Open full-size screenshot: Progress uses exact gear plus gym, not names.">
+            <img src="../assets/screenshots/p5-progress-two-gyms-390.png" alt="Progress by machine at Riverside showing Near window · Riverside and a separate unrecognized equipment option" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Progress by exact machine.</strong> Each point is a recorded set with its actual load and reps; the table and walking-by-local-date section sit below. Unknown legacy rows stay in a separate bucket. <span class="shot-meta">390×844 · two synthetic sessions across dates</span></figcaption>
+          <figcaption><strong>Progress uses exact gear plus gym, not names.</strong> Riverside progress contains only Riverside sessions; the same alias at My gym never leaks in. Unknown identity stays separate and never feeds exact suggestions. <span class="shot-meta">390×844 · synthetic multi-gym history</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/station-dark-390.png" aria-label="Open full-size screenshot: active station in dark theme">
-            <img src="../assets/screenshots/station-dark-390.png" alt="Horizontal leg press machine number 2 in dark theme with generic equipment diagram, last session, Try 44 lb reason and prefilled load" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-progress-unknown-390.png" aria-label="Open full-size screenshot: Unknown rows stay separate.">
+            <img src="../assets/screenshots/p5-progress-unknown-390.png" alt="Progress detail for Unrecognized equipment · Leg press with recorded sets and no fake trend line" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Dark theme on the active station.</strong> Paper-and-ink contrast adapts without hiding setup, prior loads or the one primary Log set action. <span class="shot-meta">390×844 · dark theme</span></figcaption>
+          <figcaption><strong>Unknown rows stay separate.</strong> Legacy or unidentified rows are grouped as unknown and never treated as exact physical prefill or trend evidence. <span class="shot-meta">390×844 · synthetic explicit unknown session</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/zoom-200-320.png" aria-label="Open full-size screenshot: active station at 320 pixels with 200 percent text">
-            <img src="../assets/screenshots/zoom-200-320.png" alt="Active station at 320 by 568 with 200 percent root text: large static Exit and Plan controls and no horizontal overflow" loading="lazy" width="640" height="1136">
+          <a class="shot-link" href="../assets/screenshots/p5-offline-shell-390.png" aria-label="Open full-size screenshot: Offline cold load shows no private HTML.">
+            <img src="../assets/screenshots/p5-offline-shell-390.png" alt="Generic public Repnotch offline shell shown for a deep /history URL while offline, with no private account data" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>320px wide at 200% text.</strong> The session header stops being sticky when it would take over the viewport, so the station remains reachable instead of being covered. <span class="shot-meta">320×568 · 200% root text</span></figcaption>
+          <figcaption><strong>Offline cold load shows no private HTML.</strong> Authenticated pages, RSC/JSON and APIs are never in CacheStorage. The generic shell offers Try again; durable drafts/outbox stay in account-scoped IndexedDB. <span class="shot-meta">390×844 · synthetic signed-in context, cold deep URL offline</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/zoom-200-station-320.png" aria-label="Open full-size screenshot: 200 percent station scrolled into view">
-            <img src="../assets/screenshots/zoom-200-station-320.png" alt="The same 200 percent session scrolled to the Leg press station heading, diagram and setup card, with controls still reachable" loading="lazy" width="640" height="1136">
+          <a class="shot-link" href="../assets/screenshots/p5-native-review-390.png" aria-label="Open full-size screenshot: Reviews are durable owner decisions.">
+            <img src="../assets/screenshots/p5-native-review-390.png" alt="Settings Imports to review showing a synthetic native/manual walk overlap review with comparison and actions" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>The same 200% session, scrolled to the station.</strong> Content stays in normal flow with no horizontal scrolling and no missing primary action. <span class="shot-meta">320×568 · 200% root text</span></figcaption>
+          <figcaption><strong>Reviews are durable owner decisions.</strong> Overlap, missing distance, duplicate sample and deletion cases never auto-merge or auto-delete. Manual-after-native and native-after-manual both produce the same review contract. <span class="shot-meta">390×844 · synthetic paired native walk + manual walk</span></figcaption>
         </figure>
         <figure>
-          <a class="shot-link" href="../assets/screenshots/keyboard-focus-390.png" aria-label="Open full-size screenshot: keyboard focus on Log walk">
-            <img src="../assets/screenshots/keyboard-focus-390.png" alt="Today screen with a visible blue keyboard focus ring around the Log walk button" loading="lazy" width="780" height="1688">
+          <a class="shot-link" href="../assets/screenshots/p5-native-pairing-390.png" aria-label="Open full-size screenshot: Optional native helper, explicitly experimental.">
+            <img src="../assets/screenshots/p5-native-pairing-390.png" alt="Settings Apple Health companion pairing card with QR placeholder, one-time manual code, host note and paired synthetic device row" loading="lazy" width="780" height="1688">
           </a>
-          <figcaption><strong>Keyboard focus is visible.</strong> Tabbing from the top reaches the independent Log walk action with a clear focus ring; every control is a real button or link. <span class="shot-meta">390×844 · Chromium keyboard traversal</span></figcaption>
+          <figcaption><strong>Optional native helper, explicitly experimental.</strong> Pairing is source-only and unsigned: a host/account confirmation sheet, generic device label, bounded HealthKit reads and exact-receipt queue. No real HealthKit or Watch hardware is claimed. <span class="shot-meta">390×844 · synthetic disposable account, localhost dev host</span></figcaption>
         </figure>
       </div>
     </section>
@@ -276,19 +276,19 @@ footer.site{padding:30px 0 38px;border-top:1px solid var(--rule);color:var(--qui
       <p class="lead">Repnotch is an independent derivative with upstream attribution retained. The web app is a beta; the optional native and watch pieces are explicitly experimental source and do not block using the web app.</p>
       <div class="status-grid">
         <article>
-          <span class="status-label">Web app · v0.3.0-beta.1</span>
+          <span class="status-label">Web app · v0.4.0-beta.1</span>
           <h3>The core tracker is the supported surface.</h3>
-          <p>Machine sessions, independent walks, offline drafts and receipts, exact-machine progress, backups and Docker self-hosting are implemented and covered by automated checks. Physical iPhone Safari/PWA, real camera input and screen-reader sessions still need manual field confirmation, so this remains a prerelease.</p>
+          <p>Physical gym/equipment identity, frozen drafts/outbox v2, exact typed load, calendar-true walks with symmetric overlap review, fail-closed offline privacy, v21 portable native backup/restore fencing and a fenced read-only Watch mirror lease are implemented with server and browser tests. Physical iPhone Safari/PWA install, real on-screen keyboard, VoiceOver/TalkBack, real Apple Health export, private deployment and three field visits still need manual confirmation, so this remains a prerelease.</p>
         </article>
         <article>
           <span class="status-label">iPhone companion · experimental</span>
           <h3>Source-only Apple Health helper, not a shipped app.</h3>
-          <p>An optional SwiftUI source companion builds and runs in the iOS Simulator; its pairing, queue and receipt protocol were exercised on the Simulator against a local synthetic server fixture. It is not signed or distributed, and real HealthKit samples, camera QR scanning and physical iPhone use are unverified. The web app never reads HealthKit directly; the Apple Health export file import still works without it.</p>
+          <p>An optional SwiftUI source companion is experimental, unsigned and not signed or distributed. Phase 5 adds explicit deep-link host/account confirmation, generic device labels and Disconnect that keeps the inactive verified queue with a separate counted/confirmed Clear and raw export. It is not signed or distributed, and real HealthKit samples, camera QR scanning, physical iPhone use and simulator test execution remain unverified on this machine where hardware/runtime/test gates are blocked. The web app never reads HealthKit directly; the Apple Health export file import still works without it.</p>
         </article>
         <article>
           <span class="status-label">Watch mirror · experimental</span>
           <h3>Read-only source target, no runtime claim.</h3>
-          <p>A read-only watchOS target is included as source and compiles against the Simulator SDK, sharing a tested snapshot contract. No watchOS simulator runtime or paired Watch hardware was available, so its screens are not shown here. It cannot log or change a workout; the web app stays the only writer.</p>
+          <p>A read-only watchOS target is included as source and compiles against the watchOS 27.0 Simulator SDK; shared contract tests cover monotonic generation/mirrorId lease ordering, exact stop tombstones, persistent clear state across restart and honest stale copy. No watchOS simulator runtime or paired Watch hardware was available, so no Watch runtime screenshot is shown and no Watch logging or writer role exists.</p>
         </article>
       </div>
       <nav class="docs-links" aria-label="Documentation and project links">
