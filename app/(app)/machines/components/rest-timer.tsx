@@ -80,7 +80,11 @@ export function RestTimer({
       aria-labelledby="rest-heading"
       data-testid="rest-panel"
     >
-      <h2 id="rest-heading" className="font-display text-[2rem] leading-none tracking-tight">
+      <h2
+        id="rest-heading"
+        tabIndex={-1}
+        className="scroll-mt-24 font-display text-[2rem] leading-none tracking-tight"
+      >
         {t('restTitle')}
       </h2>
 
@@ -157,7 +161,6 @@ export function RestTimer({
           {t('returnToSet', { number: nextSetNumber })}
         </button>
       )}
-      {remaining > 0 && <p className="text-sm text-muted-foreground">{t('restNote')}</p>}
     </section>
   );
 }

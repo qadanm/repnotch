@@ -53,22 +53,22 @@ _These [web beta](https://github.com/qadanm/repnotch/releases/tag/v0.6.0-beta.1)
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000) on the host. For a phone, follow the [private HTTPS setup](docs/repnotch/self-host.md). The example keeps the app on loopback and the optional coach in demo mode. The software is free. You provide the server.
 
-**Before relying on the log**, [practice restoring a backup](docs/repnotch/self-host.md) with sample data. A JSON export covers synced account data. Device-only photos, unsent drafts and pending saves stay on the device. Protect the database, uploads and configuration separately.
+**Before relying on the log**, [practice restoring a backup](docs/repnotch/own-server.md) with sample data. A JSON export covers synced account data. Device-only photos, unsent drafts and pending saves stay on the device. Protect the database, uploads and configuration separately.
 
 ## Where to start in the code
 
-| Question                                 | Start here                                                                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Why did it suggest this pin?             | [Load proposal](lib/machines-proposal.ts) and [station controls](app/%28app%29/machines/components/station-card.tsx)    |
-| What if two tabs retry the same workout? | [Outbox](lib/machines-sync.ts), [local transactions](lib/machines-store.ts) and [sync tests](lib/machines-sync.test.ts) |
-| What survives a restore?                 | [Import and export](app/api/backup/route.ts) and [backup guide](docs/repnotch/self-host.md)                             |
-| Can I try a change without a database?   | [Contributing](CONTRIBUTING.md) and [demo](repnotch/showcase)                                                           |
+| Question                                 | Start here                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Why did it suggest this pin?             | [Load proposal](lib/machines-proposal.ts) and [station controls](app/%28app%29/machines/components/station-card.tsx)            |
+| What if two tabs retry the same workout? | [Outbox](lib/machines-sync.ts), [local transactions](lib/machines-store.ts) and [recovery tests](lib/machines-recovery.test.ts) |
+| What survives a restore?                 | [Import and export](app/api/backup/route.ts) and [disposable restore drill](scripts/repnotch-rehearse.mjs)                      |
+| Can I try a change without a database?   | [First contribution](CONTRIBUTING.md#your-first-change) and [demo](repnotch/showcase)                                           |
 
 [Architecture](ARCHITECTURE.md) · [Test evidence](docs/repnotch/testing.md) · [Accessibility](docs/repnotch/accessibility.md) · [Screenshots](docs/repnotch/screenshots/README.md) · [Product site](https://qadanm.github.io/repnotch/about/) · [Changelog](CHANGELOG.md)
 
 ## Release status
 
-The [released build](https://github.com/qadanm/repnotch/releases/tag/v0.6.0-beta.1) is a **web prerelease**. Physical iPhone installation, the software keyboard, screen readers and real gym visits still need field verification. [Apple Health and the read-only Watch mirror](docs/repnotch/native.md) are experimental source projects. Neither is needed to train.
+The [released build](https://github.com/qadanm/repnotch/releases/tag/v0.6.0-beta.1) is a **web prerelease**. The stack picker and restore drill in this branch are still under review. Physical iPhone installation, the software keyboard, screen readers and real gym visits still need field verification. [Apple Health and the read-only Watch mirror](docs/repnotch/native.md) are experimental source projects. Neither is needed to train.
 
 [Tagged technical notes and verification](https://github.com/qadanm/repnotch/blob/v0.6.0-beta.1/README.md) · [Privacy](docs/repnotch/privacy.md) · [Security reporting](SECURITY.md) · [Support](SUPPORT.md)
 

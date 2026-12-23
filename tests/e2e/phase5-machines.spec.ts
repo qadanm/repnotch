@@ -94,8 +94,22 @@ test('physical identity: two gyms sharing one alias stay isolated; switching gym
   });
   expect(gymRes.ok()).toBeTruthy();
 
+  // Before hydration the native select can otherwise accept a change that
+  // has no listener and never reaches the server. Check the actual SSR form.
+  const initial = await page.request.get('/');
+  expect(initial.ok()).toBeTruthy();
+  expect(
+    await page.evaluate(
+      (html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return doc.querySelector<HTMLSelectElement>('select[aria-label="Gym"]')?.disabled;
+      },
+      await initial.text(),
+    ),
+  ).toBe(true);
   await page.reload();
   const gymSelect = page.getByRole('combobox', { name: 'Gym', exact: true });
+  await expect(gymSelect).toBeEnabled();
   await expect(gymSelect.locator('option')).toHaveText(['My gym', 'Riverside']);
   await gymSelect.selectOption({ label: 'Riverside' });
   await expect

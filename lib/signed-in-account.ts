@@ -58,8 +58,10 @@ export function recordSignedInAccount(userId: string | null): void {
 
 // False once another tab recorded a different account (or a logout) than the
 // one this tab was rendered for. Nothing recorded yet reads as still current.
-export function isSignedInAccount(userId: string): boolean {
-  const recorded = read();
+// Prefer the latest marker over a delayed event. If storage is unavailable,
+// still honor an explicit cross-tab signal such as a broadcast sign-out.
+export function isSignedInAccount(userId: string, reportedAccount?: string | null): boolean {
+  const recorded = read() ?? reportedAccount ?? null;
   return recorded === null || recorded === userId;
 }
 

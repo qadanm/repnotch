@@ -95,6 +95,7 @@ export function StationCard({
   const t = useTranslations('machines.workout');
   const s = useTranslations('machines.session');
   const setupT = useTranslations('machines.setup');
+  const detailsT = useTranslations('machines.details');
   const name = variantName(station, variant);
   const unitLabel = displayWeightUnitLabel(weightUnit);
   const stationSets = draft.sets.filter((set) => set.station === station);
@@ -119,6 +120,12 @@ export function StationCard({
   const busy = logging || disabled;
   const hasPins = (setup?.stackPinsLb.length ?? 0) > 0;
   const hasLoad = entry.lb.trim() !== '';
+  const pins =
+    !unknown && equipmentId && setup?.equipmentId === equipmentId
+      ? [...new Set(setup.stackPinsLb)].sort((a, b) => a - b)
+      : [];
+  const lower = stepWeightValue(entry.lb, -1, setupConfig);
+  const higher = stepWeightValue(entry.lb, 1, setupConfig);
   const weightId = `weight-${station}`;
   const repsId = `reps-${station}`;
   const effortId = `effort-${station}`;
@@ -137,6 +144,12 @@ export function StationCard({
   useEffect(() => {
     if (!loadFocused) setLoadText(displayInputFromLb(entry.lb, weightUnit));
   }, [entry.lb, weightUnit, loadFocused]);
+
+  function chooseLoad(next: string) {
+    setLoadEdited(true);
+    setLoadText(displayInputFromLb(next, weightUnit));
+    onEntryChange('lb', next);
+  }
 
   const validation = entryValidationError(entry);
   const invalidReason =
@@ -187,12 +200,9 @@ export function StationCard({
 
   return (
     <div className="grid min-w-0 gap-3">
-      <div className="flex items-center gap-3">
-        <p className="rn-label">{s('setOfTwo', { number: setNumber })}</p>
-      </div>
-
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-[1_1_12rem]">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="grid min-w-0 flex-[1_1_9rem] gap-1">
+          <p className="rn-label">{s('setOfTwo', { number: setNumber })}</p>
           <h1
             id="station-heading"
             ref={headingRef}
@@ -231,7 +241,7 @@ export function StationCard({
                 : equipmentLabel || setup?.alias || name}
             </p>
             {summaryParts.length > 0 ? (
-              <p className="mt-0.5 break-words text-xs text-muted-foreground">
+              <p className="mt-1 text-sm font-medium [overflow-wrap:anywhere]">
                 {summaryParts.join(' · ')}
               </p>
             ) : !unknown && setup ? (
@@ -247,10 +257,31 @@ export function StationCard({
             {unknown || !equipmentId ? s('chooseMachine') : s('details')}
           </button>
         </div>
+        {pins.length > 0 && (
+          <select
+            className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-background px-2 text-base font-medium"
+            aria-label={detailsT('pinsLabel', { unit: unitLabel })}
+            value=""
+            disabled={busy}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value && pins.includes(Number(value))) chooseLoad(value);
+            }}
+          >
+            <option disabled value="">
+              {detailsT('pinsLabel', { unit: unitLabel })}
+            </option>
+            {pins.map((pin) => (
+              <option key={pin} value={String(pin)}>
+                {formatDisplayWeight(pin, weightUnit)} {unitLabel}
+              </option>
+            ))}
+          </select>
+        )}
         {stationSets.length === 0 && onUseUnknown && !unknown ? (
           <button
             type="button"
-            className="max-w-full justify-self-start whitespace-normal break-words text-left text-xs font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
+            className="min-h-11 max-w-full justify-self-start whitespace-normal break-words text-left text-xs font-semibold text-muted-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground disabled:opacity-50"
             onClick={onUseUnknown}
             disabled={disabled}
           >
@@ -278,9 +309,7 @@ export function StationCard({
               {s('lastSession', { sets: previousText })}
             </p>
           ) : unknown ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {s('unidentifiedWhy')}
-            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{s('unidentifiedWhy')}</p>
           ) : (
             <p className="text-sm text-muted-foreground">{s('firstVisit')}</p>
           )}
@@ -324,10 +353,7 @@ export function StationCard({
 
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
           <div className="grid min-w-0 gap-1.5">
-            <label
-              className="rn-label"
-              htmlFor={weightId}
-            >
+            <label className="rn-label" htmlFor={weightId}>
               {s('loadLabel', { unit: unitLabel })}
             </label>
             <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-background">
@@ -335,13 +361,8 @@ export function StationCard({
                 type="button"
                 className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('decreaseWeight')}
-                disabled={busy || !hasLoad}
-                onClick={() => {
-                  const next = stepWeightValue(entry.lb, -1, setupConfig);
-                  setLoadEdited(true);
-                  setLoadText(displayInputFromLb(next, weightUnit));
-                  onEntryChange('lb', next);
-                }}
+                disabled={busy || !hasLoad || Number(lower) === Number(entry.lb)}
+                onClick={() => chooseLoad(lower)}
               >
                 −
               </button>
@@ -388,23 +409,15 @@ export function StationCard({
                 type="button"
                 className="inline-flex h-[56px] w-[44px] min-w-[44px] shrink-0 items-center justify-center text-xl font-semibold hover:bg-secondary disabled:opacity-50"
                 aria-label={t('increaseWeight')}
-                disabled={busy || (!hasLoad && !hasPins)}
-                onClick={() => {
-                  const next = stepWeightValue(entry.lb, 1, setupConfig);
-                  setLoadEdited(true);
-                  setLoadText(displayInputFromLb(next, weightUnit));
-                  onEntryChange('lb', next);
-                }}
+                disabled={busy || (!hasLoad && !hasPins) || Number(higher) === Number(entry.lb)}
+                onClick={() => chooseLoad(higher)}
               >
                 +
               </button>
             </div>
           </div>
           <div className="grid min-w-0 gap-1.5">
-            <label
-              className="rn-label"
-              htmlFor={repsId}
-            >
+            <label className="rn-label" htmlFor={repsId}>
               {s('repsLabel')}
             </label>
             <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-background">
@@ -447,10 +460,7 @@ export function StationCard({
         </div>
 
         <div className="grid gap-1.5">
-          <label
-            className="rn-label"
-            htmlFor={effortId}
-          >
+          <label className="rn-label" htmlFor={effortId}>
             {s('effortLabel')}
           </label>
           <select

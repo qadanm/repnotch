@@ -121,9 +121,10 @@ async function startWorkout(page: Page) {
 }
 
 async function openDetails(page: Page) {
-  const choose = page.getByRole('button', { name: 'Choose machine', exact: true });
-  if ((await choose.count()) > 0) await choose.first().click();
-  else await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^(Choose machine|Details)$/ })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -1124,6 +1125,9 @@ test('today: optional walks are independently loggable on a lift day and stay se
     ['0.5', '15'],
   ] as const) {
     await logWalkFromToday(page, { miles, minutes });
+    // Verify the refresh rendered the right activity before clicking the
+    // trigger again. The sync bar above it can move the click target.
+    await expect(cardio.getByRole('listitem').filter({ hasText: `${minutes}:00` })).toHaveCount(1);
   }
   await expect
     .poll(async () => {
@@ -1292,15 +1296,26 @@ test('watch mirror: opt-in from active session sends sparse read-only projection
   await expect(plan.getByTestId('watch-mirror-status')).toContainText('Mirroring');
   await expect.poll(async () => (await projection()).snapshot?.station).toBe('Leg press');
   const stationSnapshot = (await projection()).snapshot!;
-  expect(stationSnapshot).toMatchObject({
+  // A random mirror identifier can contain the letters "lb" or "kg".
+  // Check the entire payload, including opaque IDs, by shape and type.
+  const mirrorFields = {
     v: 1,
+    generation: expect.any(Number),
+    mirrorId: expect.stringMatching(/^wm_[A-Za-z0-9_-]{24}$/),
+    sessionId: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i),
+    epoch: expect.any(Number),
+    seq: expect.any(Number),
+    sentAt: expect.any(Number),
+    expiresAt: expect.any(Number),
+    total: 16,
+  };
+  expect(stationSnapshot).toStrictEqual({
+    ...mirrorFields,
     mode: 'station',
     done: 0,
-    total: 16,
     station: 'Leg press',
     restEndsAt: null,
   });
-  expect(JSON.stringify(stationSnapshot)).not.toMatch(/lb|reps|kg|token|weight/);
   await page.keyboard.press('Escape');
   await expect(plan).toBeHidden();
 
@@ -1309,8 +1324,16 @@ test('watch mirror: opt-in from active session sends sparse read-only projection
   await expect(page.getByTestId('rest-panel')).toBeVisible();
   await expect.poll(async () => (await projection()).snapshot?.mode).toBe('rest');
   const restSnapshot = (await projection()).snapshot!;
-  expect(restSnapshot.done).toBe(1);
-  expect(typeof restSnapshot.restEndsAt).toBe('number');
+  expect(restSnapshot).toStrictEqual({
+    ...mirrorFields,
+    generation: stationSnapshot.generation,
+    mirrorId: stationSnapshot.mirrorId,
+    sessionId: stationSnapshot.sessionId,
+    mode: 'rest',
+    station: 'Leg press',
+    done: 1,
+    restEndsAt: expect.any(Number),
+  });
 
   // Foreground opt-in lives in the Plan sheet; stopping clears immediately.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
@@ -1746,4 +1769,52 @@ test('correction: edit an unsubmitted set offline without changing current input
   await expect(reloadedSheet.getByText('45 lb × 11')).toBeVisible();
   await expect(reloadedSheet.getByText('55 lb × 8')).toBeVisible();
   await expect(reloadedSheet.getByRole('button', { name: /^Edit / })).toHaveCount(2);
+});
+
+test('an exact stack is selectable and leaves no settings on an unidentified unit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: LIFT_DAY });
+  await signup(page);
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await saveSetup(page, { machineNumber: '1', seat: '4', pins: '50, 55, 60, 75, 90' });
+  const pins = page.getByRole('combobox', { name: 'Available pin weights (lb)' });
+  const load = page.getByLabel('Load (lb)', { exact: true });
+  await expect(pins).toBeVisible();
+  await expect(load).toHaveValue('');
+  await pins.selectOption({ label: '90 lb' });
+  await expect(load).toHaveValue('90');
+  await expect(page.getByRole('button', { name: 'Increase weight' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Decrease weight' }).click();
+  await expect(load).toHaveValue('75');
+  await page.getByRole('button', { name: 'Use without identifying', exact: true }).click();
+  await expect(pins).toHaveCount(0);
+  await expect(load).toHaveValue('');
+  await expect(page.getByText(/Seat 4/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Increase weight' })).toBeDisabled();
+  await page.reload();
+  await expect(load).toHaveValue('');
+  await expect(pins).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose machine' }).click();
+  const choice = page.getByRole('dialog').getByRole('button', { name: /Seat 4/ });
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await choice.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(pins).toBeVisible();
+  await expect(load).toHaveValue('');
+  await pins.selectOption({ label: '55 lb' });
+  await page.getByRole('button', { name: 'Log set 1 of 2' }).click();
+  await expect(page.getByTestId('rest-panel').getByText(/Rest is optional/)).toHaveCount(1);
+
+  // Pause before leaving rest so the test reliably catches any deferred
+  // heading focus, even on a slow CI worker. Editing must keep the keyboard.
+  await page.clock.pauseAt(new Date(LIFT_DAY.getTime() + 60_000));
+  await skipRest(page);
+  const reps = page.getByLabel('Reps', { exact: true });
+  await reps.focus();
+  await page.clock.runFor(150);
+  await expect(reps).toBeFocused();
+  await reps.fill('11');
+  await expect(reps).toHaveValue('11');
 });

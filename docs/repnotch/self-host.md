@@ -12,18 +12,24 @@ upstream GymCoach image and binds the app to loopback only.
 
 ## 1. Run with Docker Compose (recommended)
 
-Create a dedicated directory with an ignored `.env` file containing fresh
-secrets (never commit `.env`):
+Use a fresh checkout for the first run. Create the ignored `.env` file only
+once and keep an encrypted copy outside the checkout. Existing installations
+need their original database password and signing key.
 
 ```bash
-git clone https://github.com/qadanm/repnotch.git repnotch
+(
+  set -euC
+  umask 077
+  git clone https://github.com/qadanm/repnotch.git repnotch
+  cd repnotch
+  password=$(openssl rand -hex 24)
+  signing_key=$(openssl rand -base64 48)
+  printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nLLM_PROVIDER=demo\n' \
+    "$password" "$signing_key" > .env
+  docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
+    -p repnotch up -d --build --wait
+)
 cd repnotch
-printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nLLM_PROVIDER=demo\n' \
-  "$(openssl rand -hex 24)" "$(openssl rand -base64 48)" > .env
-chmod 600 .env
-
-docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
-  -p repnotch up -d --build
 ```
 
 Why `LLM_PROVIDER=demo` in the example? It gives the optional Coach/Chat
@@ -92,9 +98,9 @@ environment; these steps are untested on hardware):
    both work; photos must not appear in the server backup.
 6. Run VoiceOver over Today, a Station and the rest timer; check labels, focus
    order, live readiness announcement and the Exit link.
-7. Use Apple Health → profile → Export All Health Data → save `export.zip` →
-   Machine Day → Daily walk → Apple Health → choose the file. Preview first,
-   confirm the overlapping-walk choice, then import.
+7. On a disposable account, open More → Settings → import source → Apple Health.
+   Preview a synthetic file first. Check the overlap choice and cancel once.
+   See section 6 before choosing any personal file.
 
 ## 2. Local development
 
@@ -143,51 +149,28 @@ they are not visible in the UI.
 
 ## 4. Backup and restore
 
-**In-app JSON backup (recommended for moving accounts):** Settings → Export
-data downloads a JSON file; Import validates and restores it transactionally.
-**Backup version 21 (Phase 5)** includes physical identity (`gymId` +
-`GymEquipment.id` via gym-scoped equipment names/keys, optional `alias` and
-`archivedAt`), exact typed-load metadata (`enteredWeight`/`enteredUnit`),
-session/walk calendar metadata (`localDate`, `timeZone`, `datePrecision`),
-account plan/display preferences, and a portable `native` section (device
-binding refs, receipts, samples, open/resolved reviews and payload references).
-It does **not** contain bearer tokens, token hashes, pairing codes/challenges/
-hashes, auth secrets, cookies, raw HealthKit UUIDs, ephemeral Watch mirror
-leases or device-local IndexedDB drafts/outbox/photos. Restore validates the
-whole payload (including duplicate IDs, business keys, corrupt links and
-forbidden keys on the raw JSON tree) before an owner-locked transaction replaces
-data; native rows are relinked to new session/bodyweight IDs, restored devices
-are revoked placeholders, cross-binding receipts become `review-required`, and
-the owner generation is incremented so stale queued offline writes are fenced.
-Older backups (**v1–v20**) still import with defaults; **v22+ is refused** before
-replacement. See [privacy.md](privacy.md) for the device/server split and
-[architecture.md](architecture.md) for the restore invariant.
+Use **Settings → Export data** to download your account as JSON. Import
+replaces that account’s server records in a transaction. **Rehearse the
+restore first** using the [disposable local drill](own-server.md).
 
-**Database dump (complete server backup):**
+**Backup v22** carries gym-scoped machine references, aliases, archive dates,
+exact typed loads, calendar metadata, optional cardio activity and typed
+distance, plan and display preferences, and portable native Health provenance.
+Versions **1–21** remain importable with defaults. Versions **23 and later**
+are refused before replacement. In v22, unresolved set exercises or equipment
+links to the wrong gym also stop the import. Unidentified machines and
+historical snapshots without a current equipment link remain supported.
 
-```bash
-# Stop writes or accept a hot dump; run from the repo directory.
-docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
-  -p repnotch exec -T db pg_dump -U gymcoach -d gymcoach > repnotch-backup.sql
+The export excludes bearer tokens, token hashes, pairing secrets, auth cookies,
+Watch leases, device-local drafts, queued writes and device-only machine photos.
+Sync before export. After restore, devices are revoked and require fresh
+pairing. Cross-account receipts may need review. A new owner generation blocks
+old offline writes. See [privacy.md](privacy.md) and [architecture.md](architecture.md).
 
-# Restore into an isolated/empty project (fresh volumes) for verification:
-docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
-  -p repnotch-restore up -d db
-docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
-  -p repnotch-restore exec -T db psql -U gymcoach -d gymcoach < repnotch-backup.sql
-docker compose -f docker-compose.selfhost.yml -f compose.repnotch.yml \
-  -p repnotch-restore up -d
-```
-
-The `pg_dump`/`psql` commands are documented but were not executed in the
-author's build environment (those binaries were not installed locally); the
-equivalent JSON export/restore round trip, including machine fields, is
-covered by integration tests. Test any restore on a disposable project before
-trusting it.
-
-If you keep volumes, back up both `postgres-data` and `uploads` consistently.
-Never copy a live PostgreSQL data directory with `cp`; use `pg_dump` or stop
-the container.
+**For server recovery**, preserve PostgreSQL, uploaded photos and the original
+server secrets together. The [snapshot and recovery instructions](own-server.md#protect-the-whole-server-separately)
+keep private files outside your checkout and separate the restore target from
+the live database. Never copy a running PostgreSQL data directory directly.
 
 ## 5. Upgrade and rollback
 
@@ -236,21 +219,23 @@ measurements move normally with the database/backup.
 
 ## 6. Apple Health import
 
-- On iPhone: **Health** app → profile picture → **Export All Health Data** →
-  save/unzip `export.zip`.
-- In Repnotch: **Machines → Daily walk → Apple Health → Choose file** (`.zip`
-  or `export.xml`). Parsing happens in the browser; only the preview summaries
-  needed for import are sent to your server.
-- The preview is a dry run: it reports workouts to import by type, duplicates,
-  conflicts and body-mass entries. Confirm to import in batches. Distances are
-  stored in metres and weights in kilograms; the UI shows miles/pounds.
-- **Overlap review:** if an imported walking workout overlaps a walk already in
-  your log, the preview explains it and offers **Keep existing and skip those
-  overlapping walks** (checked by default) or unchecking the box to add the
-  imported walk separately. Avoiding double counting keeps weekly walking goals
-  honest.
-- Walking workouts without distance are reported and not counted toward the
-  mile goal. Apple Health import has no background sync.
+On the phone, open **More → Settings**. On desktop, go to **Settings**.
+In the import card, change **Source** to **Apple Health**. No daily walking
+goal, native companion or Watch is required.
+
+Use a private server you trust. On iPhone the Health app offers **Export All
+Health Data** under your profile picture. Save the file privately. The browser
+reads `export.zip` or `export.xml` locally, then sends workout and body-mass
+summaries to your server for preview as soon as you choose the file. Cancelling
+stops the import. It cannot undo transmission of those summaries.
+
+- Check the preview counts and body-mass switch before confirming. Body mass
+  is initially selected if the file has importable entries.
+- If a walking workout overlaps an existing walk, **Keep existing and skip
+  those overlapping walks** starts checked. Clear it only if the entries
+  really are separate. Exact duplicates are still skipped.
+- Walking workouts without a distance contribute no mileage. Review History
+  after confirming. File import does not enable background sync.
 
 ## 7. Media removal and service-worker upgrade
 
@@ -308,7 +293,7 @@ the app's `/machines` HTML or API responses in a shared CDN.
   Successful login/registration replaces the session and clears the marker in
   the same response. Do not put a shared CDN in front of authenticated pages
   or APIs.
-- **Backup/restore:** use v21 exports. Same-binding restore relinks native
+- **Backup/restore:** use current v22 exports. Same-binding restore relinks native
   provenance and revokes devices; cross-binding restore downgrades imported
   receipts to review and marks imported provenance. Restore preserves/increases
   the Watch generation high-water and increments owner generation. Test a

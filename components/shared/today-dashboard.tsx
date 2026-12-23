@@ -572,7 +572,7 @@ export function TodayDashboard({ userId, snapshot, preferences, initialTimeZone 
               className="h-12 min-h-12 min-w-[9.5rem] max-w-full rounded-xl border border-border bg-card px-3 text-[15px] font-semibold text-foreground"
               value={snapshot.gym?.id ?? ''}
               onChange={(e) => onGymSelected(e.target.value)}
-              disabled={gymBusy}
+              disabled={!mounted || !accountOk || storage !== 'ready' || gymBusy || starting}
             >
               {snapshot.gyms?.map((gym) => (
                 <option key={gym.id} value={gym.id}>

@@ -55,7 +55,6 @@ import {
 } from '@/lib/schemas/watch-file';
 import { gymWeightListSchema } from '@/lib/schemas/gym';
 import { lockMachineUser } from '@/lib/machines-server';
-import { getServerInstanceId } from '@/lib/native/pairing';
 import {
   buildNativeBackup,
   findForbiddenBackupKey,
@@ -1122,8 +1121,6 @@ export async function POST(req: Request) {
         );
       }
     }
-    const currentInstanceId = await getServerInstanceId();
-
     // Validate and decode equipment images before taking purge locks so a
     // malformed or hand-edited backup fails before any replacement work starts.
     const preparedEquipmentByGymName = new Map<
@@ -1166,9 +1163,33 @@ export async function POST(req: Request) {
       if (!parsedPreferences.ok) throw new ApiError(400, parsedPreferences.reason);
       importedPreferences = parsedPreferences.value;
     }
-    // v22 kind-specific cardio field consistency, validated before any purge.
+    // The legacy importer skips sets with no exercise and falls back to an
+    // unlinked machine. Refuse those lossy resolutions for v22 before the
+    // purge. Match the exact names and first gym used by the insert below.
+    const exerciseNames = new Set(payload.exercises.map((exercise) => exercise.name));
+    const equipmentNamesByGym = new Map<string, Set<string>>();
+    for (const [gymName, items] of preparedEquipmentByGymName) {
+      equipmentNamesByGym.set(gymName, new Set(items.map(({ item }) => item.name)));
+    }
     for (const session of payload.sessions) {
       for (const set of session.sets) {
+        if (payload.version >= 22) {
+          if (!set.exerciseName || !exerciseNames.has(set.exerciseName)) {
+            throw new ApiError(400, 'A set refers to an exercise missing from this backup.');
+          }
+          // A null link is valid for unidentified gear and deleted equipment.
+          // Historical snapshots have no authority to relink a machine.
+          if (
+            set.gymEquipmentName != null &&
+            (!session.gymName ||
+              !equipmentNamesByGym.get(session.gymName)?.has(set.gymEquipmentName))
+          ) {
+            throw new ApiError(
+              400,
+              'A set refers to equipment missing from its gym in this backup.',
+            );
+          }
+        }
         const hasTypedDistance = set.enteredDistance != null || set.enteredDistanceUnit != null;
         if (hasTypedDistance && (set.enteredDistance == null || set.enteredDistanceUnit == null)) {
           throw new ApiError(400, 'This backup contains incomplete cardio distance metadata.');
@@ -1638,11 +1659,18 @@ export async function POST(req: Request) {
             where: { id: userId },
             select: { nativeAccountBinding: true },
           });
+          // Restoring into an unpaired server must not mint an instance ID.
+          // Only an existing, non-null identity may prove a same-server link.
+          const currentInstance = await tx.serverInstance.findUnique({
+            where: { key: 'singleton' },
+            select: { instanceId: true },
+          });
           const sameBinding = Boolean(
             nativePayload.binding &&
             currentUser?.nativeAccountBinding &&
             nativePayload.binding === currentUser.nativeAccountBinding &&
-            nativePayload.instanceId === currentInstanceId,
+            currentInstance?.instanceId &&
+            nativePayload.instanceId === currentInstance.instanceId,
           );
           const deviceMap = new Map<string, string>();
           for (const d of nativePayload.devices) {

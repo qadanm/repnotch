@@ -1,4 +1,4 @@
-import { LOGOUT_PENDING_COOKIE } from '@/lib/auth-constants';
+import { LOGOUT_PENDING_COOKIE, SESSION_TTL_SECONDS } from '@/lib/auth-constants';
 
 // Browser-side offline sign-out marker. It is intentionally not a credential
 // and grants nothing: its only server-side effect is to make middleware treat
@@ -11,7 +11,9 @@ function writeCookie(value: string, maxAge: number): void {
 }
 
 export function setLogoutPendingCookie(): void {
-  writeCookie('1', 86_400);
+  // A phone can stay offline for days. The marker must cover the entire
+  // remaining lifetime of the session it prevents from being reused.
+  writeCookie('1', SESSION_TTL_SECONDS);
 }
 
 export function clearLogoutPendingCookie(): void {

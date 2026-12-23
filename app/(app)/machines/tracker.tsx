@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isTrainingDay } from '@/lib/machines-read-model.mjs';
@@ -234,6 +234,25 @@ export default function Tracker({
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const mountedRef = useRef(true);
   const recordRef = useRef<MachineDraftRecord | null>(null);
+
+  // Focus the heading as React commits the new station. A delayed callback
+  // can take focus away from a field just as a user begins typing in WebKit.
+  const pendingHeading = useRef<{ record: MachineDraftRecord; id: string } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingHeading.current;
+    if (!pending || pending.record !== record) return;
+    pendingHeading.current = null;
+    const heading = document.getElementById(pending.id);
+    if (
+      !heading ||
+      document.querySelector(
+        '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+      )
+    )
+      return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'nearest' });
+  }, [record]);
 
   const getTabId = useCallback((): string => getMachineTabId(), []);
 
@@ -931,6 +950,17 @@ export default function Tracker({
         now,
       );
       if (!mountedRef.current) return;
+      const done = draftComplete(nextRecord.draft);
+      if (nextRecord.draft.current !== station || done) {
+        pendingHeading.current = {
+          record: nextRecord,
+          id: done
+            ? 'review-heading'
+            : nextRecord.draft.restEndsAt != null
+              ? 'rest-heading'
+              : 'station-heading',
+        };
+      }
       setRecord(nextRecord);
       setEntry(nextRecord.draft.entry);
       setNotice(null);
@@ -938,22 +968,6 @@ export default function Tracker({
       setOccupiedNotice(null);
       setDeferSnapshot(null);
       setNowMs(now);
-      const changed = nextRecord.draft.current !== station || draftComplete(nextRecord.draft);
-      if (changed) {
-        window.setTimeout(() => {
-          const element = document.getElementById(
-            draftComplete(nextRecord.draft)
-              ? 'review-heading'
-              : nextRecord.draft.restEndsAt != null
-                ? 'rest-heading'
-                : 'station-heading',
-          );
-          if (element) {
-            (element as HTMLElement).focus({ preventScroll: true });
-            element.scrollIntoView({ block: 'nearest' });
-          }
-        }, 60);
-      }
     } catch (err) {
       handleStoreError(err);
     } finally {
@@ -1081,17 +1095,9 @@ export default function Tracker({
         (draft) => machineReducer(draft, { type: 'SKIP_REST' }),
         Date.now(),
       );
+      pendingHeading.current = { record: nextRecord, id: 'station-heading' };
       setRecord(nextRecord);
       setNowMs(Date.now());
-      // Returning from rest focuses the machine heading, never a numeric input
-      // (which would raise the on-screen keyboard at the gym).
-      window.setTimeout(() => {
-        const heading = document.getElementById('station-heading');
-        if (heading) {
-          heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: 'nearest' });
-        }
-      }, 50);
     } catch (err) {
       handleStoreError(err);
     }
@@ -1112,19 +1118,13 @@ export default function Tracker({
         (current) => machineReducer(current, { type: 'SELECT_STATION', station, entry: nextEntry }),
         Date.now(),
       );
+      pendingHeading.current = { record: nextRecord, id: 'station-heading' };
       setRecord(nextRecord);
       setEntry(nextEntry);
       setOccupiedNotice(null);
       setDeferSnapshot(null);
       setConflict(false);
       setFormError(null);
-      window.setTimeout(() => {
-        const heading = document.getElementById('station-heading');
-        if (heading) {
-          heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: 'nearest' });
-        }
-      }, 50);
     } catch (err) {
       handleStoreError(err);
     }
@@ -1273,10 +1273,20 @@ export default function Tracker({
     const draft = record.draft;
     const { station, variant } = currentMachine(draft);
     if (stationSetsOf(draft, station).length > 0) return 'conflict';
-    const nextEntry = prefillEntry(draft, station, variant, {
-      setup: machineSetupFor(effectiveSetups, station, variant, machineNumber),
-      previous: previousFor(snap.previous, station, variant, machineNumber),
-    });
+    // Explicit selection leaves unknown mode even if this is the last-used number.
+    const target = machineSetupFor(effectiveSetups, station, variant, machineNumber);
+    const nextEntry = prefillEntry(
+      machineReducer(draft, { type: 'SET_MACHINE', station, machineNumber, entry: draft.entry }),
+      station,
+      variant,
+      {
+        setup: target,
+        previous:
+          target?.equipmentId && snapshotMatchesDraft
+            ? previousFor(snap.previous, station, variant, machineNumber)
+            : null,
+      },
+    );
     try {
       const nextRecord = await mutateDraft(
         userId,
@@ -1657,8 +1667,9 @@ export default function Tracker({
     activeDraft && restStation ? chosenVariant(activeDraft, restStation) : 'standard';
   const restMachineNumber =
     activeDraft && restStation ? chosenMachineNumber(activeDraft, restStation, restVariant) : '';
+  const restUnknown = Boolean(restStation && activeDraft?.unknownStations?.[restStation]);
   const restSetup =
-    activeDraft && restStation
+    activeDraft && restStation && !restUnknown
       ? machineSetupFor(effectiveSetups, restStation, restVariant, restMachineNumber)
       : null;
   const restSetupText = restSetup
@@ -1992,7 +2003,7 @@ export default function Tracker({
                   nextName={restName}
                   nextSetNumber={restSetNumber}
                   nextSetupText={restSetupText}
-                  nextStation={restStation ?? undefined}
+                  nextStation={restUnknown ? undefined : (restStation ?? undefined)}
                   nextVariant={restVariant}
                   onExtend={() => void extendRest()}
                   onReturn={() => void skipRest()}
@@ -2003,12 +2014,12 @@ export default function Tracker({
             ) : !stale ? (
               <>
                 <StationCard
-                  key={`${currentStation}:${currentVariant}:${currentMachineNumber}`}
+                  key={`${currentStation}:${currentVariant}:${currentMachineNumber}:${currentIdentityUnknown}`}
                   draft={activeDraft}
                   station={currentStation}
                   variant={currentVariant}
-                  machineNumber={currentMachineNumber}
-                  setup={currentSetup}
+                  machineNumber={currentIdentityUnknown ? '' : currentMachineNumber}
+                  setup={currentIdentityUnknown ? null : currentSetup}
                   previous={
                     currentIdentityUnknown || !currentSetup?.equipmentId ? null : currentPrevious
                   }
@@ -2272,8 +2283,10 @@ export default function Tracker({
               )
             }
             setupList={effectiveSetups}
+            unidentified={currentIdentityUnknown}
             onSelectEquipment={async (target) => {
-              if (target.machineNumber === currentMachineNumber) return 'ok';
+              if (!currentIdentityUnknown && target.machineNumber === currentMachineNumber)
+                return 'ok';
               const result = await switchMachine(target.machineNumber);
               if (result === 'ok') setDetailsOpen(false);
               return result;

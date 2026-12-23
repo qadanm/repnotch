@@ -20,20 +20,33 @@ import { renderFailClosedShell } from '@/lib/fail-closed-shell';
 export function SyncBootstrap({ userId }: { userId: string | null }) {
   useEffect(() => {
     if (userId) recordSignedInAccount(userId);
-    const unsubscribe = userId
-      ? subscribeSignedInAccount(() => {
-          if (!isSignedInAccount(userId)) {
-            // Another tab signed out or switched accounts. Wipe private DOM
-            // synchronously first, then let a full navigation load the current
-            // server identity (or the generic offline shell when disconnected).
-            renderFailClosedShell();
-            window.location.replace('/');
-          }
-        })
-      : () => {};
+    let replacing = false;
+    const recheckOwner = (reportedAccount?: string | null) => {
+      if (replacing || !userId || isSignedInAccount(userId, reportedAccount)) return;
+      replacing = true;
+      // Another tab signed out or switched accounts. Remove private DOM
+      // synchronously even when WebKit cannot navigate while disconnected.
+      renderFailClosedShell();
+      window.location.replace('/');
+    };
+    const unsubscribe = userId ? subscribeSignedInAccount(recheckOwner) : () => {};
+    // A suspended page can miss a storage or broadcast event. On resume,
+    // verify the current marker without reasserting this page's old owner.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') recheckOwner();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) recheckOwner();
+    };
+    if (userId) {
+      document.addEventListener('visibilitychange', onVisible);
+      window.addEventListener('pageshow', onPageShow);
+    }
     const cleanup = bindAutoSync(userId);
     void pruneSyncedSets();
     return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
       unsubscribe();
       cleanup();
     };

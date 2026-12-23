@@ -15,6 +15,7 @@ import {
   newOperationId,
   outboxKey,
   settleOutboxOp,
+  type OutboxSettlement,
 } from '@/lib/machines-store';
 import type { MachineOutboxRecord } from '@/lib/indexeddb';
 
@@ -209,11 +210,19 @@ async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
-): Promise<Response> {
+): Promise<{ response: Response; json: unknown }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
+    const response = await fetchImpl(url, { ...init, signal: controller.signal });
+    // fetch resolves at headers. A suspended phone can still lose the body,
+    // so keep the same deadline until the receipt has been consumed.
+    const contentType = response.headers.get('content-type') ?? '';
+    const json = contentType.includes('application/json')
+      ? await response.json().catch(() => null)
+      : null;
+    if (controller.signal.aborted) throw new DOMException('Save timed out.', 'AbortError');
+    return { response, json };
   } finally {
     clearTimeout(timer);
   }
@@ -288,28 +297,41 @@ export async function flushMachineOutbox(options: FlushOptions): Promise<FlushRe
     const claimTime = now();
     const claimed = await claimOutboxOp(options.userId, row.opId, options.tabId, claimTime);
     if (!claimed) continue;
+    const settle = (settlement: OutboxSettlement) =>
+      settleOutboxOp(options.userId, claimed.opId, options.tabId, claimTime, settlement, now());
+    const pauseForAccount = async (error: string | null = null) => {
+      await settle({
+        status: 'queued',
+        attempts: claimed.attempts,
+        lastError: error,
+        nextAttemptAt: now() + 5000,
+      });
+      result.accountChanged = true;
+    };
+    // Ownership can change while the IndexedDB transaction is pending.
+    if (!isSignedInAccount(options.userId)) {
+      await pauseForAccount();
+      break;
+    }
+    const attempts = claimed.attempts + 1;
     const parsed = parseOperationBody(claimed);
     if (!parsed) {
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'action-required',
-          attempts: claimed.attempts + 1,
-          lastError: 'Saved item could not be read.',
-          nextAttemptAt: null,
-        },
-        now(),
-      );
-      result.actionRequired += 1;
-      result.processed += 1;
+      const updated = await settle({
+        status: 'action-required',
+        attempts,
+        lastError: 'Saved item could not be read.',
+        nextAttemptAt: null,
+      });
+      if (updated) {
+        result.actionRequired += 1;
+        result.processed += 1;
+      }
       continue;
     }
 
-    let classified: ClassifiedResponse;
+    let receipt: { response: Response; json: unknown };
     try {
-      const response = await fetchWithTimeout(
+      receipt = await fetchWithTimeout(
         doFetch,
         parsed.endpoint,
         {
@@ -323,165 +345,111 @@ export async function flushMachineOutbox(options: FlushOptions): Promise<FlushRe
         },
         options.timeoutMs ?? REQUEST_TIMEOUT_MS,
       );
-      const contentType = response.headers.get('content-type') ?? '';
-      const json = contentType.includes('application/json')
-        ? await response.json().catch(() => null)
-        : null;
-      if (response.status === 403) {
-        // Stale account guard. Keep the item queued for this account; another
-        // tab has switched the browser session. Do not count an attempt.
-        await settleOutboxOp(
-          options.userId,
-          claimed.opId,
-          options.tabId,
-          {
-            status: 'queued',
-            attempts: claimed.attempts,
-            lastError: asError(json, 'Account changed. Sign in again.'),
-            nextAttemptAt: now() + 5000,
-          },
-          now(),
-        );
-        result.accountChanged = true;
-        break;
-      }
-      const attemptsAfter = claimed.attempts + 1;
-      classified = classifyResponse(
-        claimed.kind,
-        response.status,
-        json,
-        response.headers.get('retry-after'),
-        attemptsAfter,
-      );
     } catch (err) {
-      // Network failure, timeout or a lost response after the server commit.
-      // The same immutable body is retried later; the server deduplicates by
-      // operation UUID.
-      const attemptsAfter = claimed.attempts + 1;
-      const delay = retryDelayMs(attemptsAfter);
+      // A timeout may follow a server commit. Retry the identical body and
+      // operation UUID so that the server can replay the original receipt.
       if (!isSignedInAccount(options.userId)) {
-        await settleOutboxOp(
-          options.userId,
-          claimed.opId,
-          options.tabId,
-          {
-            status: 'queued',
-            attempts: claimed.attempts,
-            lastError: null,
-            nextAttemptAt: now() + delay,
-          },
-          now(),
-        );
-        result.accountChanged = true;
+        await pauseForAccount();
         break;
       }
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'queued',
-          attempts: attemptsAfter,
-          lastError:
-            err instanceof Error && err.name === 'AbortError'
-              ? 'Save timed out. It will retry.'
-              : 'Connection problem. It will retry when you are online.',
-          nextAttemptAt: now() + delay,
-        },
-        now(),
-      );
-      result.retried += 1;
-      result.processed += 1;
+      const updated = await settle({
+        status: 'queued',
+        attempts,
+        lastError:
+          err instanceof Error && err.name === 'AbortError'
+            ? 'Save timed out. It will retry.'
+            : 'Connection problem. It will retry when you are online.',
+        nextAttemptAt: now() + retryDelayMs(attempts),
+      });
+      if (updated) {
+        result.retried += 1;
+        result.processed += 1;
+      }
       result.offline = !online();
       break;
     }
 
+    const { response, json } = receipt;
+    if (!isSignedInAccount(options.userId)) {
+      await pauseForAccount();
+      break;
+    }
+    if (response.status === 403) {
+      await pauseForAccount(asError(json, 'Account changed. Sign in again.'));
+      break;
+    }
+    const classified = classifyResponse(
+      claimed.kind,
+      response.status,
+      json,
+      response.headers.get('retry-after'),
+      attempts,
+    );
     if (classified.outcome === 'saved') {
-      const ok = await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'saved',
-          attempts: claimed.attempts + 1,
-          lastError: null,
-          serverId: classified.serverId ?? null,
-          nextAttemptAt: null,
-          ...(classified.reviewId ? { reviewId: classified.reviewId } : {}),
-          ...(classified.resolution ? { resolution: classified.resolution } : {}),
-        },
-        now(),
-      );
-      if (ok) {
-        result.saved += 1;
-        result.savedOps.push({ op: claimed, response: classified.response });
-        options.onSaved?.(claimed, classified.response);
+      const updated = await settle({
+        status: 'saved',
+        attempts,
+        lastError: null,
+        serverId: classified.serverId ?? null,
+        nextAttemptAt: null,
+        ...(classified.reviewId ? { reviewId: classified.reviewId } : {}),
+        ...(classified.resolution ? { resolution: classified.resolution } : {}),
+      });
+      if (!updated) continue;
+      if (!isSignedInAccount(options.userId)) {
+        result.accountChanged = true;
+        break;
       }
+      result.saved += 1;
+      result.savedOps.push({ op: claimed, response: classified.response });
+      options.onSaved?.(claimed, classified.response);
     } else if (classified.outcome === 'review-required') {
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'review-required',
-          attempts: claimed.attempts + 1,
-          lastError: classified.error ?? 'This activity needs review before saving.',
-          nextAttemptAt: null,
-          reviewId: classified.reviewId ?? null,
-        },
-        now(),
-      );
+      const updated = await settle({
+        status: 'review-required',
+        attempts,
+        lastError: classified.error ?? 'This activity needs review before saving.',
+        nextAttemptAt: null,
+        reviewId: classified.reviewId ?? null,
+      });
+      if (!updated) continue;
       result.reviewRequired += 1;
     } else if (classified.outcome === 'resolved') {
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'resolved',
-          attempts: claimed.attempts + 1,
-          lastError: null,
-          serverId: null,
-          nextAttemptAt: null,
-          reviewId: classified.reviewId ?? null,
-          resolution: classified.resolution ?? 'dismissed',
-        },
-        now(),
-      );
+      const updated = await settle({
+        status: 'resolved',
+        attempts,
+        lastError: null,
+        serverId: null,
+        nextAttemptAt: null,
+        reviewId: classified.reviewId ?? null,
+        resolution: classified.resolution ?? 'dismissed',
+      });
+      if (!updated) continue;
       result.resolved += 1;
     } else if (classified.outcome === 'retry') {
-      const attemptsAfter = claimed.attempts + 1;
-      const delay = retryDelayMs(attemptsAfter, classified.retryAfterSec);
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'queued',
-          attempts: attemptsAfter,
-          lastError: classified.error ?? 'Retrying shortly.',
-          nextAttemptAt: now() + delay,
-        },
-        now(),
-      );
+      const updated = await settle({
+        status: 'queued',
+        attempts,
+        lastError: classified.error ?? 'Retrying shortly.',
+        nextAttemptAt: now() + retryDelayMs(attempts, classified.retryAfterSec),
+      });
+      if (!updated) continue;
       result.retried += 1;
     } else {
-      await settleOutboxOp(
-        options.userId,
-        claimed.opId,
-        options.tabId,
-        {
-          status: 'action-required',
-          attempts: claimed.attempts + 1,
-          lastError: classified.error ?? 'Could not save.',
-          nextAttemptAt: null,
-        },
-        now(),
-      );
+      const updated = await settle({
+        status: 'action-required',
+        attempts,
+        lastError: classified.error ?? 'Could not save.',
+        nextAttemptAt: null,
+      });
+      if (!updated) continue;
       result.actionRequired += 1;
     }
     result.processed += 1;
   }
+  // Earlier rows may have completed before the new account became active.
+  // Never hand their setup data to a UI that could now belong to another user.
+  if (!isSignedInAccount(options.userId)) result.accountChanged = true;
+  if (result.accountChanged) result.savedOps = [];
   return result;
 }
 
