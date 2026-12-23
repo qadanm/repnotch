@@ -245,11 +245,9 @@ async function gotoHistory(page: Page, expectedSessions: number) {
   await page.goto('/history');
   await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
   await expect(page.locator('a[href^="/history/"]')).toHaveCount(expectedSessions);
-  if (expectedSessions > 0) {
-    // HistoryCalendar writes the browser time zone into the URL on mount;
-    // wait for that replace so the next navigation is not interrupted.
-    await expect(page).toHaveURL(/\/history\?tz=/);
-  }
+  // HistoryZoneSync updates even an empty history. A second navigation
+  // before that handoff can be interrupted by the pending router.replace.
+  await expect(page).toHaveURL(/\/history\?tz=/);
 }
 
 async function finishEarly(page: Page) {

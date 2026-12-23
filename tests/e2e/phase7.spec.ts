@@ -151,6 +151,10 @@ test.describe('Phase 7 history, timezone and responsive integrity', () => {
       }
     });
     await signup(page);
+    // Let the first signed-in render and its route prefetches finish before
+    // the next full navigation. Keep the error listeners active throughout.
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
     for (const route of ['/progress', '/more', '/history', '/settings', '/']) {
       currentRoute = route;
       await page.goto(route);

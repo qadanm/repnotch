@@ -1784,4 +1784,15 @@ test('an exact stack is selectable and leaves no settings on an unidentified uni
   await pins.selectOption({ label: '55 lb' });
   await page.getByRole('button', { name: 'Log set 1 of 2' }).click();
   await expect(page.getByTestId('rest-panel').getByText(/Rest is optional/)).toHaveCount(1);
+
+  // Pause before leaving rest so the test reliably catches any deferred
+  // heading focus, even on a slow CI worker. Editing must keep the keyboard.
+  await page.clock.pauseAt(new Date(LIFT_DAY.getTime() + 60_000));
+  await skipRest(page);
+  const reps = page.getByLabel('Reps', { exact: true });
+  await reps.focus();
+  await page.clock.runFor(150);
+  await expect(reps).toBeFocused();
+  await reps.fill('11');
+  await expect(reps).toHaveValue('11');
 });
