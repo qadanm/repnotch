@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Maschinenorientiertes Trainingstagebuch',
-    title: 'Kenne deine Maschine. Behalte deinen Fortschritt.',
-    body: 'Merke dir Sitz, Polster und echte Stecker jeder physischen Maschine. Optionales Cardio, ehrliche Speicherungen und Offline-Wiederherstellung – auf deinem eigenen Server.',
-    note: 'Kostenlos und Open Source · Selbst gehostet · Cardio optional, kein tägliches Gehziel.',
+    eyebrow: 'Krafttraining',
+    title: 'Halte dein Training an Geräten fest.',
+    body: 'Trag deine Sätze ein, nutze den Pausentimer und sieh, welches Gerät als Nächstes dran ist. Vergleiche Gewichte und Wiederholungen über mehrere Einheiten hinweg. Wenn du möchtest, ergänze dein Training mit Cardio.',
+    note: 'Kostenlos und quelloffen. Du kannst Repnotch auf deinem eigenen Server betreiben.',
   },
   login: {
     title: 'Anmelden',
-    description: 'Greif auf dein Trainingsprotokoll zu.',
+    description: 'Mach da weiter, wo du aufgehört hast.',
     submit: 'Anmelden',
     submitting: 'Anmeldung läuft...',
     demoTitle: 'Demo-Account',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Account erstellen',
-    description: 'Beginne mit dem Tracking deines Trainings.',
+    description: 'Speichere deine Sätze und verfolge deine Fortschritte.',
     submit: 'Account erstellen',
     submitting: 'Account wird erstellt...',
     hasAccount: 'Bereits ein Account?',

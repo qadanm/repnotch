@@ -5,7 +5,8 @@ export const common = {
   generatedSessionsProgram: '生成的训练',
   generatedSession: '生成的训练课',
   metadata: {
-    description: '力量训练记录与 AI 私人健身教练。',
+    description:
+      '用 Repnotch 记录器械训练，跟踪重量与次数，给组间休息计时，查看训练进展。免费开源，可部署在自己的服务器上。',
   },
   actions: {
     add: '添加',

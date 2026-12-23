@@ -2,7 +2,7 @@
   "name": "repnotch",
   "version": "0.6.0-beta.1",
   "private": true,
-  "description": "Repnotch — a machine training log that remembers your setup, works around busy equipment and follows the pins on your stack.",
+  "description": "Track your machine workouts. Follow a routine, log sets, time your rest and see your progress. Free, open source and self-hosted.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev -p 3030",

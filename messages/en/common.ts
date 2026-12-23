@@ -4,7 +4,8 @@ export const common = {
   generatedSessionsProgram: 'Generated sessions',
   generatedSession: 'Generated session',
   metadata: {
-    description: 'Strength training tracker and personal AI coach.',
+    description:
+      'Track your machine workouts with Repnotch, a free, self-hosted workout log. Record weights and reps, time your rests and see your progress.',
   },
   actions: {
     add: 'Add',

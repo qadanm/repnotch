@@ -1,18 +1,16 @@
-# Case study: from a generic tracker to a machine-floor log
+# Repnotch | Designing a workout tracker for gym machines
 
-## The real problem
+I wanted a routine I could follow on my phone from the first machine to the last. Between sets, I need to know what I lifted, how long I have to rest and where I’m going next. That gave me a simple way to judge each screen. Can I put the phone back down and keep training?
 
-People who train on weight-stack machines lose time and confidence answering
-small questions every visit: which seat hole, which pad position, which pin was
-last time's working weight, is this machine the same model as the one across
-the room, and what do I do when someone is already using it? A generic
-exercise log remembers sets, not the physical machine. It also tends to turn
-busy equipment into a dead end and to suggest a heavier load from a different
-machine or an unconfirmed effort.
+I built the workout around three moments.
 
-Repnotch focuses on that moment: returning to a machine and knowing its setup,
-its real pin positions and its own history, while keeping the ordinary
-GymCoach training log intact for everything else.
+- **Before a set**, show the machine, its setup and the previous weight and reps together.
+- **Between sets**, start the rest timer and show what’s next. If a station is busy, let me come back to it.
+- **After a workout**, make every set easy to review. Reps matter as much as weight when I look back over a few weeks.
+
+[Try a sample workout](https://qadanm.github.io/repnotch/) · [Read the illustrated case study](https://qadan.co/work/repnotch/)
+
+The engineering notes below document how the design evolved from GymCoach. Measurements refer to the builds named in each section.
 
 ## Constraints and accepted tradeoffs
 

@@ -3,14 +3,14 @@ import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
   brand: {
-    eyebrow: 'Makine odaklı antrenman günlüğü',
-    title: 'Makineni tanı. İlerlemeni koru.',
-    body: 'Her fiziksel makinenin koltuğunu, yastıklarını ve gerçek pimlerini hatırla. İsteğe bağlı kardiyo, dürüst kayıtlar ve çevrimdışı kurtarma — kendi sunucunda.',
-    note: 'Ücretsiz ve açık kaynak · Kendi sunucunda · Kardiyo isteğe bağlı, asla zorunlu günlük yürüyüş hedefi yok.',
+    eyebrow: 'Kuvvet antrenmanı',
+    title: 'Makinelerdeki antrenmanlarını takip et.',
+    body: 'Setlerini kaydet, dinlenme süreni ölç ve sırada hangi makinenin olduğunu gör. Ağırlıkları ve tekrar sayılarını önceki antrenmanlarınla karşılaştır. İstersen kardiyo ekle.',
+    note: 'Ücretsiz ve açık kaynaklı. Repnotch’u kendi sunucunda çalıştırabilirsin.',
   },
   login: {
     title: 'Giriş yap',
-    description: 'Antrenman günlüğünü aç.',
+    description: 'Kaldığın yerden devam et.',
     submit: 'Giriş yap',
     submitting: 'Giriş yapılıyor...',
     demoTitle: 'Demo hesabı',
@@ -21,7 +21,7 @@ export const auth = {
   },
   signup: {
     title: 'Hesap oluştur',
-    description: 'Antrenmanlarını kaydetmeye başla.',
+    description: 'Setlerini kaydet ve gelişimini takip et.',
     submit: 'Hesap oluştur',
     submitting: 'Hesap oluşturuluyor...',
     hasAccount: 'Zaten hesabın var mı?',

@@ -1,37 +1,40 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<title>Repnotch · Phase 7 covers</title>
+<title>Repnotch · Track your machine workouts</title>
 <style>
 @font-face{font-family:Space;src:url(SpaceGrotesk_700Bold.ttf)}
 *{box-sizing:border-box}
 body{margin:0;background:#f4f3ed;color:#171e1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{position:relative;overflow:hidden;height:100vh;width:100%;display:grid;grid-template-columns:1.02fr .98fr;gap:3.4vw;align-items:center;padding:4.4vh 5.2vw;background:radial-gradient(circle at 82% 18%,#e4ece4 0,rgba(228,236,228,0) 38%),#f4f3ed}
 .left{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2.4vh;min-width:0}
-.brand{width:min(15vw,26vh);max-width:300px;height:auto;display:block}
-.tag{display:inline-flex;align-items:center;gap:.6em;font-size:min(1.05vw,1.85vh);font-weight:650;color:#8a3410;letter-spacing:0}
+.brand{width:min(18vw,34vh);max-width:300px;height:auto;display:block}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-size:min(1.18vw,2.4vh);font-weight:650;color:#8a3410;letter-spacing:0}
 .tag i{display:inline-block;width:.62em;height:.62em;border-radius:50%;background:#b54719}
-h1{font-family:Space,system-ui,sans-serif;font-size:min(4.6vw,8.4vh);line-height:.98;letter-spacing:-.055em;margin:0;max-width:11ch}
-.sub{font-size:min(1.4vw,2.35vh);line-height:1.45;color:#505c55;max-width:38ch;margin:0}
-footer{font-size:min(.96vw,1.6vh);line-height:1.45;color:#505c55;margin:0}
+h1{font-family:Space,system-ui,sans-serif;font-size:min(5.7vw,12.8vh);line-height:.98;letter-spacing:-.055em;margin:0;max-width:11ch}
+.sub{font-size:min(1.58vw,3.15vh);line-height:1.45;color:#505c55;max-width:38ch;margin:0}
 .shots{position:relative;display:flex;align-items:center;justify-content:center;gap:min(2vw,3.2vh);min-width:0}
 .frame{background:#fffefa;border:1px solid #d5d9cf;border-radius:2vw;padding:min(1.7vw,2.6vh);box-shadow:0 1.4vw 3.4vw rgba(23,30,26,.12);transform:rotate(-.8deg)}
 .frame.second{transform:rotate(1.1deg) translateY(1.1vh)}
-.phone{display:block;height:min(31vw,60vh);width:auto;border-radius:1.25vw;border:1px solid #d5d9cf;background:#fffefa}
-.caption{position:absolute;bottom:min(-1.2vw,-2vh);right:1vw;background:#203e32;color:#fffefa;border-radius:999px;padding:min(.55vw,.9vh) min(1.05vw,1.8vh);font-size:min(.82vw,1.35vh);font-weight:650;letter-spacing:.01em}
+.phone{display:block;height:min(33vw,71vh);width:auto;border-radius:1.25vw;border:1px solid #d5d9cf;background:#fffefa}
+@media(max-aspect-ratio: 11/10){
+main{grid-template-columns:1fr 1fr;gap:4vw;padding:7vw 6vw}
+.left{gap:2.8vw}.brand{width:26vw}.tag{font-size:1.9vw}h1{font-size:7.85vw}.sub{font-size:2.35vw;max-width:27ch}
+.shots{display:block;height:78vw}.frame{position:absolute;top:0;right:12vw}.frame.second{top:13vw;right:0}.phone{height:61vw}
+}
 </style>
 <main>
   <div class="left">
     <img class="brand" src="repnotch-ink.svg" alt="Repnotch">
-    <span class="tag"><i></i>Phase 7 · v0.6.0-beta.1 · gym-floor edition</span>
-    <h1>Know your machine. Keep your progress.</h1>
-    <p class="sub">Machine-first training log. Optional cardio. Self-hosted and local-first on your own server.</p>
-    <footer>Actual Phase 7 production captures · synthetic account · free and open source</footer>
+    <span class="tag"><i></i>Free, open source and self-hosted</span>
+    <h1>Track your<br>machine<br>workouts<span style="color:#b54719">.</span></h1>
+    <p class="sub">Follow your routine, log your sets and time your rest. See your progress from one workout to the next.</p>
+
   </div>
   <div class="shots">
-    <div class="frame"><img class="phone" src="../../docs/repnotch/screenshots/p7-today-known-390.png" alt=""></div>
+    <div class="frame"><img class="phone" src="../../docs/repnotch/screenshots/p7-today-first-390.png" alt=""></div>
     <div class="frame second"><img class="phone" src="../../docs/repnotch/screenshots/p7-active-known-390.png" alt=""></div>
-    <span class="caption">Real web build · synthetic sample</span>
+
   </div>
 </main>
 </html>
