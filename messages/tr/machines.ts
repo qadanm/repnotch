@@ -39,6 +39,8 @@ export const machines = {
     cardioSaved: 'Kardiyo kaydedildi.',
     noCardioYet: 'Kardiyo kaydı yok. Yalnızca istersen ekle.',
     cardioReviewLink: 'Ayarlar → İçe Aktarmalar bölümünde incele',
+    gym: 'Salon',
+    legacySavedToAccount: 'Hesabına kaydedildi (tam ID ile legacy onay)',
   },
   cardio: {
     ...en.cardio,
@@ -88,6 +90,9 @@ export const machines = {
     discard: 'Bu girişi at',
     saveError: 'Bu kardiyo girişi bu cihazda kaydedilemedi. Tekrar dene.',
     saved: 'Kardiyo kaydedildi.',
+    distanceConverted:
+      '{from} biriminden dönüştürüldü; fiziksel mesafe korundu. Yeni ölçüm kaydetmek için sayıyı düzenle.',
+    speedConverted: '{from} biriminden dönüştürüldü. Yeni ölçüm kaydetmek için sayıyı düzenle.',
   },
   sync: {
     ...en.sync,
@@ -98,6 +103,26 @@ export const machines = {
     reviewHelp:
       'Bu etkinlik mevcut bir kaydın üzerine binebilir. Hiçbir şey birleştirilmedi. Onaylanmış sayılmadan önce incele.',
     openReview: 'İncelemeleri aç',
+    receiptNotFound:
+      'Henüz sunucuya kaydedilmedi. Bu kaydı yeniden dene; işlem kimliği ve ayrıntılar aynı kalır.',
+    receiptFailed:
+      'Kayıt durumu kontrol edilemedi. Bu cihazda hâlâ bekliyor. Çevrimiçi olduğunda tekrar dene.',
+    receiptAccountChanged: 'Hesap değişti. Bu kaydı kontrol etmeden önce yeniden giriş yap.',
+    receiptStaleGeneration:
+      'Bu kayıt önceki bir hesap nesline ait ve onaylanmadı. Otomatik olarak yeniden denenmeyecek. Devam etmeden önce bir kurtarma kopyası indirip incele.',
+    receiptConflict:
+      'Bu işlem kimliğiyle farklı ayrıntılarda kayıtlı bir kopya var; bu yüzden onaylanmadı. Yeniden denemek yerine kurtarma kopyası indirip incele.',
+    receiptUnverified:
+      'Sunucuda kayıtlı kopya var ancak tam kanonik eşleşme doğrulanamadı. Onaylanmış sayılmaz.',
+    receiptUnverifiedUnknown:
+      'Tam kanonik parmak izi türetilemedi; onaylanmış sayılamaz. Devam etmeden önce kurtarma kopyası dışa aktar.',
+    receiptLegacyConfirmed:
+      'Sunucuda legacy tam ID makbuzuyla onaylandı. Orijinal v1 kaydın kanonik parmak izi yok.',
+    staleGenerationHelp:
+      'Hesap geri yüklemesinden önce yakalandı. Kurtarma kopyası indirip Eşitleme ve kurtarma bölümünde incele.',
+    conflictHelp:
+      'Bu işlem kimliği farklı ayrıntılarla zaten kaydedilmiş. Kurtarma kopyası indirip incele.',
+    technicalDetails: 'Teknik ayrıntılar',
   },
   details: {
     ...en.details,
@@ -119,5 +144,28 @@ export const machines = {
     walkEnabled: 'Kişisel günlük yürüyüş hedefini göster (isteğe bağlı)',
     summaryDaysNone:
       'Planlanmış antrenman günü yok; yine de her gün makine antrenmanına başlayabilirsin.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Makine tanımlanmadı',
+    unidentifiedWhy: 'Yük boş başlar. Tam makineyi seç veya tanımlamadan devam et.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'İsteğe bağlı kardiyo',
+    cardioIntro:
+      'Etkinliğe ve yerel tarihe göre kayıtlı süre. Mesafe yalnızca ölçüldüyse gösterilir; hedef veya toplam varsayılmaz.',
+    cardioEmpty: 'Bu aralıkta kardiyo kaydı yok. Kardiyo isteğe bağlıdır.',
+    cardioDate: 'Tarih',
+    cardioDurationColumn: 'Süre',
+    cardioDistanceColumn: 'Mesafe',
+    cardioNotMeasured: 'Ölçülmedi',
+    cardioGroupSummary: '{count, plural, one {# kayıt} other {# kayıt}} · {duration}',
+    cardioGroupDistance: 'Ölçülen mesafe {distance}',
+    cardioGroupNoDistance: 'Ölçülen mesafe yok',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Eski yürüyüş hedefi açık (isteğe bağlı): {goal}. İlerleme toplamlarında kullanılmaz.',
   },
 };

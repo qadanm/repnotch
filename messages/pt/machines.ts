@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio salvo.',
     noCardioYet: 'Nenhum cardio registrado. Adicione apenas se quiser.',
     cardioReviewLink: 'Revisar em Configurações → Importações',
+    gym: 'Academia',
+    legacySavedToAccount: 'Salvo na sua conta (confirmação legada por ID exato)',
   },
   cardio: {
     ...en.cardio,
@@ -90,6 +92,9 @@ export const machines = {
     discard: 'Descartar este registro',
     saveError: 'Não foi possível salvar este cardio neste dispositivo. Tente novamente.',
     saved: 'Cardio salvo.',
+    distanceConverted:
+      'Convertido de {from}; a distância física é mantida. Edite o número para registrar uma nova medição.',
+    speedConverted: 'Convertido de {from}. Edite o número para registrar uma nova medição.',
   },
   sync: {
     ...en.sync,
@@ -101,6 +106,26 @@ export const machines = {
     reviewHelp:
       'Esta atividade pode se sobrepor a um registro existente. Nada foi mesclado. Revise antes de contar como confirmada.',
     openReview: 'Abrir revisões',
+    receiptNotFound:
+      'Ainda não salvo no servidor. Tente novamente este item; o ID da operação e os detalhes não mudam.',
+    receiptFailed:
+      'Não foi possível verificar o status de salvamento. Ele continua pendente neste dispositivo. Tente novamente quando estiver online.',
+    receiptAccountChanged: 'A conta mudou. Entre novamente antes de verificar este item.',
+    receiptStaleGeneration:
+      'Este item pertence a uma geração de conta anterior e não foi confirmado. Não será repetido automaticamente. Baixe uma cópia de recuperação e revise antes de continuar.',
+    receiptConflict:
+      'Já existe uma cópia salva com este ID de operação e detalhes diferentes, então não foi confirmada. Baixe uma cópia de recuperação e revise em vez de tentar novamente.',
+    receiptUnverified:
+      'O servidor tem uma cópia salva, mas não conseguiu verificar a correspondência canônica exata. Não conta como confirmada.',
+    receiptUnverifiedUnknown:
+      'Não foi possível derivar a impressão digital canônica exata, então não pode contar como confirmada. Exporte uma cópia de recuperação antes de continuar.',
+    receiptLegacyConfirmed:
+      'Confirmado no servidor pelo recibo legado de ID exato. O item v1 original não tem impressão digital canônica.',
+    staleGenerationHelp:
+      'Capturado antes de uma restauração de conta. Baixe uma cópia de recuperação e revise em Sincronização e recuperação.',
+    conflictHelp:
+      'Este ID de operação já foi salvo com detalhes diferentes. Baixe uma cópia de recuperação e revise.',
+    technicalDetails: 'Detalhes técnicos',
   },
   details: {
     ...en.details,
@@ -122,5 +147,29 @@ export const machines = {
     walkEnabled: 'Mostrar uma meta diária pessoal de caminhada (opcional)',
     summaryDaysNone:
       'Sem dias de treino planejados; você ainda pode iniciar um treino de máquinas em qualquer dia.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Nenhuma máquina identificada',
+    unidentifiedWhy:
+      'A carga começa em branco. Escolha a máquina exata ou continue sem identificá-la.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Cardio opcional',
+    cardioIntro:
+      'Duração registrada por atividade e data local. A distância só é exibida quando foi medida; nenhuma meta ou total é presumido.',
+    cardioEmpty: 'Nenhum cardio registrado neste período. Cardio é opcional.',
+    cardioDate: 'Data',
+    cardioDurationColumn: 'Duração',
+    cardioDistanceColumn: 'Distância',
+    cardioNotMeasured: 'Não medida',
+    cardioGroupSummary: '{count, plural, one {# registro} other {# registros}} · {duration}',
+    cardioGroupDistance: 'Distância medida {distance}',
+    cardioGroupNoDistance: 'Sem distância medida',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'A meta antiga de caminhada está ativada (opcional): {goal}. Não é usada nos totais de progresso.',
   },
 };

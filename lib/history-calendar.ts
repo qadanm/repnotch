@@ -96,6 +96,90 @@ export function getMonthQueryRange(month: CalendarMonth): { gte: Date; lt: Date 
   };
 }
 
+// Exact `YYYY-MM-DD` bounds for date-only sessions kept in localDate. Used by
+// the server query so date-only rows never depend on their placeholder UTC
+// noon timestamp or a viewer timezone.
+export function getMonthDateKeyBounds(month: CalendarMonth): {
+  firstKey: string;
+  nextFirstKey: string;
+} {
+  const first = new Date(Date.UTC(month.year, month.monthIndex, 1));
+  const next = new Date(Date.UTC(month.year, month.monthIndex + 1, 1));
+  return {
+    firstKey: first.toISOString().slice(0, 10),
+    nextFirstKey: next.toISOString().slice(0, 10),
+  };
+}
+
+// Server query filter shared with integration tests: padded real-instant range
+// plus an exact localDate range for date-only rows. Callers still post-filter
+// with historySessionDateKey in the viewer zone to exclude adjacent days.
+export function historyMonthOrFilter(month: CalendarMonth): Array<Record<string, unknown>> {
+  const range = getMonthQueryRange(month);
+  const keys = getMonthDateKeyBounds(month);
+  return [
+    { startedAt: range },
+    {
+      datePrecision: 'date-only',
+      localDate: { gte: keys.firstKey, lt: keys.nextFirstKey },
+    },
+  ];
+}
+
+export interface HistorySessionTimeFields {
+  startedAt: string | Date;
+  localDate?: string | null;
+  datePrecision?: string | null;
+}
+
+export function isValidTimeZone(value: string | null | undefined): value is string {
+  if (!value || !TIME_ZONE_PATTERN.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Date-only records always use their stored local calendar date in every
+// viewer timezone; timed/legacy records use the real instant in the viewer's
+// selected calendar zone. No invented clock is ever projected onto a date-only
+// record.
+export function isDateOnlyHistorySession(session: HistorySessionTimeFields): boolean {
+  return session.datePrecision === 'date-only' && isDateKey(session.localDate ?? undefined);
+}
+
+export function historySessionDateKey(
+  session: HistorySessionTimeFields,
+  viewerZone?: string,
+): string {
+  if (isDateOnlyHistorySession(session)) return session.localDate!;
+  return dateKeyInTimeZone(session.startedAt, viewerZone);
+}
+
+export function hasRecordedClock(session: HistorySessionTimeFields): boolean {
+  return !isDateOnlyHistorySession(session);
+}
+
+// Timed sessions keep their real chronological order; date-only sessions have
+// no recorded clock and sort after timed rows within a day, with a stable ID
+// tie-break so server/client ordering never varies.
+export function compareHistorySessions(
+  a: HistorySessionTimeFields & { id: string },
+  b: HistorySessionTimeFields & { id: string },
+): number {
+  const aDateOnly = isDateOnlyHistorySession(a);
+  const bDateOnly = isDateOnlyHistorySession(b);
+  if (aDateOnly !== bDateOnly) return aDateOnly ? 1 : -1;
+  if (!aDateOnly) {
+    const aTime = a.startedAt instanceof Date ? a.startedAt.getTime() : Date.parse(a.startedAt);
+    const bTime = b.startedAt instanceof Date ? b.startedAt.getTime() : Date.parse(b.startedAt);
+    if (aTime !== bTime) return aTime - bTime;
+  }
+  return a.id.localeCompare(b.id);
+}
+
 export function dateKeyInTimeZone(value: Date | string, timeZone?: string): string {
   const date = typeof value === 'string' ? new Date(value) : value;
   const formatter = new Intl.DateTimeFormat('en-US', {

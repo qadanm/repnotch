@@ -15,7 +15,12 @@ const TEST_DB =
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: ['repnotch.spec.ts', 'exercise-media.spec.ts', 'phase5-privacy.spec.ts'],
+  testMatch: [
+    'repnotch.spec.ts',
+    'exercise-media.spec.ts',
+    'phase5-privacy.spec.ts',
+    'phase7.spec.ts',
+  ],
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

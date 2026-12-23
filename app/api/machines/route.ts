@@ -252,11 +252,12 @@ function normalizeInput(
 }
 
 async function replayExisting(
+  tx: Prisma.TransactionClient,
   userId: string,
   importKey: string,
   fingerprint: string,
 ): Promise<{ id: string } | null> {
-  const existing = await db.session.findUnique({
+  const existing = await tx.session.findUnique({
     where: { userId_importKey: { userId, importKey } },
     select: { id: true, importFingerprint: true },
   });
@@ -295,68 +296,39 @@ export async function POST(req: Request) {
     }
     const raw = await parseJsonBody(req, input, { maxBytes: MAX_BODY_BYTES });
     const now = Date.now();
-    const ownedGymIds = new Set<string>();
-    if (raw.kind === 'cardio' && raw.gymId) {
-      const ownedGym = await db.gym.findFirst({
-        where: { id: raw.gymId, userId },
-        select: { id: true },
-      });
-      if (ownedGym) ownedGymIds.add(ownedGym.id);
-    }
-    const data = normalizeInput(raw, now, (gymId) => ownedGymIds.has(gymId));
+    // Gym ownership for raw v3 cardio is re-checked under the owner lock
+    // below (before any review or mutation) so a deletion race cannot slip a
+    // review in between a pre-lock lookup and the transaction.
+    const data = normalizeInput(raw, now, () => true);
     const opId = data.kind === 'cardio' ? data.opId : data.id;
     const importKey = 'machines:' + opId;
     const fingerprint =
       data.kind === 'cardio' ? canonicalFingerprint(data) : fingerprintMachineInput(data);
 
-    // Phase 6: a new v2/v3 mutable payload carrying a stale owner generation
-    // is fenced even if a prior session with the same id exists. Legacy v1
-    // exact replay remains handled inside the transaction.
-    if (
-      data.kind === 'cardio' ||
-      (data.kind !== 'walk' && data.version === 2) ||
-      (data.kind === 'walk' && data.version === 2)
-    ) {
-      const currentOwner = await db.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: { ownerGeneration: true },
-      });
-      if (data.generation !== (currentOwner.ownerGeneration ?? 1)) {
+    // Validate owner generation under the same lock used by restore before
+    // accepting even an exact retry. Legacy v1 exact replay remains supported.
+    const assertGeneration = (generation: number) => {
+      if ((data.kind === 'cardio' || data.version === 2) && data.generation !== generation) {
         throw new ApiError(
           409,
           'This saved item belongs to an earlier account generation. Review or discard the saved copy in Sync and recovery.',
         );
       }
-    }
-
-    // Fast path for a confirmed retry: no transaction needed when the exact
-    // payload was already stored.
-    const early = await replayExisting(userId, importKey, fingerprint);
-    if (early) return Response.json(early);
+    };
     const instanceId = await getServerInstanceId();
 
     let result: Record<string, unknown>;
     try {
       result = await db.$transaction(async (tx) => {
         await lockMachineUser(tx, userId);
-        const existing = await tx.session.findUnique({
-          where: { userId_importKey: { userId, importKey } },
-          select: { id: true, importFingerprint: true },
-        });
-        if (existing) {
-          if (existing.importFingerprint !== fingerprint) {
-            throw new ApiError(
-              409,
-              'This workout ID was already saved with different details. Reload and try again.',
-            );
-          }
-          return { id: existing.id };
-        }
         const user = await tx.user.findUniqueOrThrow({
           where: { id: userId },
           select: { activeGymId: true, ownerGeneration: true },
         });
         const generation = user.ownerGeneration ?? 1;
+        assertGeneration(generation);
+        const existing = await replayExisting(tx, userId, importKey, fingerprint);
+        if (existing) return existing;
 
         if (data.kind === 'cardio') {
           if (data.generation !== generation) {
@@ -380,6 +352,17 @@ export async function POST(req: Request) {
             return priorReview.state === 'open'
               ? reviewRequiredResponse(priorReview)
               : reviewResolvedResponse(priorReview);
+          }
+          // Re-check gym ownership after the owner lock and before any review
+          // creation or session mutation (deletion race protection).
+          let ownedGymId: string | null = null;
+          if (data.gymId) {
+            const gym = await tx.gym.findFirst({
+              where: { id: data.gymId, userId },
+              select: { id: true },
+            });
+            if (!gym) throw new ApiError(403, 'Gym does not belong to this account.');
+            ownedGymId = gym.id;
           }
           const placeholderStart = Date.parse(`${data.localDate}T12:00:00.000Z`);
           const startMs = data.interval ? Date.parse(data.interval.start) : placeholderStart;
@@ -441,15 +424,6 @@ export async function POST(req: Request) {
               },
             });
             return reviewRequiredResponse(review);
-          }
-          let ownedGymId: string | null = null;
-          if (data.gymId) {
-            const gym = await tx.gym.findFirst({
-              where: { id: data.gymId, userId },
-              select: { id: true },
-            });
-            if (!gym) throw new ApiError(403, 'Gym does not belong to this account.');
-            ownedGymId = gym.id;
           }
           const exerciseName =
             data.activity === 'walk'
@@ -898,7 +872,15 @@ export async function POST(req: Request) {
       });
     } catch (err) {
       if (isMachineImportKeyConflict(err)) {
-        const existing = await replayExisting(userId, importKey, fingerprint);
+        const existing = await db.$transaction(async (tx) => {
+          await lockMachineUser(tx, userId);
+          const owner = await tx.user.findUniqueOrThrow({
+            where: { id: userId },
+            select: { ownerGeneration: true },
+          });
+          assertGeneration(owner.ownerGeneration ?? 1);
+          return replayExisting(tx, userId, importKey, fingerprint);
+        });
         if (existing) return Response.json(existing);
       }
       throw err;

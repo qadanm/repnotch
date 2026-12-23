@@ -1,9 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Activity, Bike, Footprints, HeartPulse } from 'lucide-react';
+import { EquipmentArt } from '@/components/machines/equipment-art';
+import { Footprints } from 'lucide-react';
 import { localDateInputValue, resolveWalkTimestamp } from '@/lib/machines';
 import { enqueueOperation, hasSecureCrypto, newOperationId } from '@/lib/machines-store';
 import { buildCardioOperationBody, flushMachineOutbox } from '@/lib/machines-sync';
@@ -17,6 +18,7 @@ import {
   inclineInputToPct,
   resistanceInputToLevel,
   speedInputToKmh,
+  speedInUnit,
 } from '@/lib/cardio-machine';
 import { localDateTimeToInstant } from '@/lib/phase6-contracts.mjs';
 import {
@@ -41,20 +43,27 @@ interface Props {
 
 const ACTIVITIES: Array<{
   id: CardioActivity;
-  icon: typeof Footprints;
   hintKey: 'walkHint' | 'treadmillHint' | 'bikeHint' | 'ellipticalHint';
 }> = [
-  { id: 'walk', icon: Footprints, hintKey: 'walkHint' },
-  { id: 'treadmill', icon: Activity, hintKey: 'treadmillHint' },
-  { id: 'bike', icon: Bike, hintKey: 'bikeHint' },
-  { id: 'elliptical', icon: HeartPulse, hintKey: 'ellipticalHint' },
+  { id: 'walk', hintKey: 'walkHint' },
+  { id: 'treadmill', hintKey: 'treadmillHint' },
+  { id: 'bike', hintKey: 'bikeHint' },
+  { id: 'elliptical', hintKey: 'ellipticalHint' },
 ];
 
-function parseDecimal(text: string): number | null {
+const DISTANCE_UNIT_METERS = { mi: 1609.344, km: 1000 } as const;
+
+function parseDecimal(text: string, maxDecimals = 2): number | null {
   const trimmed = text.trim();
-  if (!/^\d+(?:[.,]\d{1,2})?$/.test(trimmed)) return null;
+  const pattern = new RegExp(`^\\d+(?:[.,]\\d{1,${maxDecimals}})?$`);
+  if (!pattern.test(trimmed)) return null;
   const value = Number(trimmed.replace(',', '.'));
   return Number.isFinite(value) ? value : null;
+}
+
+function formatConverted(value: number, maxDecimals: number): string {
+  const rounded = Number(value.toFixed(maxDecimals));
+  return String(rounded === 0 ? 0 : rounded);
 }
 
 function safeTimeZone(): string {
@@ -95,6 +104,12 @@ export function AddCardioDialog({
   const [speed, setSpeed] = useState('');
   const [incline, setIncline] = useState('');
   const [resistance, setResistance] = useState('');
+  // Canonical anchors keep repeated mi/km toggles drift-free without silently
+  // reinterpreting the typed physical distance or treadmill speed.
+  const [distanceAnchorMeters, setDistanceAnchorMeters] = useState<number | null>(null);
+  const [distanceConvertedFrom, setDistanceConvertedFrom] = useState<string | null>(null);
+  const [speedAnchorKmh, setSpeedAnchorKmh] = useState<number | null>(null);
+  const [speedConvertedFrom, setSpeedConvertedFrom] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -109,7 +124,7 @@ export function AddCardioDialog({
       : parsedMinutes == null || parsedMinutes < 1 / 60 || parsedMinutes > 1440
         ? t('minutesInvalid')
         : null;
-  const parsedDistance = distance.trim() === '' ? null : parseDecimal(distance);
+  const parsedDistance = distance.trim() === '' ? null : parseDecimal(distance, 6);
   const distanceError =
     distance.trim() === ''
       ? null
@@ -137,14 +152,19 @@ export function AddCardioDialog({
       ? resistanceInputToLevel(resistance)
       : null;
   const speedError =
-    speed.trim() !== '' && (speedKmh === undefined || !isMachineSpeedKmh(speedKmh))
+    activity === 'treadmill' &&
+    speed.trim() !== '' &&
+    (speedKmh === undefined || !isMachineSpeedKmh(speedKmh))
       ? t('speedInvalid', { max: distanceUnit === 'mi' ? 62 : 100 })
       : null;
   const inclineError =
-    incline.trim() !== '' && (inclinePct === undefined || !isMachineInclinePct(inclinePct))
+    activity === 'treadmill' &&
+    incline.trim() !== '' &&
+    (inclinePct === undefined || !isMachineInclinePct(inclinePct))
       ? t('inclineInvalid')
       : null;
   const resistanceError =
+    (activity === 'bike' || activity === 'elliptical') &&
     resistance.trim() !== '' &&
     (resistanceLevel === undefined || !isMachineResistanceLevel(resistanceLevel))
       ? t('resistanceInvalid')
@@ -167,13 +187,31 @@ export function AddCardioDialog({
     }
   }
 
+  // Keep active optional-field validation visible instead of silently
+  // disabling Save behind a collapsed details section.
+  useEffect(() => {
+    if ((speedError || inclineError || resistanceError || startTimeError) && !showDetails) {
+      setShowDetails(true);
+    }
+  }, [speedError, inclineError, resistanceError, startTimeError, showDetails]);
+
+  // A gym removed from the account while the sheet is open is simply not
+  // sent; no stale gym reference survives.
+  const selectedGymId = gyms.some((gym) => gym.id === gymId) ? gymId : '';
+  useEffect(() => {
+    if (gymId && !gyms.some((gym) => gym.id === gymId)) setGymId('');
+  }, [gymId, gyms]);
+
   const detailsReady =
     !speedError &&
     !inclineError &&
     !resistanceError &&
-    (speed === '' || typeof speedKmh === 'number') &&
-    (incline === '' || typeof inclinePct === 'number') &&
-    (resistance === '' || typeof resistanceLevel === 'number');
+    (activity !== 'treadmill' ||
+      ((speed === '' || typeof speedKmh === 'number') &&
+        (incline === '' || typeof inclinePct === 'number'))) &&
+    ((activity !== 'bike' && activity !== 'elliptical') ||
+      resistance === '' ||
+      typeof resistanceLevel === 'number');
   const canSave =
     activity != null &&
     durationSec != null &&
@@ -200,7 +238,57 @@ export function AddCardioDialog({
     setSpeed('');
     setIncline('');
     setResistance('');
+    setDistanceAnchorMeters(null);
+    setDistanceConvertedFrom(null);
+    setSpeedAnchorKmh(null);
+    setSpeedConvertedFrom(null);
     setError(null);
+  }
+
+  function changeDistanceUnit(next: 'mi' | 'km') {
+    if (next === distanceUnit) return;
+    const previousUnit = distanceUnit;
+    const trimmedDistance = distance.trim();
+    if (trimmedDistance !== '') {
+      const currentValue = parseDecimal(trimmedDistance, 6);
+      const meters =
+        distanceAnchorMeters ??
+        (currentValue != null && currentValue >= 0
+          ? currentValue * DISTANCE_UNIT_METERS[previousUnit]
+          : null);
+      if (meters != null) {
+        const converted = meters / DISTANCE_UNIT_METERS[next];
+        const text = formatConverted(converted, 6);
+        setDistance(text);
+        setDistanceAnchorMeters(meters);
+        setDistanceConvertedFrom(`${trimmedDistance} ${previousUnit}`);
+      } else {
+        setDistanceAnchorMeters(null);
+        setDistanceConvertedFrom(null);
+      }
+    } else {
+      setDistanceAnchorMeters(null);
+      setDistanceConvertedFrom(null);
+    }
+    if (activity === 'treadmill' && speed.trim() !== '') {
+      const trimmedSpeed = speed.trim();
+      const currentKmh =
+        speedAnchorKmh ??
+        (() => {
+          const parsed = speedInputToKmh(trimmedSpeed, previousUnit);
+          return typeof parsed === 'number' ? parsed : null;
+        })();
+      if (currentKmh != null) {
+        const converted = speedInUnit(currentKmh, next);
+        setSpeed(String(converted));
+        setSpeedAnchorKmh(currentKmh);
+        setSpeedConvertedFrom(`${trimmedSpeed} ${previousUnit === 'mi' ? 'mph' : 'km/h'}`);
+      } else {
+        setSpeedAnchorKmh(null);
+        setSpeedConvertedFrom(null);
+      }
+    }
+    setDistanceUnit(next);
   }
 
   function openDialog() {
@@ -234,7 +322,7 @@ export function AddCardioDialog({
         localDate: date,
         timeZone,
         ...(startInstant ? { startInstant } : {}),
-        ...(activity !== 'walk' && gymId ? { gymId } : {}),
+        ...(activity !== 'walk' && selectedGymId ? { gymId: selectedGymId } : {}),
         ...(detailsForActivity
           ? {
               details: {
@@ -277,10 +365,10 @@ export function AddCardioDialog({
 
   const buttonClass =
     variant === 'primary'
-      ? 'inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-60'
+      ? 'rn-primary w-full disabled:opacity-60'
       : variant === 'quiet'
         ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-foreground underline decoration-border decoration-2 underline-offset-4 hover:text-foreground'
-        : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary';
+        : 'rn-button min-h-12 rounded-xl px-4 text-sm font-semibold';
 
   return (
     <>
@@ -291,61 +379,84 @@ export function AddCardioDialog({
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent
           closeLabel={t('close')}
-          className="max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:max-w-md sm:p-6"
+          className="max-h-[92dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-[20px] border-border bg-card p-4 sm:max-w-md sm:p-6"
         >
           <DialogHeader>
-            <DialogTitle className="pr-10 font-display text-2xl font-bold tracking-tight">
+            <DialogTitle className="pr-10 font-display text-[1.625rem] leading-tight tracking-tight">
               {step === 'choose' ? t('title') : t(activity ?? 'title')}
             </DialogTitle>
-            <DialogDescription>{step === 'choose' ? t('intro') : t('formIntro')}</DialogDescription>
+            <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+              {step === 'choose' ? t('intro') : t('formIntro')}
+            </DialogDescription>
           </DialogHeader>
 
           {step === 'choose' ? (
-            <div className="grid gap-2">
-              {ACTIVITIES.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left hover:bg-secondary"
-                    onClick={() => {
-                      setActivity(item.id);
-                      setStep('form');
-                    }}
-                  >
-                    <Icon className="size-5 shrink-0" aria-hidden="true" />
-                    <span className="grid gap-0.5">
-                      <span className="font-semibold">{t(item.id)}</span>
-                      <span className="text-xs text-muted-foreground">{t(item.hintKey)}</span>
+            <div className="grid grid-cols-2 gap-2.5 max-[330px]:grid-cols-1">
+              {ACTIVITIES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="flex min-h-[148px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left hover:bg-secondary/60"
+                  onClick={() => {
+                    if (activity !== item.id) {
+                      setSpeed('');
+                      setIncline('');
+                      setResistance('');
+                      setGymId('');
+                      setShowDetails(false);
+                      setSpeedAnchorKmh(null);
+                      setSpeedConvertedFrom(null);
+                    }
+                    setActivity(item.id);
+                    setStep('form');
+                  }}
+                >
+                  <EquipmentArt
+                    id={`cardio-${item.id}`}
+                    className="h-[104px] w-full shrink-0 bg-[#f6f3ee] object-contain p-2"
+                  />
+                  <span className="grid min-w-0 gap-0.5 p-2.5">
+                    <span className="text-[15px] font-semibold leading-tight">{t(item.id)}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      {t(item.hintKey)}
                     </span>
-                  </button>
-                );
-              })}
+                  </span>
+                </button>
+              ))}
             </div>
           ) : (
             <form className="grid gap-4" onSubmit={(e) => void submit(e)} noValidate>
-              <button
-                type="button"
-                className="justify-self-start text-sm font-semibold text-muted-foreground underline underline-offset-4"
-                onClick={() => {
-                  setStep('choose');
-                  setError(null);
-                }}
-                disabled={busy}
-              >
-                {t('changeActivity')}
-              </button>
+              <div className="flex items-center gap-3">
+                {activity && (
+                  <EquipmentArt
+                    id={`cardio-${activity}`}
+                    className="rn-art-tile size-20 shrink-0 object-contain p-1"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-muted-foreground">{t('formIntro')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="rn-button min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold"
+                  onClick={() => {
+                    setStep('choose');
+                    setError(null);
+                  }}
+                  disabled={busy}
+                >
+                  {t('changeActivity')}
+                </button>
+              </div>
+
               <label className="grid gap-1.5 text-sm">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('minutes')}
-                </span>
+                <span className="rn-label">{t('minutes')}</span>
                 <input
                   name="minutes"
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  className="h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+                  className="h-14 w-full rounded-xl border border-border bg-background px-3 text-center font-display text-[1.75rem] font-bold leading-none text-foreground"
                   value={minutes}
                   onChange={(e) => setMinutes(e.target.value)}
                   placeholder={t('minutesPlaceholder')}
@@ -365,19 +476,21 @@ export function AddCardioDialog({
                 )}
               </label>
 
-              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-                <label className="grid gap-1.5 text-sm">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {t('distance')}
-                  </span>
+              <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
+                <label className="grid min-w-0 gap-1.5 text-sm">
+                  <span className="rn-label">{t('distance')}</span>
                   <input
                     name="distance"
                     type="text"
                     inputMode="decimal"
                     autoComplete="off"
-                    className="h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
+                    className="h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base"
                     value={distance}
-                    onChange={(e) => setDistance(e.target.value)}
+                    onChange={(e) => {
+                      setDistance(e.target.value);
+                      setDistanceAnchorMeters(null);
+                      setDistanceConvertedFrom(null);
+                    }}
                     placeholder={t('distancePlaceholder')}
                     aria-invalid={distanceError != null}
                     aria-describedby={distanceError ? 'cardio-distance-error' : undefined}
@@ -385,14 +498,12 @@ export function AddCardioDialog({
                   />
                 </label>
                 <label className="grid gap-1.5 text-sm">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {t('unit')}
-                  </span>
+                  <span className="rn-label">{t('unit')}</span>
                   <select
                     name="distanceUnit"
                     className="h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
                     value={distanceUnit}
-                    onChange={(e) => setDistanceUnit(e.target.value as 'mi' | 'km')}
+                    onChange={(e) => changeDistanceUnit(e.target.value as 'mi' | 'km')}
                     disabled={busy}
                   >
                     <option value="mi">{t('mi')}</option>
@@ -409,11 +520,14 @@ export function AddCardioDialog({
                   {distanceError}
                 </p>
               )}
+              {distanceConvertedFrom && !distanceError && (
+                <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+                  {t('distanceConverted', { from: distanceConvertedFrom })}
+                </p>
+              )}
 
               <label className="grid gap-1.5 text-sm">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t('date')}
-                </span>
+                <span className="rn-label">{t('date')}</span>
                 <input
                   name="date"
                   type="date"
@@ -435,9 +549,9 @@ export function AddCardioDialog({
               <details
                 open={showDetails}
                 onToggle={(e) => setShowDetails((e.target as HTMLDetailsElement).open)}
-                className="rounded-xl border border-border bg-background p-3"
+                className="rounded-2xl border border-border bg-background p-3"
               >
-                <summary className="min-h-11 cursor-pointer text-sm font-semibold">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
                   {t('moreDetails')}
                 </summary>
                 <div className="mt-3 grid gap-3">
@@ -468,7 +582,7 @@ export function AddCardioDialog({
                       <select
                         name="gymId"
                         className="h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
-                        value={gymId}
+                        value={selectedGymId}
                         onChange={(e) => setGymId(e.target.value)}
                         disabled={busy}
                       >
@@ -495,7 +609,11 @@ export function AddCardioDialog({
                             inputMode="decimal"
                             className="h-12 w-full rounded-xl border border-border bg-background px-3 text-base"
                             value={speed}
-                            onChange={(e) => setSpeed(e.target.value)}
+                            onChange={(e) => {
+                              setSpeed(e.target.value);
+                              setSpeedAnchorKmh(null);
+                              setSpeedConvertedFrom(null);
+                            }}
                             placeholder={t('notMeasured')}
                             aria-invalid={speedError != null}
                           />
@@ -520,6 +638,11 @@ export function AddCardioDialog({
                           className="text-sm font-medium text-[hsl(var(--accent-text))]"
                         >
                           {speedError ?? inclineError}
+                        </p>
+                      )}
+                      {speedConvertedFrom && !speedError && (
+                        <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+                          {t('speedConverted', { from: speedConvertedFrom })}
                         </p>
                       )}
                     </>
@@ -555,16 +678,12 @@ export function AddCardioDialog({
                   {error}
                 </p>
               )}
-              <button
-                type="submit"
-                disabled={!canSave || busy}
-                className="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-45"
-              >
+              <button type="submit" disabled={!canSave || busy} className="rn-primary w-full">
                 {busy ? t('saving') : t('save')}
               </button>
               <button
                 type="button"
-                className="justify-self-start text-sm font-semibold text-muted-foreground underline underline-offset-4"
+                className="justify-self-center text-sm font-semibold text-muted-foreground underline underline-offset-4"
                 onClick={() => {
                   resetDraft();
                   setOpen(false);

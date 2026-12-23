@@ -40,6 +40,8 @@ export const machines = {
     cardioSaved: 'Cardio opgeslagen.',
     noCardioYet: 'Geen cardio vastgelegd. Voeg het alleen toe als je wilt.',
     cardioReviewLink: 'Controleer in Instellingen → Import',
+    gym: 'Sportschool',
+    legacySavedToAccount: 'Opgeslagen in je account (legacy bevestiging via exacte ID)',
   },
   cardio: {
     ...en.cardio,
@@ -90,6 +92,9 @@ export const machines = {
     discard: 'Deze invoer wissen',
     saveError: 'Kon deze cardio-invoer niet op dit apparaat opslaan. Probeer het opnieuw.',
     saved: 'Cardio opgeslagen.',
+    distanceConverted:
+      'Omgezet van {from}; de fysieke afstand blijft behouden. Bewerk het getal om een nieuwe meting vast te leggen.',
+    speedConverted: 'Omgezet van {from}. Bewerk het getal om een nieuwe meting vast te leggen.',
   },
   sync: {
     ...en.sync,
@@ -101,6 +106,27 @@ export const machines = {
     reviewHelp:
       'Deze activiteit kan overlappen met een bestaande invoer. Er is niets samengevoegd. Controleer het voordat het als bevestigd telt.',
     openReview: 'Controles openen',
+    receiptNotFound:
+      'Nog niet op de server opgeslagen. Probeer dit item opnieuw; de bewerkings-ID en gegevens blijven ongewijzigd.',
+    receiptFailed:
+      'Kon de opslagstatus niet controleren. Het staat nog open op dit apparaat. Probeer opnieuw wanneer je online bent.',
+    receiptAccountChanged:
+      'Account gewijzigd. Meld je opnieuw aan voordat je dit item controleert.',
+    receiptStaleGeneration:
+      'Dit item hoort bij een eerdere accountgeneratie en is niet bevestigd. Het wordt niet automatisch opnieuw geprobeerd. Download een herstelkopie en controleer die voordat je verdergaat.',
+    receiptConflict:
+      'Er bestaat al een opgeslagen kopie met deze bewerkings-ID maar andere gegevens, dus het is niet bevestigd. Download een herstelkopie en controleer die in plaats van opnieuw te proberen.',
+    receiptUnverified:
+      'De server heeft een opgeslagen kopie maar kon de exacte canonieke overeenkomst niet verifiëren. Het telt niet als bevestigd.',
+    receiptUnverifiedUnknown:
+      'De exacte canonieke vingerafdruk kon niet worden afgeleid, dus het kan niet als bevestigd tellen. Exporteer een herstelkopie voordat je verdergaat.',
+    receiptLegacyConfirmed:
+      'Bevestigd op de server via de legacy exacte-ID ontvangstbevestiging. Het oorspronkelijke v1-item heeft geen canonieke vingerafdruk.',
+    staleGenerationHelp:
+      'Vastgelegd vóór een accountherstel. Download een herstelkopie en controleer die in Synchronisatie en herstel.',
+    conflictHelp:
+      'Deze bewerkings-ID is al opgeslagen met andere gegevens. Download een herstelkopie en controleer die.',
+    technicalDetails: 'Technische details',
   },
   details: {
     ...en.details,
@@ -122,5 +148,29 @@ export const machines = {
     walkEnabled: 'Persoonlijk dagelijks wandeldoel tonen (optioneel)',
     summaryDaysNone:
       'Geen geplande trainingdagen; je kunt elke dag nog steeds een machinetraining starten.',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: 'Geen machine geïdentificeerd',
+    unidentifiedWhy:
+      'De belasting begint leeg. Kies de exacte machine of ga verder zonder te identificeren.',
+  },
+
+  machineProgress: {
+    ...en.machineProgress,
+    cardioTitle: 'Optionele cardio',
+    cardioIntro:
+      'Vastgelegde duur per activiteit en lokale datum. Afstand wordt alleen getoond als die is gemeten; er worden geen doelen of totalen aangenomen.',
+    cardioEmpty: 'Geen cardio vastgelegd in dit bereik. Cardio is optioneel.',
+    cardioDate: 'Datum',
+    cardioDurationColumn: 'Duur',
+    cardioDistanceColumn: 'Afstand',
+    cardioNotMeasured: 'Niet gemeten',
+    cardioGroupSummary: '{count, plural, one {# item} other {# items}} · {duration}',
+    cardioGroupDistance: 'Gemeten afstand {distance}',
+    cardioGroupNoDistance: 'Geen gemeten afstand',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Het oude wandeldoel staat aan (optioneel): {goal}. Het wordt niet gebruikt voor progressietotalen.',
   },
 };

@@ -4,15 +4,19 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, HeartPulse } from 'lucide-react';
+import { EquipmentArt, type EquipmentArtId } from '@/components/machines/equipment-art';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
   buildMonthGrid,
+  compareHistorySessions,
   dateKeyInTimeZone,
   formatMonthKey,
+  hasRecordedClock,
+  historySessionDateKey,
   isDateKey,
   parseMonthKey,
   shiftCalendarMonth,
@@ -29,6 +33,14 @@ export interface HistoryCalendarSession {
   cardioDistanceLabel: string | null;
   cardioDurationLabel: string | null;
   cardioHeartRateLabel: string | null;
+  // Calendar integrity: date-only rows use their stored local date everywhere;
+  // timed/legacy rows use the real instant in the selected calendar zone.
+  localDate?: string | null;
+  datePrecision?: string | null;
+  detailLine?: string | null;
+  machineSummary?: string | null;
+  artId?: string | null;
+  artKind?: 'machine' | 'cardio' | null;
   // Saved by an AI agent through MCP log_session (the session has an importKey).
   loggedByAgent?: boolean;
 }
@@ -36,6 +48,9 @@ export interface HistoryCalendarSession {
 interface Props {
   monthKey: string;
   initialDay?: string;
+  // Server-rendered date key for the viewer zone so hydration is stable even
+  // when a device clock is skewed across midnight; updated after mount.
+  serverTodayKey?: string;
   sessions: HistoryCalendarSession[];
   selectedProgramId?: string;
   timeZone: string;
@@ -44,6 +59,7 @@ interface Props {
 export function HistoryCalendar({
   monthKey,
   initialDay,
+  serverTodayKey,
   sessions,
   selectedProgramId,
   timeZone,
@@ -61,19 +77,25 @@ export function HistoryCalendar({
   const month = useMemo(() => parseMonthKey(monthKey), [monthKey]);
   const weekStartsOn = weekStartsOnForLocale(locale);
   const cells = useMemo(() => buildMonthGrid(month, weekStartsOn), [month, weekStartsOn]);
-  const todayKey = dateKeyInTimeZone(new Date(), timeZone);
+  const [todayKey, setTodayKey] = useState(
+    () => serverTodayKey ?? dateKeyInTimeZone(new Date(), timeZone),
+  );
+  useEffect(() => {
+    const actual = dateKeyInTimeZone(new Date(), timeZone);
+    setTodayKey((current) => (current === actual ? current : actual));
+  }, [timeZone]);
 
   const sessionsByDate = useMemo(() => {
     const grouped = new Map<string, HistoryCalendarSession[]>();
     for (const session of sessions) {
-      const dateKey = dateKeyInTimeZone(session.startedAt, timeZone);
+      const dateKey = historySessionDateKey(session, timeZone);
       if (!dateKey.startsWith(`${monthKey}-`)) continue;
       const daySessions = grouped.get(dateKey) ?? [];
       daySessions.push(session);
       grouped.set(dateKey, daySessions);
     }
     for (const daySessions of grouped.values()) {
-      daySessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+      daySessions.sort(compareHistorySessions);
     }
     return grouped;
   }, [monthKey, sessions, timeZone]);
@@ -157,7 +179,12 @@ export function HistoryCalendar({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={isPending}>
-      <Card className={cn('overflow-hidden transition-opacity', isPending && 'opacity-60')}>
+      <Card
+        className={cn(
+          'overflow-hidden rounded-[20px] transition-opacity',
+          isPending && 'opacity-60',
+        )}
+      >
         <CardContent className="p-3 sm:p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <Button
@@ -289,17 +316,49 @@ export function HistoryCalendar({
                     href={`/history/${session.id}?${returnParams.toString()}`}
                     className="block"
                   >
-                    <Card className="transition-colors hover:bg-accent/40">
-                      <CardContent className="flex items-center justify-between gap-3 p-4">
+                    <Card className="rounded-[20px] transition-colors hover:bg-secondary/40">
+                      <CardContent className="flex items-center justify-between gap-3 p-3.5 sm:p-4">
+                        {session.artId ? (
+                          <EquipmentArt
+                            id={session.artId as EquipmentArtId}
+                            fallback={
+                              session.artKind === 'machine'
+                                ? `/repnotch/machines/${session.artId}.svg`
+                                : undefined
+                            }
+                            className="rn-art-tile size-14 shrink-0 object-contain"
+                          />
+                        ) : session.artKind === 'cardio' ? (
+                          <span
+                            aria-hidden="true"
+                            className="rn-art-tile flex size-14 shrink-0 items-center justify-center"
+                          >
+                            <HeartPulse className="size-6 text-muted-foreground" />
+                          </span>
+                        ) : null}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-base font-medium">{session.title}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {format.dateTime(new Date(session.startedAt), {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              timeZone,
-                            })}
+                          <p className="break-words text-base font-semibold leading-tight">
+                            {session.title}
                           </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {hasRecordedClock(session)
+                              ? format.dateTime(new Date(session.startedAt), {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  timeZone,
+                                })
+                              : t('timeNotRecorded')}
+                          </p>
+                          {session.detailLine && (
+                            <p className="mt-1 break-words text-sm text-muted-foreground">
+                              {session.detailLine}
+                            </p>
+                          )}
+                          {session.machineSummary && (
+                            <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                              {session.machineSummary}
+                            </p>
+                          )}
                           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                             {session.programName && (
                               <Badge variant="secondary">{session.programName}</Badge>

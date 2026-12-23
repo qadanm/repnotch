@@ -10,9 +10,7 @@ const TINY_PNG = Buffer.from(
   'base64',
 );
 
-test('a lifter can upload a progress photo and see it in the gallery', async ({
-  page,
-}) => {
+test('a lifter can upload a progress photo and see it in the gallery', async ({ page }) => {
   // Register through the API with a unique X-Forwarded-For so this spec keeps
   // its own per-IP register rate-limit bucket (the suite's parallel signups
   // otherwise exhaust the 5/min budget), mirroring the other specs.
@@ -29,7 +27,7 @@ test('a lifter can upload a progress photo and see it in the gallery', async ({
   await page.goto('/progress');
   // Scope to the Progress photos card (the page has several cards).
   const card = page
-    .locator('div.rounded-xl', {
+    .locator('div.rounded-2xl', {
       has: page.getByRole('heading', { name: 'Progress photos' }),
     })
     .first();

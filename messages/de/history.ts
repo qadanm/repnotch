@@ -26,6 +26,7 @@ export const history = {
     today: 'Heute',
     workoutCount: '{count, plural, one {# Workout} other {# Workouts}}',
     noSessions: 'Keine abgeschlossenen Workouts an diesem Datum.',
+    timeNotRecorded: 'Uhrzeit nicht aufgezeichnet',
   },
   detail: {
     downloadTcx: '.tcx herunterladen',
@@ -81,6 +82,10 @@ export const history = {
     reviewOpen: 'Überlappungsprüfung offen',
     reviewResolved: 'Überlappung geprüft',
     noDistanceRecorded: 'Keine Distanz aufgezeichnet',
+    partialMachineWorkoutTitle: 'Teilweises Maschinentraining',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Nur Datum',
+    moreActions: 'Weitere Aktionen',
   },
   saveAsWorkout: {
     button: 'Als Workout speichern',

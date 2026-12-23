@@ -26,6 +26,7 @@ export const history = {
     today: 'Hoy',
     workoutCount: '{count, plural, one {# entrenamiento} other {# entrenamientos}}',
     noSessions: 'No hay entrenamientos completados en esta fecha.',
+    timeNotRecorded: 'Hora no registrada',
   },
   detail: {
     downloadTcx: 'Descargar .tcx',
@@ -80,6 +81,10 @@ export const history = {
     reviewOpen: 'Revisión de solapamiento abierta',
     reviewResolved: 'Solapamiento revisado',
     noDistanceRecorded: 'No se registró distancia',
+    partialMachineWorkoutTitle: 'Entrenamiento de máquinas parcial',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Solo fecha',
+    moreActions: 'Más acciones',
   },
   saveAsWorkout: {
     button: 'Guardar como entrenamiento',

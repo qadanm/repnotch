@@ -246,6 +246,8 @@ export const machines = {
     mi: 'mi',
     km: 'km',
     distanceInvalid: 'Enter a measured distance from 0.001 to 500.',
+    distanceConverted:
+      'Converted from {from}; the physical distance is kept. Edit the number to record a new measurement.',
     date: 'Date',
     dateInvalid: 'Choose today or an earlier date.',
     moreDetails: 'More details (optional)',
@@ -266,6 +268,7 @@ export const machines = {
     speedInvalid: 'Enter speed above 0 up to {max}.',
     inclineInvalid: 'Enter incline from -15 to 40 with one decimal.',
     resistanceInvalid: 'Enter a whole resistance level from 1 to 100.',
+    speedConverted: 'Converted from {from}. Edit the number to record a new measurement.',
     save: 'Save cardio',
     saving: 'Saving…',
     discard: 'Discard this entry',
@@ -347,6 +350,7 @@ export const machines = {
     partialDoneTitle: 'Partial workout recorded',
     fullDoneTitle: 'Workout recorded',
     savedToAccount: 'Saved to your account',
+    legacySavedToAccount: 'Saved to your account (legacy exact-ID confirmation)',
     savedOnDevicePending: 'Saved on this device · waiting to sync',
     doneBody: 'Saved to your account. Train again only if you choose to.',
     viewSession: 'View session',
@@ -375,6 +379,7 @@ export const machines = {
     nextPlanned: 'Next planned: {day}',
     openTrain: 'Open Train',
     startAnother: 'Start another in Train',
+    gym: 'Gym',
     weekTitle: 'This week',
     weekSummary: '{full} of {target} workouts · {miles} mi walked',
     weekSummaryNoTarget: '{full} workouts · {miles} mi walked',
@@ -411,7 +416,9 @@ export const machines = {
     close: 'Close',
     lastSession: 'Last session: {sets}',
     firstVisit: 'First visit on this machine',
-    unidentifiedMachine: 'Unidentified machine — blank load',
+    unidentifiedMachine: 'No machine identified',
+    unidentifiedWhy:
+      'Load starts blank. Choose the exact machine, or keep going without identifying it.',
     chooseMachine: 'Choose machine',
     useWithoutIdentifying: 'Use without identifying',
     loadEditedNotice: 'Typed load kept exactly',
@@ -588,8 +595,26 @@ export const machines = {
     checkReceipt: 'Check save status',
     receiptConfirmed:
       'Confirmed on the server. You can open the saved session to review or correct it.',
-    receiptNotFound: 'No saved copy was found on the server for this item.',
-    receiptFailed: 'Could not check the save status. Try again when you are online.',
+    receiptLegacyConfirmed:
+      'Confirmed on the server through the legacy exact-ID receipt. The original v1 item has no canonical fingerprint.',
+    receiptNotFound:
+      'Not saved on the server yet. Retry this saved item; the operation ID and details stay unchanged.',
+    receiptFailed:
+      'Could not check the save status. It is still pending on this device. Try again when you are online.',
+    receiptAccountChanged: 'Account changed. Sign in again before checking this saved item.',
+    receiptStaleGeneration:
+      'This saved item belongs to an earlier account generation, so it was not confirmed. It will not retry automatically. Download a recovery copy and review it before taking further action.',
+    receiptConflict:
+      'A saved copy with this operation ID exists with different details, so it was not confirmed. Download a recovery copy and review it rather than retrying.',
+    receiptUnverified:
+      'The server has a saved copy but could not verify its exact canonical match. It is not counted as confirmed.',
+    receiptUnverifiedUnknown:
+      'This item’s exact canonical fingerprint could not be derived, so it cannot be counted as confirmed. Export a recovery copy before taking further action.',
+    staleGenerationHelp:
+      'Captured before an account restore. Download a recovery copy and review it in Sync and recovery.',
+    conflictHelp:
+      'This operation ID was already saved with different details. Download a recovery copy and review it.',
+    technicalDetails: 'Technical details',
     openSession: 'Open saved session',
     editSession: 'Review or correct saved session',
     exportRecovery: 'Download recovery copy',
@@ -693,6 +718,20 @@ export const machines = {
       'No machine sets recorded in this range yet. Log a set on Train and it will appear here.',
     missingData: 'Only completed sets are listed. Missing dates, reps or effort are not invented.',
     totalSets: '{count, plural, one {# recorded set} other {# recorded sets}}',
+    cardioTitle: 'Optional cardio',
+    cardioIntro:
+      'Recorded duration by activity and local date. Distance is shown only when it was measured; no goals or totals are assumed.',
+    cardioEmpty: 'No cardio recorded in this range. Cardio is optional.',
+    cardioDate: 'Date',
+    cardioDurationColumn: 'Duration',
+    cardioDistanceColumn: 'Distance',
+    cardioNotMeasured: 'Not measured',
+    cardioGroupSummary: '{count, plural, one {# entry} other {# entries}} · {duration}',
+    cardioGroupDistance: 'Measured distance {distance}',
+    cardioGroupNoDistance: 'No measured distance',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn:
+      'Legacy walking goal is on (optional): {goal}. It is not used for progress totals.',
     walkTitle: 'Walking by local date',
     walkIntro:
       'Planned walk days versus actual distance recorded manually or imported from Apple Health. Overlapping imports are reviewed before they are added.',

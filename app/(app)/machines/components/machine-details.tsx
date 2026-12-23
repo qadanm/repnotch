@@ -1,5 +1,6 @@
 'use client';
 
+import { EquipmentArt } from '@/components/machines/equipment-art';
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
@@ -111,6 +112,7 @@ function MachineDetailsForm({
   onRemovePhoto,
 }: Omit<Props, 'open'>) {
   const t = useTranslations('machines.details');
+  const artT = useTranslations('machines.art');
   const unitLabel = displayWeightUnitLabel(weightUnit);
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -344,7 +346,12 @@ function MachineDetailsForm({
                         : 'border-border bg-background hover:bg-secondary/60',
                     ].join(' ')}
                   >
-                    <span className="grid min-w-0 gap-0.5">
+                    <EquipmentArt
+                      id={`${station}-${variant}`}
+                      fallback={`/repnotch/machines/${station}-${variant}.svg`}
+                      className="rn-art-tile size-14 shrink-0 object-contain"
+                    />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                       <span className="break-words font-semibold leading-tight">
                         {choice.label}
                       </span>
@@ -527,6 +534,17 @@ function MachineDetailsForm({
           ))}
         </div>
         {mode === 'pins' && (
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
+            <EquipmentArt
+              id="detail-pin-stack"
+              className="rn-art-tile size-20 shrink-0 object-contain"
+            />
+            <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+              {artT('note')}
+            </p>
+          </div>
+        )}
+        {mode === 'pins' && (
           <label className="grid gap-1.5 text-sm">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               {t('pinsLabel', { unit: unitLabel })}
@@ -707,7 +725,7 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent
         closeLabel={s('close')}
-        className="max-h-[92vh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6"
+        className="max-h-[92dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-[20px] p-4 sm:p-6"
       >
         <DialogHeader>
           <DialogTitle className="font-display text-2xl font-bold tracking-tight">
@@ -716,11 +734,10 @@ export function MachineDetailsSheet({ open, ...props }: Props) {
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-1.5">
-          {/* eslint-disable-next-line @next/next/no-img-element -- original local vector artwork */}
-          <img
-            src={`/repnotch/machines/${props.station}-${props.variant}.svg`}
-            alt=""
-            className="h-36 w-full rounded-xl border border-border bg-[#f4f3ed] object-contain"
+          <EquipmentArt
+            id={`${props.station}-${props.variant}`}
+            fallback={`/repnotch/machines/${props.station}-${props.variant}.svg`}
+            className="h-40 w-full rounded-xl border border-border bg-[#f6f3ee] object-contain"
           />
           <p className="text-xs text-muted-foreground">{artT('note')}</p>
         </div>

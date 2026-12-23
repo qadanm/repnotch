@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   CartesianGrid,
@@ -11,10 +11,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { localDay, metersToMiles, stationIndex, variantName } from '@/lib/machines';
+import { metersToMiles, stationIndex, variantName } from '@/lib/machines';
+import { formatDistance, formatDuration } from '@/lib/cardio';
+import { dateKeyInTimeZone } from '@/lib/history-calendar';
+import { useExerciseName } from '@/components/shared/use-exercise-name';
+import { EquipmentArt } from '@/components/machines/equipment-art';
+import { HeartPulse } from 'lucide-react';
 import { displayWeightUnitLabel, formatDisplayWeight } from '@/lib/machines-units';
 import type { MachinePlanPreferences, MachineWeightUnit } from '@/lib/machines-preferences';
-import type { MachineProgressGroup, WalkProgressEntry } from '@/lib/machines-progress-server';
+import type {
+  CardioProgressEntry,
+  MachineProgressGroup,
+  WalkProgressEntry,
+} from '@/lib/machines-progress-server';
 
 const RANGES = [
   { id: '4', weeks: 4 },
@@ -25,24 +34,37 @@ type RangeId = (typeof RANGES)[number]['id'];
 
 interface Props {
   machines: readonly MachineProgressGroup[];
-  walks: readonly WalkProgressEntry[];
+  walks?: readonly WalkProgressEntry[];
+  cardio?: readonly CardioProgressEntry[];
   preferences: MachinePlanPreferences;
   now: number;
+  distanceUnit?: 'mi' | 'km';
+  initialTimeZone?: string;
 }
 
-function dateAtNoon(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0);
-}
-
-function localDateKeyNoon(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12, 0, 0, 0);
-}
-
-export function ProgressByMachine({ machines, walks, preferences, now }: Props) {
+export function ProgressByMachine({
+  machines,
+  walks = [],
+  cardio = [],
+  preferences,
+  now,
+  distanceUnit = 'km',
+  initialTimeZone = 'UTC',
+}: Props) {
   const t = useTranslations('machines.machineProgress');
   const sessionT = useTranslations('machines.session');
+  const cardioT = useTranslations('machines.cardio');
+  const exerciseName = useExerciseName();
   const locale = useLocale();
+  const [viewerZone, setViewerZone] = useState(initialTimeZone);
+  useEffect(() => {
+    try {
+      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (browserZone) setViewerZone(browserZone);
+    } catch {
+      // Keep the deterministic initial zone.
+    }
+  }, []);
   const weightUnit: MachineWeightUnit = preferences.weightUnit;
   const unitLabel = displayWeightUnitLabel(weightUnit);
   const [range, setRange] = useState<RangeId>('12');
@@ -96,12 +118,33 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
   const pointsNewest = useMemo(() => [...points].sort((a, b) => b.at - a.at), [points]);
 
   const dateShort = useMemo(
-    () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }),
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        day: 'numeric',
+        timeZone: viewerZone,
+      }),
+    [locale, viewerZone],
+  );
+  const dateKeyFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      }),
     [locale],
   );
   const dateLong = useMemo(
-    () => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }),
-    [locale],
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: viewerZone,
+      }),
+    [locale, viewerZone],
   );
   const dateTime = useMemo(
     () =>
@@ -111,12 +154,9 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
         day: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
+        timeZone: viewerZone,
       }),
-    [locale],
-  );
-  const weekdayLong = useMemo(
-    () => new Intl.DateTimeFormat(locale, { weekday: 'short' }),
-    [locale],
+    [locale, viewerZone],
   );
 
   // Conservative chart eligibility: exact identified equipment only, with at
@@ -132,7 +172,9 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
           reps: point.reps,
         }));
   const distinctDates = new Set(
-    (!chosen || chosen.unknown ? [] : points).map((point) => localDay(new Date(point.at))),
+    (!chosen || chosen.unknown ? [] : points).map((point) =>
+      dateKeyInTimeZone(new Date(point.at), viewerZone),
+    ),
   ).size;
   const canChart = chartPoints.length >= 2 && distinctDates >= 2;
   const chosenName = chosen ? displayName(chosen) : '';
@@ -145,62 +187,122 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
         : sessionT('effortUnknown');
   }
 
-  // Walking: planned walk days come from the same account preferences; the
-  // recorded rows list manual and imported walks by local date exactly once.
-  const rangeDays = weeks == null ? null : weeks * 7;
-  const today = dateAtNoon(new Date(now));
-  const walking = useMemo(() => {
-    const training = new Set(preferences.trainingDays);
-    const inRangeWalks = walks.filter((walk) => inRange(walk.at));
-    const byDay = new Map<string, WalkProgressEntry[]>();
-    for (const walk of inRangeWalks) {
-      const key = walk.localDate ?? localDay(new Date(walk.at));
-      byDay.set(key, [...(byDay.get(key) ?? []), walk]);
-    }
-    let planned = 0;
-    const days: Array<{ key: string; date: Date; lifting: boolean; plannedWalk: boolean }> = [];
-    if (rangeDays != null) {
-      for (let offset = rangeDays - 1; offset >= 0; offset -= 1) {
-        const date = dateAtNoon(
-          new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset),
-        );
-        const lifting = training.has(date.getDay());
-        const plannedWalk = preferences.walkGoalEnabled && !lifting;
-        if (plannedWalk) planned += 1;
-        days.push({ key: localDay(date), date, lifting, plannedWalk });
+  // Optional cardio summary: actual duration per activity and local date;
+  // distance only from measured entries, never a fabricated zero or goal.
+  const cardioEntries = useMemo<CardioProgressEntry[]>(() => {
+    if (cardio.length > 0) return [...cardio];
+    return walks.map((walk) => ({
+      at: walk.at,
+      localDate: walk.localDate ?? null,
+      datePrecision: null,
+      timeZone: null,
+      activity: 'walk' as const,
+      exerciseName: 'Walking',
+      durationSec: Math.round((walk.minutes ?? 0) * 60),
+      distanceM: walk.distanceM,
+      enteredDistance: null,
+      enteredDistanceUnit: null,
+      source: walk.source,
+    }));
+  }, [cardio, walks]);
+
+  const cardioGroups = useMemo(() => {
+    const activityOrder = ['walk', 'treadmill', 'bike', 'elliptical'];
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        activity: CardioProgressEntry['activity'];
+        entries: CardioProgressEntry[];
       }
-    } else {
-      const keys = [...byDay.keys()].sort().reverse();
-      for (const key of keys) {
-        const date = localDateKeyNoon(key);
-        const lifting = training.has(date.getDay());
-        const plannedWalk = preferences.walkGoalEnabled && !lifting;
-        days.push({ key, date, lifting, plannedWalk });
-      }
-      days.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+    >();
+    for (const entry of cardioEntries) {
+      if (entry.durationSec <= 0) continue;
+      if (!inRange(entry.at)) continue;
+      const key = entry.activity ? `activity:${entry.activity}` : `generic:${entry.exerciseName}`;
+      const label = entry.activity ? cardioT(entry.activity) : exerciseName(entry.exerciseName);
+      const group = groups.get(key);
+      if (group) group.entries.push(entry);
+      else groups.set(key, { key, label, activity: entry.activity, entries: [entry] });
     }
-    const recordedDays = new Set(
-      inRangeWalks.map((walk) => walk.localDate ?? localDay(new Date(walk.at))),
-    ).size;
-    const totalMiles = inRangeWalks.reduce(
-      (total, walk) => total + (walk.distanceM == null ? 0 : metersToMiles(walk.distanceM)),
-      0,
-    );
-    return {
-      planned,
-      recordedDays,
-      totalMiles,
-      rows: rangeDays != null ? days.slice(-14) : days.slice(0, 14),
-      byDay,
+    const summarize = (entries: CardioProgressEntry[]) => {
+      const byDate = new Map<string, CardioProgressEntry[]>();
+      for (const entry of entries) {
+        const dateKey = entry.localDate ?? dateKeyInTimeZone(new Date(entry.at), viewerZone);
+        const list = byDate.get(dateKey) ?? [];
+        list.push(entry);
+        byDate.set(dateKey, list);
+      }
+      const rows = [...byDate.entries()]
+        .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+        .map(([dateKey, dayEntries]) => {
+          const durationSec = dayEntries.reduce((sum, item) => sum + item.durationSec, 0);
+          const measured = dayEntries.filter((item) => item.distanceM != null);
+          const totalMeters = measured.reduce((sum, item) => sum + (item.distanceM ?? 0), 0);
+          const typed = measured.filter(
+            (item) => item.enteredDistance != null && item.enteredDistanceUnit != null,
+          );
+          let distanceLabel: string | null = null;
+          if (measured.length > 0) {
+            const typedUnits = new Set(typed.map((item) => item.enteredDistanceUnit));
+            if (typed.length === measured.length && typedUnits.size === 1) {
+              const typedUnit = typed[0]!.enteredDistanceUnit as 'mi' | 'km';
+              const typedTotal = typed.reduce((sum, item) => sum + Number(item.enteredDistance), 0);
+              const typedValue = `${Number(typedTotal.toFixed(3))} ${typedUnit}`;
+              if (typedUnit !== distanceUnit) {
+                distanceLabel = `${typedValue} (${t('cardioConverted', {
+                  value: formatDistance(totalMeters, distanceUnit),
+                })})`;
+              } else {
+                distanceLabel = typedValue;
+              }
+            } else {
+              distanceLabel = formatDistance(totalMeters, distanceUnit);
+            }
+          }
+          const sources = new Set(dayEntries.map((item) => item.source));
+          const sourceLabel =
+            sources.size > 1
+              ? t('walkSourceMixed')
+              : sources.has('imported')
+                ? t('walkSourceImported')
+                : t('walkSourceManual');
+          return { dateKey, count: dayEntries.length, durationSec, distanceLabel, sourceLabel };
+        });
+      const durationSec = rows.reduce((sum, row) => sum + row.durationSec, 0);
+      const measuredRows = rows.filter((row) => row.distanceLabel != null);
+      const allMeters = entries.reduce(
+        (sum, entry) => (entry.distanceM == null ? sum : sum + entry.distanceM),
+        0,
+      );
+      const measuredCount = entries.filter((entry) => entry.distanceM != null).length;
+      return {
+        rows,
+        count: entries.length,
+        durationSec,
+        distanceLabel:
+          measuredCount > 0 ? formatDistance(allMeters, distanceUnit) : t('cardioNotMeasured'),
+        hasMeasuredDistance: measuredCount > 0 && measuredRows.length > 0,
+      };
     };
+    return [...groups.values()]
+      .sort((a, b) => {
+        const orderA = a.activity ? activityOrder.indexOf(a.activity) : activityOrder.length;
+        const orderB = b.activity ? activityOrder.indexOf(b.activity) : activityOrder.length;
+        return orderA - orderB || a.label.localeCompare(b.label);
+      })
+      .map((group) => ({ ...group, ...summarize(group.entries) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [walks, preferences, rangeDays, today.getTime()]);
+  }, [cardioEntries, cutoff, cardioT, exerciseName, viewerZone, distanceUnit, t]);
+
+  const legacyGoalMiles = metersToMiles(preferences.walkGoalMeters).toFixed(2);
 
   const rangeLabel = range === '4' ? t('range4') : range === '12' ? t('range12') : t('rangeAll');
 
   return (
     <section
-      className="grid gap-5 rounded-2xl border border-border bg-card p-4 sm:p-5"
+      className="grid gap-5 rounded-[20px] border border-border bg-card p-4 sm:p-5"
       aria-labelledby="machine-progress-heading"
     >
       <header className="grid gap-1.5">
@@ -280,15 +382,26 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
           data-testid="machine-progress-detail"
           data-machine-key={chosen.key}
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h3 className="font-display text-xl font-bold tracking-tight">{chosenName}</h3>
-              {!chosen.unknown && chosen.gymName ? (
-                <p className="text-xs text-muted-foreground">{chosen.gymName}</p>
-              ) : null}
-              {chosen.unknown ? (
-                <p className="text-xs text-muted-foreground">{t('unknownHint')}</p>
-              ) : null}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              {!chosen.unknown && chosen.station && chosen.variant && (
+                <EquipmentArt
+                  id={`${chosen.station}-${chosen.variant}`}
+                  fallback={`/repnotch/machines/${chosen.station}-${chosen.variant}.svg`}
+                  className="rn-art-tile size-16 shrink-0 object-contain"
+                />
+              )}
+              <div className="min-w-0">
+                <h3 className="break-words font-display text-xl font-bold tracking-tight">
+                  {chosenName}
+                </h3>
+                {!chosen.unknown && chosen.gymName ? (
+                  <p className="text-sm text-muted-foreground">{chosen.gymName}</p>
+                ) : null}
+                {chosen.unknown ? (
+                  <p className="text-xs text-muted-foreground">{t('unknownHint')}</p>
+                ) : null}
+              </div>
             </div>
             <p className="text-xs text-muted-foreground">
               {t('totalSets', { count: points.length })} · {rangeLabel} · {unitLabel}
@@ -352,7 +465,7 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
                     <Scatter
                       name={t('chartLabel', { unit: unitLabel })}
                       data={chartPoints}
-                      fill="#FF5527"
+                      fill="hsl(var(--primary))"
                       stroke="hsl(var(--foreground))"
                       strokeWidth={1}
                       isAnimationActive={false}
@@ -441,110 +554,103 @@ export function ProgressByMachine({ machines, walks, preferences, now }: Props) 
 
       <section
         className="grid gap-3 border-t border-border pt-4"
-        aria-labelledby="walking-progress-heading"
+        aria-labelledby="cardio-progress-heading"
       >
         <div className="grid gap-1">
           <h3
-            id="walking-progress-heading"
+            id="cardio-progress-heading"
             className="font-display text-xl font-bold tracking-tight"
           >
-            {t('walkTitle')}
+            {t('cardioTitle')}
           </h3>
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {t('walkIntro')}
+            {t('cardioIntro')}
           </p>
         </div>
-        <p className="text-sm font-semibold" data-testid="walking-progress-summary">
-          {rangeDays == null
-            ? t('walkSummaryAll', {
-                recorded: walking.recordedDays,
-                miles: walking.totalMiles.toFixed(2),
-              })
-            : t('walkSummary', {
-                planned: walking.planned,
-                recorded: walking.recordedDays,
-                miles: walking.totalMiles.toFixed(2),
-              })}
-        </p>
-        {walking.rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm" aria-label={t('walkTitle')}>
-              <thead>
-                <tr className="border-b border-border text-left">
-                  <th
-                    scope="col"
-                    className="px-2 py-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t('walkDate')}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t('walkPlan')}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t('walkRecorded')}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t('walkSourceColumn')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {walking.rows.map((row) => {
-                  const entries = walking.byDay.get(row.key) ?? [];
-                  const known = entries.filter((entry) => entry.distanceM != null);
-                  const missingOnly = entries.length > 0 && known.length === 0;
-                  const miles = entries.reduce(
-                    (total, entry) =>
-                      total + (entry.distanceM == null ? 0 : metersToMiles(entry.distanceM)),
-                    0,
-                  );
-                  const sources = new Set(entries.map((entry) => entry.source));
-                  const source =
-                    entries.length === 0
-                      ? t('walkNone')
-                      : sources.size > 1
-                        ? t('walkSourceMixed')
-                        : sources.has('imported')
-                          ? t('walkSourceImported')
-                          : t('walkSourceManual');
-                  const plan = !preferences.walkGoalEnabled
-                    ? t('walkOff')
-                    : row.plannedWalk
-                      ? t('walkPlannedGoal')
-                      : t('walkLiftingDay');
-                  return (
-                    <tr key={row.key} className="border-b border-border last:border-b-0">
-                      <th scope="row" className="px-2 py-2 text-left font-medium">
-                        {weekdayLong.format(row.date)} · {dateShort.format(row.date)}
-                      </th>
-                      <td className="px-2 py-2">{plan}</td>
-                      <td className="px-2 py-2 font-semibold">
-                        {entries.length === 0
-                          ? t('walkNone')
-                          : missingOnly
-                            ? t('walkDistanceMissing')
-                            : `${miles.toFixed(2)} mi`}
-                      </td>
-                      <td className="px-2 py-2 text-muted-foreground">{source}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        {cardioGroups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('cardioEmpty')}</p>
         ) : (
-          <p className="text-sm text-muted-foreground">{t('walkOff')}</p>
+          <div className="grid gap-3" data-testid="cardio-progress-summary">
+            {cardioGroups.map((group) => (
+              <div
+                key={group.key}
+                className="grid gap-2 rounded-xl border border-border bg-background p-3"
+                data-testid={`cardio-group-${group.key}`}
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h4 className="font-semibold">{group.label}</h4>
+                  <p className="text-xs text-muted-foreground">
+                    {t('cardioGroupSummary', {
+                      count: group.count,
+                      duration: formatDuration(group.durationSec),
+                    })}
+                  </p>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {group.hasMeasuredDistance
+                    ? t('cardioGroupDistance', { distance: group.distanceLabel })
+                    : t('cardioGroupNoDistance')}
+                </p>
+                <div className="overflow-x-auto">
+                  <table
+                    className="w-full border-collapse text-sm"
+                    aria-label={`${group.label} — ${t('cardioTitle')}`}
+                  >
+                    <thead>
+                      <tr className="border-b border-border text-left">
+                        <th
+                          scope="col"
+                          className="px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                          {t('cardioDate')}
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                          {t('cardioDurationColumn')}
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                          {t('cardioDistanceColumn')}
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                          {t('walkSourceColumn')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.rows.map((row) => (
+                        <tr key={row.dateKey} className="border-b border-border last:border-b-0">
+                          <th scope="row" className="px-2 py-1.5 text-left font-medium">
+                            {dateKeyFormat.format(new Date(`${row.dateKey}T12:00:00.000Z`))}
+                          </th>
+                          <td className="px-2 py-1.5 tabular-nums">
+                            {formatDuration(row.durationSec)}
+                          </td>
+                          <td className="px-2 py-1.5 tabular-nums">
+                            {row.distanceLabel ?? t('cardioNotMeasured')}
+                          </td>
+                          <td className="px-2 py-1.5 text-muted-foreground">{row.sourceLabel}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
-        <p className="text-xs text-muted-foreground">{t('walkSourceNote')}</p>
+        {preferences.walkGoalEnabled && (
+          <p className="text-xs text-muted-foreground">
+            {t('walkGoalOptIn', { goal: `${legacyGoalMiles} mi` })}
+          </p>
+        )}
       </section>
     </section>
   );

@@ -7,6 +7,8 @@ import { formatEffortValue } from '@/lib/effort';
 import type { EffortScale } from '@/lib/prisma-client';
 import { formatDistance, formatDuration } from '@/lib/cardio';
 import { formatMachineSettings } from '@/lib/cardio-machine';
+import { EquipmentArt } from '@/components/machines/equipment-art';
+import { HeartPulse } from 'lucide-react';
 
 export interface MachineDetailSetData {
   id: string;
@@ -25,6 +27,7 @@ export interface MachineDetailGroupData {
   key: string;
   label: string;
   unknown: boolean;
+  artId?: string | null;
   sets: MachineDetailSetData[];
 }
 
@@ -108,11 +111,20 @@ export function MachineSessionDetail({
           <li key={group.key}>
             <section className="rounded-2xl border border-border bg-card p-4">
               <header className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="break-words text-base font-bold leading-tight">{group.label}</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t('groupSetCount', { count: group.sets.length })}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  {!group.unknown && group.artId && (
+                    <EquipmentArt
+                      id={group.artId as never}
+                      fallback={`/repnotch/machines/${group.artId}.svg`}
+                      className="rn-art-tile size-14 shrink-0 object-contain"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <h2 className="break-words text-base font-bold leading-tight">{group.label}</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {t('groupSetCount', { count: group.sets.length })}
+                    </p>
+                  </div>
                 </div>
                 <span
                   className={[
@@ -246,8 +258,14 @@ export function CardioSessionDetail({
   const common = useTranslations('common');
   const [displayUnit, setDisplayUnit] = useState<'mi' | 'km'>(defaultDistanceUnit);
   const dateOnly = datePrecision === 'date-only';
+  const dateOnlyKey = localDate ?? startedAtIso.slice(0, 10);
   const dateLabel = dateOnly
-    ? (localDate ?? startedAtIso.slice(0, 10))
+    ? new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${dateOnlyKey}T12:00:00.000Z`))
     : new Intl.DateTimeFormat(locale, {
         day: 'numeric',
         month: 'short',
@@ -323,8 +341,25 @@ export function CardioSessionDetail({
           return (
             <li key={set.id}>
               <section className="rounded-2xl border border-border bg-card p-4">
-                <header className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-base font-bold leading-tight">{activityLabel(set)}</h2>
+                <header className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {set.activity ? (
+                      <EquipmentArt
+                        id={`cardio-${set.activity}`}
+                        className="rn-art-tile size-14 shrink-0 object-contain"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="rn-art-tile flex size-14 shrink-0 items-center justify-center"
+                      >
+                        <HeartPulse className="size-6 text-muted-foreground" />
+                      </span>
+                    )}
+                    <h2 className="break-words text-base font-bold leading-tight">
+                      {activityLabel(set)}
+                    </h2>
+                  </div>
                   <span className="text-xs text-muted-foreground">{dateLabel}</span>
                 </header>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

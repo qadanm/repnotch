@@ -25,9 +25,21 @@ import {
 } from '@/components/ui/dialog';
 
 export interface ReceiptResult {
-  status: 'checking' | 'confirmed' | 'not-found' | 'error' | 'review' | 'resolved';
+  status:
+    | 'checking'
+    | 'confirmed'
+    | 'not-found'
+    | 'error'
+    | 'review'
+    | 'resolved'
+    | 'stale-generation'
+    | 'conflict'
+    | 'unverified';
   sessionId?: string;
   reviewId?: string;
+  legacy?: boolean;
+  reason?: string;
+  resolution?: string | null;
 }
 
 interface BarProps {
@@ -233,7 +245,11 @@ export function SyncSheet({
               {active.map((op) => {
                 const receipt = receipts[op.key];
                 const confirmedSession =
-                  receipt?.status === 'confirmed' ? receipt.sessionId : undefined;
+                  receipt?.status === 'confirmed' || receipt?.status === 'resolved'
+                    ? receipt.sessionId
+                    : undefined;
+                const blocksRetry =
+                  receipt?.status === 'stale-generation' || receipt?.status === 'conflict';
                 return (
                   <li
                     key={op.key}
@@ -241,13 +257,10 @@ export function SyncSheet({
                     className="grid gap-2 rounded-xl border border-border bg-background p-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-semibold">{kindLabel(op, t)}</p>
                         <p className="text-xs text-muted-foreground">{statusLabel(op, t)}</p>
                       </div>
-                      <code className="max-w-full break-all rounded bg-secondary px-2 py-1 text-[11px]">
-                        {t('operationId')}: {op.opId}
-                      </code>
                     </div>
                     {op.lastError && (
                       <p className="text-sm font-medium text-[hsl(var(--accent-text))]">
@@ -275,12 +288,41 @@ export function SyncSheet({
                         {t('receiptNotFound')}
                       </p>
                     )}
+                    {receipt?.status === 'stale-generation' && (
+                      <p
+                        role="alert"
+                        className="text-sm font-medium text-[hsl(var(--accent-text))]"
+                      >
+                        {t('receiptStaleGeneration')}
+                      </p>
+                    )}
+                    {receipt?.status === 'conflict' && (
+                      <p
+                        role="alert"
+                        className="text-sm font-medium text-[hsl(var(--accent-text))]"
+                      >
+                        {t('receiptConflict')}
+                      </p>
+                    )}
+                    {receipt?.status === 'unverified' && (
+                      <p
+                        role="alert"
+                        className="text-sm font-medium text-[hsl(var(--accent-text))]"
+                      >
+                        {receipt.reason === 'fingerprint-missing' ||
+                        receipt.reason === 'fingerprint-unknown'
+                          ? t('receiptUnverifiedUnknown')
+                          : t('receiptUnverified')}
+                      </p>
+                    )}
                     {receipt?.status === 'error' && (
                       <p
                         role="alert"
                         className="text-sm font-medium text-[hsl(var(--accent-text))]"
                       >
-                        {t('receiptFailed')}
+                        {receipt.reason === 'account-changed'
+                          ? t('receiptAccountChanged')
+                          : t('receiptFailed')}
                       </p>
                     )}
                     {receipt?.status === 'review' && (
@@ -296,16 +338,27 @@ export function SyncSheet({
                       </div>
                     )}
                     {receipt?.status === 'resolved' && (
-                      <p role="status" className="text-sm font-medium">
-                        {t('resolvedStatus')}
-                      </p>
+                      <div role="status" className="grid gap-2 text-sm">
+                        <p className="font-medium">{t('resolvedStatus')}</p>
+                        {confirmedSession && (
+                          <Link
+                            href={`/history/${confirmedSession}`}
+                            className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                            onClick={() => onOpenChange(false)}
+                          >
+                            {t('openSession')}
+                          </Link>
+                        )}
+                      </div>
                     )}
                     {receipt?.status === 'confirmed' && (
                       <div
                         role="status"
                         className="grid gap-2 rounded-lg border border-border bg-card p-2 text-sm"
                       >
-                        <p>{t('receiptConfirmed')}</p>
+                        <p>
+                          {receipt.legacy ? t('receiptLegacyConfirmed') : t('receiptConfirmed')}
+                        </p>
                         {confirmedSession && (
                           <Link
                             href={
@@ -321,16 +374,26 @@ export function SyncSheet({
                         )}
                       </div>
                     )}
+                    <details className="rounded-lg border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
+                      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                        {t('technicalDetails')}
+                      </summary>
+                      <code className="block break-all pb-2 text-[11px]">
+                        {t('operationId')}: {op.opId}
+                      </code>
+                    </details>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-                        onClick={() => onRetry(op)}
-                        disabled={disabled || !online || op.status === 'syncing'}
-                      >
-                        <RefreshCw className="size-4" aria-hidden="true" />
-                        {t('retry')}
-                      </button>
+                      {!blocksRetry && (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                          onClick={() => onRetry(op)}
+                          disabled={disabled || !online || op.status === 'syncing'}
+                        >
+                          <RefreshCw className="size-4" aria-hidden="true" />
+                          {t('retry')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
@@ -364,7 +427,7 @@ export function SyncSheet({
                         <Download className="size-4" aria-hidden="true" />
                         {t('exportRecovery')}
                       </button>
-                      {op.status === 'action-required' && (
+                      {op.status === 'action-required' && !blocksRetry && (
                         <button
                           type="button"
                           className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[hsl(var(--accent-text))] underline underline-offset-4 hover:no-underline"
@@ -396,9 +459,14 @@ export function SyncSheet({
                       <span className="font-semibold">{kindLabel(op, t)}</span>
                       <span className="text-xs text-muted-foreground">{statusLabel(op, t)}</span>
                     </div>
-                    <code className="break-all text-[11px] text-muted-foreground">
-                      {t('operationId')}: {op.opId}
-                    </code>
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                        {t('technicalDetails')}
+                      </summary>
+                      <code className="block break-all pb-2 text-[11px]">
+                        {t('operationId')}: {op.opId}
+                      </code>
+                    </details>
                     {op.kind === 'lift' && op.serverId && (
                       <Link
                         href={`/history/${op.serverId}/edit`}

@@ -27,6 +27,7 @@ export const history = {
     workoutCount:
       '{count, plural, one {# trening} few {# treningi} many {# treningów} other {# treningu}}',
     noSessions: 'Brak ukończonych treningów tego dnia.',
+    timeNotRecorded: 'Nie zapisano godziny',
   },
   detail: {
     downloadTcx: 'Pobierz .tcx',
@@ -81,6 +82,10 @@ export const history = {
     reviewOpen: 'Sprawdzenie nakładania otwarte',
     reviewResolved: 'Nakładanie sprawdzone',
     noDistanceRecorded: 'Nie zapisano odległości',
+    partialMachineWorkoutTitle: 'Częściowy trening na maszynach',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Tylko data',
+    moreActions: 'Więcej działań',
   },
   saveAsWorkout: {
     button: 'Zapisz jako trening',

@@ -52,9 +52,24 @@ export interface WalkProgressEntry {
   source: 'manual' | 'imported';
 }
 
+export interface CardioProgressEntry {
+  at: number;
+  localDate: string | null;
+  datePrecision: string | null;
+  timeZone: string | null;
+  activity: 'walk' | 'treadmill' | 'bike' | 'elliptical' | null;
+  exerciseName: string;
+  durationSec: number;
+  distanceM: number | null;
+  enteredDistance: string | null;
+  enteredDistanceUnit: 'mi' | 'km' | null;
+  source: 'manual' | 'imported';
+}
+
 export interface MachineProgressData {
   machines: MachineProgressGroup[];
   walks: WalkProgressEntry[];
+  cardio: CardioProgressEntry[];
 }
 
 function exactStationVariant(
@@ -87,7 +102,7 @@ export async function loadMachineProgress(
   const activeGym =
     gyms.find((gym) => gym.id === (requestedGymId ?? user?.activeGymId)) ?? gyms[0] ?? null;
 
-  const [sets, walkSets] = await Promise.all([
+  const [sets, walkSets, cardioSets] = await Promise.all([
     db.set.findMany({
       where: {
         session: {
@@ -138,6 +153,31 @@ export async function loadMachineProgress(
         durationSec: true,
         notes: true,
         session: { select: { importKey: true, notes: true, localDate: true } },
+      },
+    }),
+    db.set.findMany({
+      where: {
+        session: { userId, finishedAt: { not: null } },
+        OR: [{ durationSec: { not: null } }, { exercise: { category: 'CARDIO' } }],
+      },
+      orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        completedAt: true,
+        durationSec: true,
+        distanceM: true,
+        cardioActivity: true,
+        enteredDistance: true,
+        enteredDistanceUnit: true,
+        exercise: { select: { name: true, category: true } },
+        session: {
+          select: {
+            importKey: true,
+            notes: true,
+            localDate: true,
+            timeZone: true,
+            datePrecision: true,
+          },
+        },
       },
     }),
   ]);
@@ -237,5 +277,52 @@ export async function loadMachineProgress(
     };
   });
 
-  return { machines, walks };
+  const cardio: CardioProgressEntry[] = cardioSets
+    .filter((set) => set.durationSec != null && set.durationSec > 0)
+    .map((set) => {
+      const source = set.session.importKey ?? '';
+      const imported =
+        source.startsWith('native') ||
+        source.startsWith('apple-health') ||
+        source.startsWith('fit') ||
+        source.startsWith('tcx') ||
+        Boolean(set.session.notes?.includes('Apple Health'));
+      const explicit =
+        set.cardioActivity === 'walk' ||
+        set.cardioActivity === 'treadmill' ||
+        set.cardioActivity === 'bike' ||
+        set.cardioActivity === 'elliptical'
+          ? set.cardioActivity
+          : null;
+      const legacyMachineWalk =
+        !explicit &&
+        set.session.importKey?.startsWith('machines:') &&
+        set.exercise.name === 'Walking'
+          ? ('walk' as const)
+          : null;
+      return {
+        at: set.completedAt.getTime(),
+        localDate: set.session.localDate ?? null,
+        datePrecision: set.session.datePrecision ?? null,
+        timeZone: set.session.timeZone ?? null,
+        activity: explicit ?? legacyMachineWalk,
+        exerciseName: set.exercise.name,
+        durationSec: set.durationSec ?? 0,
+        distanceM:
+          typeof set.distanceM === 'number' && Number.isFinite(set.distanceM) && set.distanceM > 0
+            ? set.distanceM
+            : null,
+        enteredDistance:
+          typeof set.enteredDistance === 'string' && set.enteredDistance.trim() !== ''
+            ? set.enteredDistance
+            : null,
+        enteredDistanceUnit:
+          set.enteredDistanceUnit === 'mi' || set.enteredDistanceUnit === 'km'
+            ? set.enteredDistanceUnit
+            : null,
+        source: imported ? 'imported' : 'manual',
+      } satisfies CardioProgressEntry;
+    });
+
+  return { machines, walks, cardio };
 }

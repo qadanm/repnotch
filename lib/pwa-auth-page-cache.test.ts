@@ -55,6 +55,9 @@ describe('Phase 5 service worker cache policy', () => {
       '/icons/icon-192.png',
       '/brand/symbol-ink.svg',
       '/repnotch/machines/leg-press-standard.svg',
+      '/repnotch/machines/phase7/leg-press-standard.webp',
+      '/repnotch/machines/phase7/cardio-bike.webp',
+      '/repnotch/machines/phase7/editorial-gym.webp',
       '/manifest.json',
     ]) {
       expect(isStaticPublicAsset({ url: new URL(ORIGIN + href) }), href).toBe(true);
@@ -65,6 +68,8 @@ describe('Phase 5 service worker cache policy', () => {
       '/api/profile',
       '/api/progress-photos/abc/image',
       '/exercise-media/a/0.jpg',
+      '/api/gym-equipment/secret/image',
+      '/repnotch/machines/phase7/leg-press-standard.txt',
       '/offline.html',
     ]) {
       expect(isStaticPublicAsset({ url: new URL(ORIGIN + href) }), href).toBe(false);

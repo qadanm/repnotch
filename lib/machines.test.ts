@@ -422,6 +422,33 @@ describe('weekly progress', () => {
     expect(summary.walkSessions).toBe(2);
   });
 
+  it('builds an explicit-zone week with seven distinct days across year boundaries', () => {
+    expect(week(new Date('2026-12-23T03:00:00.000Z'), 'America/Los_Angeles')).toEqual([
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+    ]);
+    expect(week(new Date('2027-01-01T02:00:00.000Z'), 'Asia/Tokyo')[0]).toBe('2026-12-28');
+    const summary = weeklySummary(
+      [
+        {
+          at: Date.parse('2026-12-23T03:00:00.000Z'),
+          localDate: '2026-12-22',
+          sets: [],
+          walkMeters: milesToMeters(1),
+        },
+      ],
+      new Date('2026-12-23T03:00:00.000Z'),
+      'America/Los_Angeles',
+    );
+    expect(summary.days.map((d) => d.day)).toHaveLength(7);
+    expect(summary.days[1]).toMatchObject({ day: '2026-12-22', walkGoal: true });
+  });
+
   it('does not mark a mile goal below one mile', () => {
     const now = new Date(2026, 11, 20, 12, 0);
     const summary = weeklySummary(

@@ -5,6 +5,7 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/components/shared/theme-provider';
 import { PwaUpdateManager } from '@/components/shared/pwa-update-manager';
+import { getViewerTimeZone } from '@/lib/viewer-time-zone-server';
 import './globals.css';
 
 // Bundled Space Grotesk Bold (SIL OFL 1.1, notice kept beside the font). No
@@ -60,11 +61,12 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const timeZone = await getViewerTimeZone();
 
   return (
     <html lang={locale} suppressHydrationWarning className={spaceGrotesk.variable}>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider messages={messages} timeZone={timeZone}>
           <ThemeProvider>
             <PwaUpdateManager />
             {children}

@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: 'Machines-eerst trainingslogboek',
+    title: 'Ken je machine. Houd je vooruitgang bij.',
+    body: 'Onthoud de zitting, kussens en echte pinnen van elke fysieke machine. Optionele cardio, eerlijke opslag en offline herstel — op een server van jezelf.',
+    note: 'Gratis en opensource · Zelf gehost · Cardio optioneel, nooit een dagelijks wandeldoel.',
+  },
   login: {
     title: 'Inloggen',
     description: 'Open je trainingslogboek.',

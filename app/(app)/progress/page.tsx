@@ -42,6 +42,7 @@ import { HistoryTabs } from '@/components/history/history-tabs';
 import { ProgressByMachine } from '@/components/machines/progress-by-machine';
 import { loadMachinePreferences } from '@/lib/machines-preferences-server';
 import { loadMachineProgress } from '@/lib/machines-progress-server';
+import { getViewerTimeZone } from '@/lib/viewer-time-zone-server';
 
 interface SearchParams {
   exerciseId?: string;
@@ -54,9 +55,10 @@ export default async function ProgressPage(props: { searchParams: Promise<Search
   const exerciseT = await getTranslations('exercises');
   const searchParams = await props.searchParams;
   const auth = await requireSession();
-  const [machinePreferences, machineProgress] = await Promise.all([
+  const [machinePreferences, machineProgress, viewerTimeZone] = await Promise.all([
     loadMachinePreferences(auth.userId),
     loadMachineProgress(auth.userId),
+    getViewerTimeZone(),
   ]);
 
   // Lower bound: 12 weeks before today (Monday 00:00).
@@ -463,8 +465,11 @@ export default async function ProgressPage(props: { searchParams: Promise<Search
         <ProgressByMachine
           machines={machineProgress.machines}
           walks={machineProgress.walks}
+          cardio={machineProgress.cardio}
           preferences={machinePreferences}
           now={Date.now()}
+          distanceUnit={cardioDistanceUnit(user)}
+          initialTimeZone={viewerTimeZone}
         />
 
         <BodyweightCard

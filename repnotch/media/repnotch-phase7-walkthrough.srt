@@ -1,0 +1,59 @@
+1
+00:00:00,000 --> 00:00:03,290
+Repnotch 0.6.0-beta.1 · production build b9817b53 · real app, synthetic account. Today starts with the machine; cardio is optional.
+
+2
+00:00:03,410 --> 00:00:08,330
+Riverside · Near window: exact gym + equipment, saved Seat 4 and real pins 50/55/60. Next real pin 55 lb is prefilled with its reason.
+
+3
+00:00:08,450 --> 00:00:11,090
+Choose the exact physical unit — gym + equipment ID, not the alias. The same alias in another gym never shares setup or load.
+
+4
+00:00:11,210 --> 00:00:15,370
+One tap logs the prefilled 55 lb × 12 set. Rest follows an absolute deadline; no set is ever logged automatically.
+
+5
+00:00:15,490 --> 00:00:17,860
+Do later moves the busy station behind remaining work with one-tap Undo — no sets lost.
+
+6
+00:00:17,980 --> 00:00:20,280
+Recorded sets correct the earlier unsubmitted set by stable ID: load, reps and effort only.
+
+7
+00:00:21,460 --> 00:00:25,270
+Finish early asks explicitly; the partial workout is saved once and confirmed on the server — not a draft.
+
+8
+00:00:25,390 --> 00:00:28,010
+Optional cardio gives walk, treadmill, stationary bike and elliptical equal priority. Nothing is preselected.
+
+9
+00:00:28,130 --> 00:00:30,030
+Blank actual values: duration and distance are empty, and no clock or distance is invented.
+
+10
+00:00:30,160 --> 00:00:32,960
+12 actual minutes on the bike with no measured distance: saved honestly as No distance recorded, never zero.
+
+11
+00:00:33,090 --> 00:00:35,730
+History keeps typed machine loads — and date-only cardio says Time not recorded, never a fabricated clock.
+
+12
+00:00:35,850 --> 00:00:38,950
+Cardio detail: 12:00, No distance recorded, Manual entry, Date only · no start time recorded — no fake strength metrics.
+
+13
+00:00:39,130 --> 00:00:41,830
+Progress groups by exact gym + equipment: Riverside Near window shows only its own typed loads; unknown stays table-only.
+
+14
+00:00:42,080 --> 00:00:44,620
+Switching to My gym shows its own Near window with only its 40 lb history. Labels never merge different physical units.
+
+15
+00:00:44,740 --> 00:00:49,040
+v0.6.0-beta.1 · qadanm.github.io/repnotch/ · /about/ · GitHub qadanm/repnotch. Beta: physical iPhone, VoiceOver, real gym visits, HealthKit, camera QR and Watch runtime remain unverified.

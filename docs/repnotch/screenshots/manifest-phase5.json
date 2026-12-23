@@ -1,0 +1,230 @@
+{
+  "phase": 5,
+  "version": "0.4.0-beta.1",
+  "buildSha": "7c4c3d933830598a41dcc6fa0f39ad5dd0411122",
+  "capturedAt": "2026-12-22T23:11:14.572Z",
+  "engine": "Chromium 148.0.7778.96",
+  "viewportPolicy": "390x844@2x phone; 1440x900@1x desktop; 320x568@2x zoom 200%",
+  "fixtureNote": "All accounts, gyms, equipment, sessions, walks, native events and reviews are synthetic; no real health or personal data.",
+  "command": "APP_URL=http://localhost:3033 BUILD_SHA=<web-code-sha> node repnotch/checks/capture-phase5.mjs",
+  "galleryFiles": [
+    "p5-today-two-gyms-390.png",
+    "p5-unknown-blank-390.png",
+    "p5-known-alias-prefill-390.png",
+    "p5-rest-390.png",
+    "p5-walk-dialog-blank-390.png",
+    "p5-walk-pending-390.png",
+    "p5-recovery-390.png",
+    "p5-progress-two-gyms-390.png",
+    "p5-progress-unknown-390.png",
+    "p5-offline-shell-390.png",
+    "p5-native-review-390.png",
+    "p5-native-pairing-390.png",
+    "p5-zoom-200-320.png"
+  ],
+  "notCaptured": [
+    "Watch stale/confirmed runtime (no watchOS runtime or paired Watch hardware)"
+  ],
+  "shots": [
+    {
+      "file": "p5-today-two-gyms-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "0c4afbb726920c333731a6af222d9f29e270d9d2656421a02c5d4ce9d962387d",
+      "state": "Today with two gyms (My gym, Riverside), one Log walk entry, synthetic new account",
+      "fixture": "synthetic two-gym account"
+    },
+    {
+      "file": "p5-unknown-blank-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "6a8a493323b4d4228c85fc8734be360aa336bfaea93b1193a0bfcca33dbaaf74",
+      "state": "Riverside station first visit: unidentified machine, blank load, explicit Choose machine / Use without identifying",
+      "fixture": "synthetic account, no setup yet"
+    },
+    {
+      "file": "p5-rest-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "144bd09612571be30eb3a52822f5f6bd430a277ad8a98d2b355e6da0c08a59de",
+      "state": "Focused rest with absolute timer, Up next Leg press set 2 of 2 and Seat 4",
+      "fixture": "synthetic Riverside leg press 50 lb × 12 easy"
+    },
+    {
+      "file": "p5-known-alias-prefill-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "2f2b71d2d040bda1115025e23d0b275ad62a4d89611fbab39bd1d3b7f8c0cf76",
+      "state": "Returning Riverside machine with alias Near window, seat 4, exact previous session and prefilled 55 lb next pin",
+      "fixture": "synthetic returning session, same equipment ID"
+    },
+    {
+      "file": "p5-plan-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "f64608ea14ef9d70d402e8dfc3374e7e4aa44324bcbdeb55f6b0ef7df30f13c4",
+      "state": "Plan sheet listing remaining stations",
+      "fixture": "synthetic active draft"
+    },
+    {
+      "file": "p5-recorded-sets-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "2f7951ac3df9c139a834cfe04fc0036d8c6375f61910e90b1793409d616ff207",
+      "state": "Recorded sets sheet with one unsubmitted 55 lb × 11 set",
+      "fixture": "synthetic draft"
+    },
+    {
+      "file": "p5-recorded-edit-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "4cecb77c241b398e80a476bfb0cc0978405fa96df141206dad740535990a424b",
+      "state": "Unsubmitted set correction sheet with load/reps/effort and Cancel/Save set",
+      "fixture": "synthetic draft set"
+    },
+    {
+      "file": "p5-history-session-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "043194841e2e2db12afa2d716020959648a29bd181dc677601093fcf6a6c422e",
+      "state": "Saved session detail with machine sets and saved-to-history state",
+      "fixture": "synthetic partial sessions"
+    },
+    {
+      "file": "p5-progress-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "d8b650fd23d296a91cd94573814dde25c4d212c76dc00cd786cf101cfdeb0c3a",
+      "state": "Progress by exact machine at My gym: Near window · My gym, recorded sets table and compact chart area",
+      "fixture": "synthetic My gym session; Riverside same-alias excluded"
+    },
+    {
+      "file": "p5-progress-two-gyms-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "50392aa2879713c19508282796170315ccf8922c8d0f4f740711851fa451081e",
+      "state": "Progress at Riverside: matching-gym exact gear Near window plus separate unknown identity bucket; other gym excluded",
+      "fixture": "synthetic multi-gym sessions"
+    },
+    {
+      "file": "p5-progress-unknown-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "73e4637e3d19c81964f0adc0920b0a6a6dad4359579cc8ec15733859f68b6a84",
+      "state": "Progress unknown identity bucket: Unrecognized equipment · Leg press, never fed into exact prefill",
+      "fixture": "synthetic explicit unknown session"
+    },
+    {
+      "file": "p5-walk-dialog-blank-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "55e20aaf210972d774065b72e7e8cd98113b305ec4c81d02c22b21fdc0ca1f83",
+      "state": "Log walk dialog with blank actual miles/minutes and explicit 1 mi preset",
+      "fixture": "synthetic walk entry"
+    },
+    {
+      "file": "p5-walk-dialog-preset-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "1f845a596f020856a8960d581aecf91ec10dc53f15db1ee360bd4994a43ed2a5",
+      "state": "Log walk dialog after explicit 1 mi preset (editable 1 mi / 20 min)",
+      "fixture": "synthetic walk preset"
+    },
+    {
+      "file": "p5-walk-pending-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "c8379fec608e5bb24fde050e841cc457bf59d571015a78ab88bd05927537ff62",
+      "state": "Today with 0.50 mi walk waiting to sync and separate confirmed total",
+      "fixture": "synthetic 503 walk flush; never counted as confirmed"
+    },
+    {
+      "file": "p5-recovery-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "c7157cbedc76ad562b709570f48a0689c374409ad7cd3c611316b080e991dd21",
+      "state": "Sync and recovery sheet for queued walk with operation ID, receipt check and recovery controls",
+      "fixture": "synthetic queued walk"
+    },
+    {
+      "file": "p5-native-review-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "3de374519164f959f97db407e5e0deb1f92d927d9e74fe16335d9777602db2b4",
+      "state": "Settings → Imports to review with synthetic native/manual overlap review; source comparison and actions",
+      "fixture": "synthetic paired native walk + manual date-only walk"
+    },
+    {
+      "file": "p5-native-pairing-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "d2c4823dd89bb82aeaa8bc5318bac32883a2fb03b3738699f245b4751a7d37f8",
+      "state": "Settings → Apple Health companion pairing code/QR (synthetic account, localhost development host)",
+      "fixture": "synthetic disposable account, localhost host"
+    },
+    {
+      "file": "p5-offline-shell-390.png",
+      "viewport": "390x844",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "b774d367a6e46f9f1cf214c46517b39b1e3ab02050282116143364a931e9a033",
+      "state": "Generic public offline shell opened for deep /history URL offline; no private identity/body/history shown",
+      "fixture": "synthetic signed-in account; no cached private HTML"
+    },
+    {
+      "file": "p5-today-1440.png",
+      "viewport": "1440x900",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "31d9176dd135b49e43783bef40bcf6c0ea3760cf9de33b9ee6530291f141166b",
+      "state": "Desktop 1440 Today with gym selector, single Log walk, pending/confirmed state and week panel",
+      "fixture": "synthetic account"
+    },
+    {
+      "file": "p5-zoom-200-320.png",
+      "viewport": "320x568",
+      "capture": "viewport",
+      "engine": "Chromium 148.0.7778.96",
+      "theme": "light",
+      "sha256": "7847e35533291d6b06c8e45ab1f1c5acdfd128ab0d5f8d4eb8b22f889955c72a",
+      "state": "Station identity row and explicit controls at 320×568 with 200% root text (no horizontal overflow)",
+      "fixture": "synthetic draft, zoomed text"
+    }
+  ]
+}

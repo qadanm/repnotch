@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: 'Dziennik treningowy skupiony na maszynach',
+    title: 'Znaj swoją maszynę. Zachowaj postęp.',
+    body: 'Zapamiętaj siedzisko, podkładki i prawdziwe bolce każdej fizycznej maszyny. Opcjonalne cardio, uczciwe zapisy i odzyskiwanie offline — na własnym serwerze.',
+    note: 'Darmowe i open source · Self-hosted · Cardio opcjonalne, nigdy obowiązkowy dzienny cel spaceru.',
+  },
   login: {
     title: 'Zaloguj się',
     description: 'Otwórz swój dziennik treningowy.',

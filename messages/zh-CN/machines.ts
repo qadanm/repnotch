@@ -56,6 +56,8 @@ export const machines = {
     cardioSaved: '有氧运动已保存。',
     noCardioYet: '尚未记录有氧运动。仅在你愿意时添加。',
     cardioReviewLink: '在“设置 → 导入”中审核',
+    gym: '健身房',
+    legacySavedToAccount: '已保存到你的账户（旧版精确 ID 确认）',
   },
   sync: {
     ...en.sync,
@@ -66,6 +68,20 @@ export const machines = {
     reviewRequired: '{count, plural, other {# 项需要审核}}',
     reviewHelp: '此活动可能与已有记录重叠。没有合并任何内容。请先审核，之后才会计为已确认。',
     openReview: '打开审核',
+    receiptNotFound: '尚未保存到服务器。请重试此记录；操作 ID 和详情保持不变。',
+    receiptFailed: '无法检查保存状态。它仍在此设备上等待，请联网后重试。',
+    receiptAccountChanged: '账户已更改。请重新登录后再检查此记录。',
+    receiptStaleGeneration:
+      '此记录属于较早的账户代次，未确认。它不会自动重试。请下载恢复副本并在继续前审核。',
+    receiptConflict:
+      '此操作 ID 已有保存的副本但详情不同，因此未确认。请下载恢复副本审核，而不要重试。',
+    receiptUnverified: '服务器有保存的副本，但无法验证其精确的规范匹配。它不计为已确认。',
+    receiptUnverifiedUnknown:
+      '无法推导出精确的规范指纹，因此不能计为已确认。继续前请导出恢复副本。',
+    receiptLegacyConfirmed: '已通过旧版精确 ID 回执在服务器上确认。原始 v1 记录没有规范指纹。',
+    staleGenerationHelp: '在账户恢复前捕获。请下载恢复副本并在“同步与恢复”中审核。',
+    conflictHelp: '此操作 ID 已以不同详情保存。请下载恢复副本审核。',
+    technicalDetails: '技术详情',
   },
   machineProgress: {
     ...en.machineProgress,
@@ -74,6 +90,18 @@ export const machines = {
     unknownName: '未识别器械 · {exercise}',
     unknownHint: '没有精确器械身份的旧记录会单独保留，不用于建议起始重量。',
     unknownOption: '{name} · {sets, plural, other {# 组}}（未知器械身份）',
+    cardioTitle: '可选有氧运动',
+    cardioIntro: '按活动和本地日期记录时长。仅在实测时显示距离；不假定目标或总和。',
+    cardioEmpty: '此时间范围内没有有氧记录。有氧运动是可选的。',
+    cardioDate: '日期',
+    cardioDurationColumn: '时长',
+    cardioDistanceColumn: '距离',
+    cardioNotMeasured: '未测量',
+    cardioGroupSummary: '{count, plural, other {# 条记录}} · {duration}',
+    cardioGroupDistance: '实测距离 {distance}',
+    cardioGroupNoDistance: '未记录实测距离',
+    cardioConverted: '≈ {value}',
+    walkGoalOptIn: '旧版步行目标已开启（可选）：{goal}。它不用于进度汇总。',
   },
   cardio: {
     ...en.cardio,
@@ -123,6 +151,8 @@ export const machines = {
     discard: '放弃此记录',
     saveError: '无法在此设备保存有氧记录，请重试。',
     saved: '有氧运动已保存。',
+    distanceConverted: '已由 {from} 换算；实际距离保持不变。修改数字即可记录新的测量。',
+    speedConverted: '已由 {from} 换算。修改数字即可记录新的测量。',
   },
 
   details: {
@@ -143,5 +173,10 @@ export const machines = {
     walkTitle: '可选有氧偏好（旧步行目标）',
     walkEnabled: '显示个人每日步行目标（可选）',
     summaryDaysNone: '没有计划的训练日；你仍可在任意一天开始器械训练。',
+  },
+  session: {
+    ...en.session,
+    unidentifiedMachine: '未识别器械',
+    unidentifiedWhy: '负重从空白开始。请选择具体器械，或不标识直接继续。',
   },
 };

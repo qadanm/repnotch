@@ -21,7 +21,15 @@ try {
   };
   const states = [
     ['today', async () => {}],
-    ['station', async () => click('[data-do="start"]')],
+    ['cardio-chooser', async () => click('[data-do="add-cardio"]')],
+    ['cardio-form', async () => click('[data-do="cardio-choose:bike"]')],
+    [
+      'station',
+      async () => {
+        await click('.sheet [data-do="cardio-discard"]');
+        await click('[data-do="start"]');
+      },
+    ],
     ['rest', async () => click('[data-do="log"]')],
     ['plan', async () => click('[data-do="plan"]')],
     [
@@ -32,6 +40,7 @@ try {
         await click('[data-do="tab:History"]');
       },
     ],
+    ['progress', async () => click('[data-do="hist-progress"]')],
     ['more', async () => click('[data-do="tab:More"]')],
     [
       'dark-today',

@@ -599,6 +599,31 @@ export async function markOutboxReviewRequired(
   });
 }
 
+// Stops automatic retry after an explicit stale-generation or conflict
+// receipt. The immutable body is never changed; export/review remain available.
+export async function markOutboxActionRequired(
+  userId: string,
+  opId: string,
+  message: string,
+  _now: number,
+): Promise<boolean> {
+  const db = getDB();
+  return db.transaction('rw', db.machineOutbox, async () => {
+    const key = outboxKey(userId, opId);
+    const row = await db.machineOutbox.get(key);
+    if (!row || row.status === 'saved' || row.status === 'resolved') return Boolean(row);
+    await db.machineOutbox.put({
+      ...row,
+      status: 'action-required',
+      lastError: message.slice(0, 300),
+      nextAttemptAt: null,
+      claimedBy: null,
+      claimedAt: null,
+    });
+    return true;
+  });
+}
+
 // Applies a terminal receipt projection for review-backed operations. Kept
 // existing/imported link to a session; dismissed resolves without a session.
 export async function resolveOutboxReview(

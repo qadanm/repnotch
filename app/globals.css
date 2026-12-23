@@ -2,72 +2,91 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Repnotch visual system.
+/* Repnotch Phase 7 “gym-floor” visual system.
  *
- * Semantic inputs from repnotch/brand/tokens.css mapped onto the existing
- * shadcn HSL variables so every screen shares one palette:
- *   Chalk #F6F5EF / Iron #141716 / Selector #FF5527 / Oxide #A8320B
- * Primary actions are Selector orange with Iron text (never small white text
- * on orange). Both themes are pure CSS variables; nothing loads remotely.
+ * Warm paper #F4F3ED, warm white surface #FFFEFA, ink #171E1A, secondary
+ * #505C55, rule #D5D9CF, evergreen primary #203E32, active surface #E4ECE4
+ * and safety orange #B54719 reserved for attention/unsent/error/warning.
+ * Dark: paper #141A17, surface #222A25, text #F6F3EC, muted #C0C9C1,
+ * border #3A493E, light-green primary #C2E1C5 with dark text.
+ * Semantic HSL variables keep existing shadcn/upstream components coherent;
+ * upstream routes outside Repnotch surfaces simply inherit the same base.
  */
 @layer base {
   :root {
     color-scheme: light;
     --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     --rn-duration: 140ms;
+    --rn-paper: #f4f3ed;
+    --rn-surface: #fffefa;
+    --rn-ink: #171e1a;
+    --rn-quiet: #505c55;
+    --rn-rule: #d5d9cf;
+    --rn-green: #203e32;
+    --rn-lightgreen: #e4ece4;
+    --rn-signal: #b54719;
+    --rn-tile: #f6f3ee;
 
-    /* Chalk base, Iron text, white panels, #C9CCC5 dividers */
-    --background: 51.4 28% 95.1%;
-    --foreground: 160 7% 8.4%;
-    --card: 0 0% 100%;
-    --card-foreground: 160 7% 8.4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 160 7% 8.4%;
-    /* Phase 3: ink primary actions on paper (signal is an accent, not a CTA). */
-    --primary: 160 7% 8.4%;
-    --primary-foreground: 51.4 28% 95.1%;
-    --signal: 12.8 100% 57.6%;
-    --signal-foreground: 160 7% 8.4%;
-    --accent-text: 15.6 88% 35%;
-    --secondary: 51.4 15.6% 91.2%;
-    --secondary-foreground: 160 7% 8.4%;
-    --muted: 51.4 15.6% 91.2%;
-    --muted-foreground: 150 4.3% 36.5%;
-    --accent: 51.4 15.6% 91.2%;
-    --accent-foreground: 160 7% 8.4%;
+    --background: 51.4 24.1% 94.3%;
+    --foreground: 145.7 13.2% 10.4%;
+    --card: 48 100% 99%;
+    --card-foreground: 145.7 13.2% 10.4%;
+    --popover: 48 100% 99%;
+    --popover-foreground: 145.7 13.2% 10.4%;
+    /* Deep evergreen is the primary action; orange never carries the CTA. */
+    --primary: 156 31.9% 18.4%;
+    --primary-foreground: 48 100% 99%;
+    --signal: 17.7 75.7% 40.4%;
+    --signal-foreground: 48 100% 99%;
+    --accent-text: 17.7 79.2% 30.2%;
+    --secondary: 120 17.4% 91%;
+    --secondary-foreground: 145.7 13.2% 10.4%;
+    --muted: 51.4 16% 90%;
+    --muted-foreground: 145 7% 33.7%;
+    --accent: 120 17.4% 91%;
+    --accent-foreground: 145.7 13.2% 10.4%;
     --destructive: 3.2 71.3% 41%;
     --destructive-foreground: 0 0% 100%;
-    --border: 85.7 6.4% 78.6%;
-    --input: 85.7 6.4% 78.6%;
-    --ring: 222.7 69.7% 46.7%;
-    --radius: 0.75rem;
+    --border: 84 11.6% 83.1%;
+    --input: 84 11.6% 83.1%;
+    --ring: 17.7 75.7% 40.4%;
+    --radius: 0.875rem;
   }
 
   .dark {
     color-scheme: dark;
-    /* Iron base, Chalk text, #232725 panels, #454D48 dividers */
-    --background: 160 7% 8.4%;
-    --foreground: 51.4 28% 95.1%;
-    --card: 150 5.4% 14.5%;
-    --card-foreground: 51.4 28% 95.1%;
-    --popover: 150 5.4% 14.5%;
-    --popover-foreground: 51.4 28% 95.1%;
-    --primary: 51.4 28% 95.1%;
-    --primary-foreground: 160 7% 8.4%;
-    --signal: 12.8 100% 57.6%;
-    --signal-foreground: 160 7% 8.4%;
-    --accent-text: 16.4 100% 71.4%;
-    --secondary: 144 5.4% 18.2%;
-    --secondary-foreground: 51.4 28% 95.1%;
-    --muted: 150 5.4% 14.5%;
-    --muted-foreground: 144 6.8% 71.4%;
-    --accent: 144 5.4% 18.2%;
-    --accent-foreground: 51.4 28% 95.1%;
+    --rn-paper: #141a17;
+    --rn-surface: #222a25;
+    --rn-ink: #f6f3ec;
+    --rn-quiet: #c0c9c1;
+    --rn-rule: #3a493e;
+    --rn-green: #c2e1c5;
+    --rn-lightgreen: #314d39;
+    --rn-signal: #e08a66;
+    --rn-tile: #f6f3ee;
+
+    --background: 150 13% 9%;
+    --foreground: 42 35.7% 94.5%;
+    --card: 142.5 10.5% 14.9%;
+    --card-foreground: 42 35.7% 94.5%;
+    --popover: 142.5 10.5% 14.9%;
+    --popover-foreground: 42 35.7% 94.5%;
+    --primary: 125.8 34.1% 82.2%;
+    --primary-foreground: 141.4 28% 9.8%;
+    --signal: 17.7 66.3% 63.9%;
+    --signal-foreground: 141.4 28% 9.8%;
+    --accent-text: 17.7 66.3% 63.9%;
+    --secondary: 137.1 22.2% 24.7%;
+    --secondary-foreground: 42 35.7% 94.5%;
+    --muted: 150 12% 12%;
+    --muted-foreground: 126.7 7.7% 77.1%;
+    --accent: 137.1 22.2% 24.7%;
+    --accent-foreground: 42 35.7% 94.5%;
     --destructive: 3 70.1% 82.9%;
     --destructive-foreground: 3 71.4% 22%;
-    --border: 142.5 5.5% 28.6%;
-    --input: 142.5 5.5% 28.6%;
-    --ring: 218.7 100% 78.4%;
+    --border: 136 11.5% 25.7%;
+    --input: 136 11.5% 25.7%;
+    --ring: 17.7 66.3% 63.9%;
   }
 }
 
@@ -82,7 +101,7 @@
     @apply bg-background text-foreground;
     font-family: var(--font-body);
     font-size: 16px;
-    line-height: 1.45;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -93,16 +112,16 @@
   .font-display {
     font-family: var(--font-display), var(--font-body);
     font-weight: 700;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.035em;
   }
   ::selection {
-    background: #ff5527;
-    color: #141716;
+    background: var(--rn-signal);
+    color: var(--rn-surface);
   }
 }
 
-/* Visible keyboard focus: 3 px contrasting outline with a 3 px gap, using the
- * token for the current theme (light #2454CA, dark #91B8FF). */
+/* Visible keyboard focus: 3px contrasting outline with a 3px gap using the
+ * signal token for the active theme. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid hsl(var(--ring)) !important;
   outline-offset: 3px !important;
@@ -124,19 +143,77 @@
   }
 }
 
-/* Small technical labels in short monospace uppercase. */
+/* Readable sentence-case field labels instead of tiny mono uppercase noise. */
 .rn-label {
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  font-size: 12px;
-  line-height: 17px;
-  font-weight: 700;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: hsl(var(--muted-foreground));
 }
 
 .rn-rule {
   border-color: hsl(var(--border));
+}
+
+/* Shared warm surface for generic category art (stays warm in both themes). */
+.rn-art-tile {
+  background: var(--rn-tile);
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  object-fit: contain;
+}
+
+/* Primary action: 56 px deep evergreen; size and weight carry hierarchy. */
+.rn-primary {
+  display: inline-flex;
+  min-height: 56px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 14px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  padding: 0.75rem 1.25rem;
+  font-family: var(--font-display), var(--font-body);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  transition: opacity var(--rn-duration) ease;
+}
+.rn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+.rn-primary:disabled {
+  opacity: 0.45;
+}
+
+.rn-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  padding: 0.5rem 0.9rem;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.rn-button:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+}
+.rn-button:disabled {
+  opacity: 0.5;
 }
 
 /* Printable sheets (issue #333): A4 portrait, black on white, no app chrome. */
@@ -181,7 +258,7 @@
 /* Training preferences sticky Apply bar: stay above the fixed mobile tab bar
    so the primary action is never hidden behind it; desktop keeps 0.5rem. */
 .preferences-apply-bar {
-  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 1024px) {
   .preferences-apply-bar {

@@ -25,6 +25,7 @@ export const history = {
     today: 'Bugün',
     workoutCount: '{count, plural, one {# antrenman} other {# antrenman}}',
     noSessions: 'Bu tarihte tamamlanmış antrenman yok.',
+    timeNotRecorded: 'Saat kaydedilmedi',
   },
   detail: {
     downloadTcx: '.tcx indir',
@@ -79,6 +80,10 @@ export const history = {
     reviewOpen: 'Çakışma incelemesi açık',
     reviewResolved: 'Çakışma incelendi',
     noDistanceRecorded: 'Mesafe kaydedilmedi',
+    partialMachineWorkoutTitle: 'Kısmi makine antrenmanı',
+    convertedValue: '≈ {value}',
+    dateOnlyBadge: 'Yalnızca tarih',
+    moreActions: 'Diğer işlemler',
   },
   saveAsWorkout: {
     button: 'Antrenman olarak kaydet',

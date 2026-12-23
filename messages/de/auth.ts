@@ -2,6 +2,12 @@ import { auth as english } from '../en/auth';
 import type { MessageShape } from '@/i18n/message-types';
 
 export const auth = {
+  brand: {
+    eyebrow: 'Maschinenorientiertes Trainingstagebuch',
+    title: 'Kenne deine Maschine. Behalte deinen Fortschritt.',
+    body: 'Merke dir Sitz, Polster und echte Stecker jeder physischen Maschine. Optionales Cardio, ehrliche Speicherungen und Offline-Wiederherstellung – auf deinem eigenen Server.',
+    note: 'Kostenlos und Open Source · Selbst gehostet · Cardio optional, kein tägliches Gehziel.',
+  },
   login: {
     title: 'Anmelden',
     description: 'Greif auf dein Trainingsprotokoll zu.',
@@ -23,7 +29,8 @@ export const auth = {
     error: 'Registrierungsfehler.',
   },
   logout: 'Abmelden',
-  logoutFailed: 'Abmeldung fehlgeschlagen. Du bist weiterhin angemeldet; versuche es erneut, wenn du online bist.',
+  logoutFailed:
+    'Abmeldung fehlgeschlagen. Du bist weiterhin angemeldet; versuche es erneut, wenn du online bist.',
   validation: {
     invalidEmail: 'Ungültige E-Mail',
     nameRequired: 'Name erforderlich',

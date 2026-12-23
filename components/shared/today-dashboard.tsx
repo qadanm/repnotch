@@ -5,18 +5,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, HeartPulse, Plus, RefreshCw } from 'lucide-react';
+import { EquipmentArt } from '@/components/machines/equipment-art';
 import {
   confirmOutboxOp,
   discardOutboxOp,
   loadLocalDaySnapshot,
-  markOutboxReviewRequired,
-  resolveOutboxReview,
   retryOutboxOp,
   type LocalDaySnapshot,
 } from '@/lib/machines-store';
 import { startOrResumeMachineWorkout } from '@/lib/machines-start';
-import { localDay, weeklySummary, type MachineSnapshot } from '@/lib/machines';
+import { weeklySummary, type MachineSnapshot } from '@/lib/machines';
+import { dateKeyInTimeZone } from '@/lib/history-calendar';
+import { isValidTimeZone } from '@/lib/history-calendar';
 import { isTrainingDay, projectDay } from '@/lib/machines-read-model.mjs';
 import { formatDistance, formatDuration } from '@/lib/cardio';
 import { projectOutbox, projectWeekSession } from '@/lib/machines-day';
@@ -24,6 +25,7 @@ import { TodayWeek } from '@/components/shared/today-week';
 import { defaultMachinePreferences, type MachinePlanPreferences } from '@/lib/machines-preferences';
 import { AddCardioDialog } from '@/components/machines/add-cardio-dialog';
 import { consumeMachineJustSaved, JUST_SAVED_EVENT } from '@/lib/machines-notice';
+import { reconcileOperationReceipt } from '@/lib/machines-receipt-actions';
 import {
   SyncSheet,
   SyncStatusBar,
@@ -58,6 +60,7 @@ interface Props {
   userId: string;
   snapshot: MachineSnapshot;
   preferences?: MachinePlanPreferences;
+  initialTimeZone?: string;
 }
 
 type LocalQuery = ({ state: 'ready' } & LocalDaySnapshot) | { state: 'error' };
@@ -66,7 +69,7 @@ type LocalQuery = ({ state: 'ready' } & LocalDaySnapshot) | { state: 'error' };
 // action is derived from verified owner + atomic IndexedDB draft/outbox +
 // confirmed server snapshot + saved preferences. A queued finish is never
 // treated as saved, and a queued walk is never counted as confirmed.
-export function TodayDashboard({ userId, snapshot, preferences }: Props) {
+export function TodayDashboard({ userId, snapshot, preferences, initialTimeZone = 'UTC' }: Props) {
   const prefs = preferences ?? defaultMachinePreferences();
   const trainingDays = prefs.trainingDays;
   const t = useTranslations('machines.today');
@@ -75,12 +78,15 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const cardioT = useTranslations('machines.cardio');
   const statusT = useTranslations('machines.status');
   const setupT = useTranslations('machines.setup');
+  const detailT = useTranslations('history.detail');
+  const syncT = useTranslations('machines.sync');
   const common = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
   const [nowMs, setNowMs] = useState(snapshot.now);
-  // Time-zone dependent text renders only after mount so SSR in a UTC
-  // container and a browser in another zone never mismatch on hydration.
+  const [viewerZone, setViewerZone] = useState(initialTimeZone);
+  // Time-zone dependent week art renders after mount; the viewer zone starts
+  // from the server cookie/UTC snapshot so first hydration always matches.
   const [mounted, setMounted] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [starting, setStarting] = useState(false);
@@ -96,6 +102,12 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (isValidTimeZone(browserZone)) setViewerZone(browserZone);
+    } catch {
+      // Keep the deterministic initial zone.
+    }
     const sync = () => setNowMs(Date.now());
     sync();
     const timer = window.setInterval(sync, 60_000);
@@ -232,7 +244,7 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   }, [userId, retryKey]);
 
   const now = useMemo(() => new Date(nowMs), [nowMs]);
-  const todayKey = localDay(now);
+  const todayKey = dateKeyInTimeZone(now, viewerZone);
   const confirmedSessions = useMemo(
     () => snapshot.weekSessions.map(projectWeekSession),
     [snapshot.weekSessions],
@@ -279,18 +291,23 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   const recentCardio = snapshot.recentCardio ?? [];
 
   const summary = useMemo(
-    () => weeklySummary(snapshot.weekSessions, now),
-    [snapshot.weekSessions, now],
+    () => weeklySummary(snapshot.weekSessions, now, viewerZone),
+    [snapshot.weekSessions, now, viewerZone],
   );
   const dateLabel = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
+    timeZone: viewerZone,
   }).format(now);
   const dayLabel = (weekday: number) => {
     const key = DAY_KEYS[weekday] ?? 'monday';
     return common(`days.${key}`);
   };
+  const todayWeekday = (() => {
+    const [year, month, day] = todayKey.split('-').map(Number);
+    return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, 12)).getUTCDay();
+  })();
   const draftSets = local?.state === 'ready' ? (local.draft?.sets ?? 0) : 0;
 
   const onStart = useCallback(async () => {
@@ -318,76 +335,19 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   async function checkReceipt(op: MachineOutboxRecord) {
     if (!accountOk) return;
     setReceipts((prev) => ({ ...prev, [op.key]: { status: 'checking' } }));
-    try {
-      const generation = snapshot.ownerGeneration ?? 1;
-      const res = await fetch(
-        `/api/machines/receipt?opId=${encodeURIComponent(op.opId)}&generation=${generation}`,
-        { headers: { 'x-account': userId }, cache: 'no-store' },
-      );
-      const json = (await res.json().catch(() => null)) as {
-        status?: string;
-        state?: string;
-        sessionId?: string;
-        reviewId?: string;
-        resolution?: string;
-      } | null;
-      if (!res.ok) throw new Error('receipt failed');
-      if (
-        (json?.status === 'confirmed' || json?.state === 'committed') &&
-        typeof json.sessionId === 'string'
-      ) {
-        setReceipts((prev) => ({
-          ...prev,
-          [op.key]: { status: 'confirmed', sessionId: json.sessionId },
-        }));
-        await confirmOutboxOp(userId, op.opId, json.sessionId, Date.now());
-        setNotice(t('savedToAccount'));
-        router.refresh();
-      } else if (json?.state === 'review_open' && typeof json.reviewId === 'string') {
-        await markOutboxReviewRequired(
-          userId,
-          op.opId,
-          json.reviewId,
-          'This activity may overlap an existing record. Review it in Settings → Imports to review.',
-          Date.now(),
-        );
-        setReceipts((prev) => ({
-          ...prev,
-          [op.key]: { status: 'review', reviewId: json.reviewId },
-        }));
-        router.refresh();
-      } else if (
-        (json?.state === 'review_imported' ||
-          json?.state === 'review_kept_existing' ||
-          json?.state === 'review_dismissed') &&
-        typeof json.state === 'string'
-      ) {
-        await resolveOutboxReview(
-          userId,
-          op.opId,
-          {
-            state: json.state as 'review_imported' | 'review_kept_existing' | 'review_dismissed',
-            sessionId: typeof json.sessionId === 'string' ? json.sessionId : null,
-            resolution: typeof json.resolution === 'string' ? json.resolution : null,
-            reviewId: typeof json.reviewId === 'string' ? json.reviewId : null,
-          },
-          Date.now(),
-        );
-        if (typeof json.sessionId === 'string') {
-          setReceipts((prev) => ({
-            ...prev,
-            [op.key]: { status: 'confirmed', sessionId: json.sessionId },
-          }));
-        } else {
-          setReceipts((prev) => ({ ...prev, [op.key]: { status: 'resolved' } }));
-        }
-        router.refresh();
-      } else {
-        setReceipts((prev) => ({ ...prev, [op.key]: { status: 'not-found' } }));
-      }
-    } catch {
-      setReceipts((prev) => ({ ...prev, [op.key]: { status: 'error' } }));
-    }
+    const outcome = await reconcileOperationReceipt({
+      op,
+      userId,
+      messages: {
+        reviewHelp: syncT('reviewHelp'),
+        staleHelp: syncT('staleGenerationHelp'),
+        conflictHelp: syncT('conflictHelp'),
+      },
+    });
+    setReceipts((prev) => ({ ...prev, [op.key]: outcome.ui }));
+    if (outcome.refresh) router.refresh();
+    if (outcome.notice === 'saved') setNotice(t('savedToAccount'));
+    if (outcome.notice === 'legacy') setNotice(t('legacySavedToAccount'));
   }
 
   async function confirmFromReceipt(op: MachineOutboxRecord, sessionId: string) {
@@ -446,9 +406,15 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   };
 
   const primaryButton =
-    'inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-center font-display text-lg font-bold tracking-tight text-primary-foreground hover:bg-primary/90 disabled:opacity-60';
+    'rn-primary min-h-14 w-full rounded-xl px-5 text-center font-display text-lg font-bold tracking-tight disabled:opacity-60';
   const secondaryButton =
-    'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-50';
+    'rn-button min-h-12 w-full rounded-xl px-4 text-sm font-semibold disabled:opacity-50';
+  const firstVisit =
+    draftSets === 0 &&
+    snapshot.weekSessions.length === 0 &&
+    (primary === 'start' || primary === 'start-optional');
+  const showCompactArt =
+    !firstVisit && (primary === 'resume' || (primary === 'start' && snapshot.previous.length > 0));
   const startLabel = primary === 'start-optional' ? t('startMachine') : t('start');
   const startingLabel = starting ? t('starting') : startLabel;
 
@@ -590,22 +556,20 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="rn-label" suppressHydrationWarning>
-            {dateLabel}
-          </p>
-          <h1 className="font-display text-[2.125rem] leading-[1.09] tracking-tight sm:text-[2.5rem]">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="rn-label">{dateLabel}</p>
+          <h1 className="font-display text-[2rem] leading-[1.06] tracking-tight sm:text-[2.5rem]">
             {headerT('todayLabel')}
           </h1>
         </div>
         {(snapshot.gyms?.length ?? 0) > 0 ? (
-          <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider">Gym</span>
+          <label className="grid min-w-0 max-w-full gap-1 text-sm">
+            <span className="rn-label">{t('gym')}</span>
             <select
               aria-label="Gym"
-              className="h-11 min-h-11 min-w-[10.5rem] max-w-[15rem] rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground"
+              className="h-12 min-h-12 min-w-[9.5rem] max-w-full rounded-xl border border-border bg-card px-3 text-[15px] font-semibold text-foreground"
               value={snapshot.gym?.id ?? ''}
               onChange={(e) => onGymSelected(e.target.value)}
               disabled={gymBusy}
@@ -621,30 +585,46 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <div className="grid gap-4">
+        <div className="grid min-w-0 gap-4">
           <section
             aria-labelledby="today-primary-heading"
-            className="overflow-hidden rounded-2xl border border-border bg-card"
+            className="overflow-hidden rounded-[20px] border border-border bg-card"
           >
-            <div className="grid gap-3 p-5 sm:p-6">
-              <p className="rn-label flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-2.5 rounded-full bg-[hsl(var(--signal))]"
-                />
-                {eyebrow}
-              </p>
-              <div className="grid gap-1">
-                <h2
-                  id="today-primary-heading"
-                  className="font-display text-[2rem] leading-[1.06] tracking-tight sm:text-[2.5rem]"
-                >
-                  {cardTitle}
-                </h2>
-                {cardBody}
+            {firstVisit && (
+              <EquipmentArt
+                id="editorial-gym"
+                className="h-[136px] w-full object-cover sm:h-[150px]"
+              />
+            )}
+            <div className="grid gap-4 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="grid min-w-0 gap-2">
+                  <p className="rn-label flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block size-2 rounded-full bg-[hsl(var(--signal))]"
+                    />
+                    {eyebrow}
+                  </p>
+                  <div className="grid gap-2">
+                    <h2
+                      id="today-primary-heading"
+                      className="font-display text-[2rem] leading-[1.06] tracking-tight sm:text-[2.375rem]"
+                    >
+                      {cardTitle}
+                    </h2>
+                    {cardBody}
+                  </div>
+                </div>
+                {showCompactArt && (
+                  <EquipmentArt
+                    id="editorial-gym"
+                    className="rn-art-tile size-20 shrink-0 object-cover"
+                  />
+                )}
               </div>
               {rail}
-              <div className="mt-1 grid gap-2">
+              <div className="grid gap-2.5">
                 {primaryAction}
                 {secondaryAction && <div className="grid gap-2">{secondaryAction}</div>}
               </div>
@@ -665,13 +645,13 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
 
           <section
             aria-labelledby="today-cardio-heading"
-            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+            className="rounded-[20px] border border-border bg-card p-4 sm:p-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="grid gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="grid min-w-0 gap-1">
                 <h2
                   id="today-cardio-heading"
-                  className="font-display text-lg font-bold tracking-tight"
+                  className="font-display text-[1.375rem] font-bold tracking-tight"
                 >
                   {t('optionalCardio')}
                 </h2>
@@ -712,27 +692,37 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                 <h3 className="text-sm font-semibold">{t('recentActivity')}</h3>
                 <Link
                   href="/history"
-                  className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold underline decoration-border decoration-2 underline-offset-4"
                 >
                   {t('historyLink')}
                 </Link>
               </div>
               {recentCardio.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('noCardioYet')}</p>
+                <div className="flex items-center gap-3 rounded-xl bg-background p-2.5">
+                  <EquipmentArt
+                    id="cardio-walk"
+                    className="rn-art-tile size-14 shrink-0 object-contain"
+                  />
+                  <p className="text-sm text-muted-foreground">{t('noCardioYet')}</p>
+                </div>
               ) : (
-                <ul className="grid gap-1.5">
+                <ul className="grid gap-2">
                   {recentCardio.slice(0, 3).map((entry) => {
-                    const label =
+                    const knownActivity =
                       entry.activity &&
-                      ['walk', 'treadmill', 'bike', 'elliptical'].includes(entry.activity)
-                        ? cardioT(entry.activity)
-                        : entry.exerciseName;
-                    const dateLabel =
-                      entry.localDate ??
-                      new Intl.DateTimeFormat(locale, {
-                        month: 'short',
-                        day: 'numeric',
-                      }).format(new Date(entry.at));
+                      ['walk', 'treadmill', 'bike', 'elliptical'].includes(entry.activity);
+                    const label = knownActivity ? cardioT(entry.activity!) : entry.exerciseName;
+                    const dateLabel = entry.localDate
+                      ? new Intl.DateTimeFormat(locale, {
+                          month: 'short',
+                          day: 'numeric',
+                          timeZone: 'UTC',
+                        }).format(new Date(`${entry.localDate}T12:00:00.000Z`))
+                      : new Intl.DateTimeFormat(locale, {
+                          month: 'short',
+                          day: 'numeric',
+                          timeZone: viewerZone,
+                        }).format(new Date(entry.at));
                     const distanceLabel =
                       entry.enteredDistance && entry.enteredDistanceUnit
                         ? `${entry.enteredDistance} ${entry.enteredDistanceUnit}`
@@ -742,18 +732,34 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
                     return (
                       <li
                         key={`${entry.sessionId}:${entry.setId}`}
-                        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm"
+                        className="flex min-w-0 items-center gap-3"
                       >
-                        <span className="font-semibold">
-                          {label}{' '}
-                          <span className="font-normal text-muted-foreground">
-                            · {formatDuration(entry.durationSec)}
-                            {distanceLabel ? ` · ${distanceLabel}` : ''}
+                        {knownActivity ? (
+                          <EquipmentArt
+                            id={`cardio-${entry.activity}`}
+                            className="rn-art-tile size-14 shrink-0 object-contain"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="rn-art-tile flex size-14 shrink-0 items-center justify-center"
+                          >
+                            <HeartPulse className="size-6 text-muted-foreground" />
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold">{label}</span>
+                          <span className="block text-sm text-muted-foreground">
+                            {formatDuration(entry.durationSec)} ·{' '}
+                            {distanceLabel ?? detailT('noDistanceRecorded')}
                           </span>
                         </span>
-                        <span className="text-xs text-muted-foreground" suppressHydrationWarning>
+                        <time
+                          dateTime={entry.localDate ?? new Date(entry.at).toISOString()}
+                          className="shrink-0 text-xs text-muted-foreground"
+                        >
                           {dateLabel}
-                        </span>
+                        </time>
                       </li>
                     );
                   })}
@@ -766,17 +772,24 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
         <aside className="grid gap-5">
           <section
             aria-labelledby="today-week-heading"
-            className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+            className="rounded-[20px] border border-border bg-card p-4 sm:p-5"
           >
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <h2 id="today-week-heading" className="font-display text-lg font-bold tracking-tight">
                 {t('weekTitle')}
               </h2>
               <span className="text-xs font-medium text-muted-foreground">
-                {dayLabel(now.getDay())}
+                {dayLabel(todayWeekday)}
               </span>
             </div>
-            {mounted ? <TodayWeek summary={summary} now={now} trainingDays={trainingDays} /> : null}
+            {mounted ? (
+              <TodayWeek
+                summary={summary}
+                now={now}
+                trainingDays={trainingDays}
+                timeZone={viewerZone}
+              />
+            ) : null}
           </section>
         </aside>
       </div>
