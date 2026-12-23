@@ -241,6 +241,18 @@ export function TodayDashboard({ userId, snapshot, preferences }: Props) {
     () => (local?.state === 'ready' ? local.ops : []),
     [local],
   );
+
+  // Retry queued outbox rows from Today once their backoff is due: an aborted
+  // or lost response may have been settled with nextAttemptAt after the
+  // initial mount flush attempted it. Only runs while work is waiting.
+  const hasActiveQueue = rawOps.some((op) => op.status === 'queued' || op.status === 'syncing');
+  useEffect(() => {
+    if (!hasActiveQueue) return;
+    const timer = window.setInterval(() => {
+      if (typeof navigator === 'undefined' || navigator.onLine) void flushNow();
+    }, 3_000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveQueue, flushNow]);
   const projectedOps = useMemo(() => projectOutbox(rawOps), [rawOps]);
   const storage: 'loading' | 'ready' | 'failed' = !local
     ? 'loading'

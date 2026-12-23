@@ -127,6 +127,11 @@ describe('Phase 6 optional cardio dialog', () => {
     dialog = open();
     choose(dialog, 'Treadmill');
     fireEvent.change(dialog.querySelector('input[name="minutes"]')!, { target: { value: '20' } });
+    const yesterday = new Date(Date.now() - 86_400_000);
+    const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    fireEvent.change(dialog.querySelector('input[name="date"]')!, {
+      target: { value: yesterdayKey },
+    });
     fireEvent.change(dialog.querySelector('input[name="startTime"]')!, {
       target: { value: '10:30' },
     });
