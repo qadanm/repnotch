@@ -272,7 +272,13 @@ test('privacy: offline logout fails closed in every tab and the next online requ
       .first(),
   ).toBeVisible();
 
+  // Finish both tabs' initial requests before cutting the connection. A
+  // navigation still in flight can consume the pending sign-out marker.
+  await Promise.all([page.waitForLoadState('networkidle'), second.waitForLoadState('networkidle')]);
   await context.setOffline(true);
+  await expect
+    .poll(() => Promise.all([page, second].map((tab) => tab.evaluate(() => navigator.onLine))))
+    .toEqual([false, false]);
   await page.getByRole('button', { name: 'Log out' }).click();
   // Offline logout does not claim success: it synchronously shows the generic
   // public shell (URL `/offline.html` when navigation succeeds; WebKit may

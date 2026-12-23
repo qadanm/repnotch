@@ -1125,6 +1125,9 @@ test('today: optional walks are independently loggable on a lift day and stay se
     ['0.5', '15'],
   ] as const) {
     await logWalkFromToday(page, { miles, minutes });
+    // Verify the refresh rendered the right activity before clicking the
+    // trigger again. The sync bar above it can move the click target.
+    await expect(cardio.getByRole('listitem').filter({ hasText: `${minutes}:00` })).toHaveCount(1);
   }
   await expect
     .poll(async () => {
@@ -1293,15 +1296,26 @@ test('watch mirror: opt-in from active session sends sparse read-only projection
   await expect(plan.getByTestId('watch-mirror-status')).toContainText('Mirroring');
   await expect.poll(async () => (await projection()).snapshot?.station).toBe('Leg press');
   const stationSnapshot = (await projection()).snapshot!;
-  expect(stationSnapshot).toMatchObject({
+  // A random mirror identifier can contain the letters "lb" or "kg".
+  // Check the entire payload, including opaque IDs, by shape and type.
+  const mirrorFields = {
     v: 1,
+    generation: expect.any(Number),
+    mirrorId: expect.stringMatching(/^wm_[A-Za-z0-9_-]{24}$/),
+    sessionId: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i),
+    epoch: expect.any(Number),
+    seq: expect.any(Number),
+    sentAt: expect.any(Number),
+    expiresAt: expect.any(Number),
+    total: 16,
+  };
+  expect(stationSnapshot).toStrictEqual({
+    ...mirrorFields,
     mode: 'station',
     done: 0,
-    total: 16,
     station: 'Leg press',
     restEndsAt: null,
   });
-  expect(JSON.stringify(stationSnapshot)).not.toMatch(/lb|reps|kg|token|weight/);
   await page.keyboard.press('Escape');
   await expect(plan).toBeHidden();
 
@@ -1310,8 +1324,16 @@ test('watch mirror: opt-in from active session sends sparse read-only projection
   await expect(page.getByTestId('rest-panel')).toBeVisible();
   await expect.poll(async () => (await projection()).snapshot?.mode).toBe('rest');
   const restSnapshot = (await projection()).snapshot!;
-  expect(restSnapshot.done).toBe(1);
-  expect(typeof restSnapshot.restEndsAt).toBe('number');
+  expect(restSnapshot).toStrictEqual({
+    ...mirrorFields,
+    generation: stationSnapshot.generation,
+    mirrorId: stationSnapshot.mirrorId,
+    sessionId: stationSnapshot.sessionId,
+    mode: 'rest',
+    station: 'Leg press',
+    done: 1,
+    restEndsAt: expect.any(Number),
+  });
 
   // Foreground opt-in lives in the Plan sheet; stopping clears immediately.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();

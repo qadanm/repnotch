@@ -98,9 +98,9 @@ environment; these steps are untested on hardware):
    both work; photos must not appear in the server backup.
 6. Run VoiceOver over Today, a Station and the rest timer; check labels, focus
    order, live readiness announcement and the Exit link.
-7. Use Apple Health → profile → Export All Health Data → save `export.zip` →
-   Machine Day → Daily walk → Apple Health → choose the file. Preview first,
-   confirm the overlapping-walk choice, then import.
+7. On a disposable account, open More → Settings → import source → Apple Health.
+   Preview a synthetic file first. Check the overlap choice and cancel once.
+   See section 6 before choosing any personal file.
 
 ## 2. Local development
 
@@ -219,21 +219,23 @@ measurements move normally with the database/backup.
 
 ## 6. Apple Health import
 
-- On iPhone: **Health** app → profile picture → **Export All Health Data** →
-  save/unzip `export.zip`.
-- In Repnotch: **Machines → Daily walk → Apple Health → Choose file** (`.zip`
-  or `export.xml`). Parsing happens in the browser; only the preview summaries
-  needed for import are sent to your server.
-- The preview is a dry run: it reports workouts to import by type, duplicates,
-  conflicts and body-mass entries. Confirm to import in batches. Distances are
-  stored in metres and weights in kilograms; the UI shows miles/pounds.
-- **Overlap review:** if an imported walking workout overlaps a walk already in
-  your log, the preview explains it and offers **Keep existing and skip those
-  overlapping walks** (checked by default) or unchecking the box to add the
-  imported walk separately. Avoiding double counting keeps weekly walking goals
-  honest.
-- Walking workouts without distance are reported and not counted toward the
-  mile goal. Apple Health import has no background sync.
+On the phone, open **More → Settings**. On desktop, go to **Settings**.
+In the import card, change **Source** to **Apple Health**. No daily walking
+goal, native companion or Watch is required.
+
+Use a private server you trust. On iPhone the Health app offers **Export All
+Health Data** under your profile picture. Save the file privately. The browser
+reads `export.zip` or `export.xml` locally, then sends workout and body-mass
+summaries to your server for preview as soon as you choose the file. Cancelling
+stops the import. It cannot undo transmission of those summaries.
+
+- Check the preview counts and body-mass switch before confirming. Body mass
+  is initially selected if the file has importable entries.
+- If a walking workout overlaps an existing walk, **Keep existing and skip
+  those overlapping walks** starts checked. Clear it only if the entries
+  really are separate. Exact duplicates are still skipped.
+- Walking workouts without a distance contribute no mileage. Review History
+  after confirming. File import does not enable background sync.
 
 ## 7. Media removal and service-worker upgrade
 

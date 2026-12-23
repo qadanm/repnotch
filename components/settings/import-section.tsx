@@ -478,7 +478,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
               variant="outline"
               onClick={pickFile}
               disabled={busy}
-              className="min-h-tap h-auto max-w-full min-w-0 whitespace-normal break-words py-2 text-left"
+              className="h-auto min-h-tap min-w-0 max-w-full whitespace-normal break-words py-2 text-left"
             >
               {busy ? (
                 <Loader2 className="size-4 shrink-0 animate-spin" />
@@ -496,7 +496,7 @@ export function ImportSection({ distanceUnit = 'km' }: { distanceUnit?: Distance
           )}
         </div>
         {isAppleHealth ? (
-          <AppleHealthImport />
+          <AppleHealthImport reviewWalkOverlaps />
         ) : isStrava ? (
           <StravaImport />
         ) : (

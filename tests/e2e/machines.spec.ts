@@ -1380,3 +1380,59 @@ test('phone: 320/390/430, landscape and tablet, dark/light themes, keyboard and 
   await auditContrast('dark');
   expect(errors).toEqual([]);
 });
+
+test('settings: review Apple Health overlaps without enabling a daily walk goal', async ({
+  page,
+}) => {
+  await signup(page);
+  const account = await page.evaluate(() => localStorage.getItem('gymcoach-signed-in-account'));
+  expect(account).toBeTruthy();
+  const at = Date.parse('2025-10-08T19:00:00Z');
+  const res = await page.request.post('/api/machines', {
+    headers: { 'x-account': account! },
+    data: {
+      version: 2,
+      kind: 'walk',
+      id: crypto.randomUUID(),
+      generation: 1,
+      miles: 0.5,
+      minutes: 10,
+      at,
+      localDate: '2025-10-08',
+      timeZone: 'UTC',
+      datePrecision: 'interval',
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+  const xml = healthXml([
+    { type: 'Walking', start: new Date(at - 180_000), durationSec: 780, distanceM: 800 },
+    { type: 'Walking', start: new Date(at + 3_600_000), durationSec: 600, distanceM: null },
+  ]);
+  await page.goto('/settings');
+  await page.waitForLoadState('networkidle');
+  await page.locator('#import-format').click();
+  await page.getByRole('option', { name: 'Apple Health' }).click();
+  const input = page.locator('input[type="file"][accept*=".xml"]');
+  const skip = page.getByLabel('Keep existing and skip those overlapping walks');
+  for (const keepExisting of [true, false]) {
+    await input.setInputFiles({
+      name: 'export.xml',
+      mimeType: 'application/xml',
+      buffer: Buffer.from(xml),
+    });
+    await expect(skip).toBeChecked();
+    if (!keepExisting) await skip.uncheck();
+    const confirmed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/import/apple-health') &&
+        response.request().postDataJSON()?.mode === 'confirm',
+    );
+    await page.getByRole('button', { name: 'Confirm import' }).click();
+    const result = await confirmed;
+    expect(result.ok()).toBeTruthy();
+    expect(result.request().postDataJSON().skipWalkOverlaps).toBe(keepExisting);
+    await expect(skip).toBeHidden();
+    const backup = await page.request.get('/api/backup');
+    expect((await backup.json()).sessions).toHaveLength(keepExisting ? 2 : 3);
+  }
+});
